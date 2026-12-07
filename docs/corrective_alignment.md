@@ -262,6 +262,9 @@ forward-error budget relative to the input row, followed by a second projection 
 rows. With normalized input `x`, stored basis `U` and `f = 16 * epsilon * input width < 0.25`,
 the componentwise budget is `f * (abs(x) + (abs(x) @ abs(U)) @ abs(U).T)`.
 This can discard a true nullspace signal below that numerical budget; it uses no absolute
-floor and leaves resolvable nullspace directions at small and large scales intact. Restore
-remains non-mutating and applies the same strict checks to all checkpoints, including older
-ones that retained cancellation residue. No serialized tolerance can waive those checks.
+floor and preserves resolvable nullspace directions at small and large scales only when
+projection intermediates remain finite. `_project` computes `A @ U` before row scaling;
+overflow can cause a continuous `post_step` to write NaNs even if the inputs and nullspace
+component are representable. Restore remains non-mutating and applies the same strict checks
+to all checkpoints, including older ones that retained cancellation residue. No serialized
+tolerance can waive those checks.
