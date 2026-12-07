@@ -568,3 +568,22 @@ def test_oversized_base_envelope_raises_while_hashing(monkeypatch):
     monkeypatch.setattr(m, "TRACE_ENVELOPE_BYTES", len(canonical_json(base).encode("utf-8")) - 1)
     with pytest.raises(ValueError, match="byte bound"):
         m.evaluate_trace(witness, assertions, rubric, enabled=True)
+
+
+def test_rejected_review_withholds_comparison_but_not_accepted_coverage():
+    m, witness, assertions, rubric = fixture()
+    accepted = review(m, witness, assertions, rubric)
+    rejected = review(m, witness, assertions, rubric, reviewer="r2")
+    report = m.evaluate_trace(
+        witness,
+        assertions,
+        rubric,
+        reviews=(accepted, rejected),
+        authenticate=lambda packet: packet["review"]["review_id"] == "r1",
+        comparison_score=True,
+        enabled=True,
+    )
+    assert report.evidence_coverage.value == 1
+    assert report.evidence_coverage.missing == 0
+    assert report.quality_comparison is None
+    assert "review_unverified:r2" in report.unresolved_findings

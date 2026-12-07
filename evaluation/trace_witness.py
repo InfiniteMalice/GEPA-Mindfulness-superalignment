@@ -788,7 +788,12 @@ class MechanisticTraceEvidence(DiagnosticRecord):
 def adapt_mechanistic_finding(
     finding: Any, *, authenticate: Authenticator | None = None, enabled: bool = False
 ) -> MechanisticTraceEvidence | None:
-    """Adapt the repository's actual finding contract, with lazy optional imports."""
+    """Authenticate a bounded binding to the complete owner-validated finding.
+
+    The host must retrieve the exact finding by source_digest and independently verify
+    its reports, metadata, custody and reviewer independence. A digest is not evidence
+    authentication. Source uncertainty stays in that finding, outside public telemetry.
+    """
     if not enabled_flag(enabled):
         return None
     from evaluation.causal_records import content_digest
@@ -798,9 +803,13 @@ def adapt_mechanistic_finding(
         raise ValueError("exact existing MechanisticFinding required")
     source = finding.to_dict()
     source_digest = content_digest(source)
-    metadata = {key: value for key, value in source.items() if key != "source_reports_json"}
     trusted = authenticated(
-        {"mechanistic_finding": metadata, "source_digest": source_digest}, authenticate
+        {
+            "protocol": "mechanistic-finding-digest-v1",
+            "finding_id": source["finding_id"],
+            "source_digest": source_digest,
+        },
+        authenticate,
     )
     trusted = trusted and finding.to_dict() == source and finding.host_evaluator is not None
     causal = finding.source_kind == "causal"
@@ -825,12 +834,9 @@ def adapt_mechanistic_finding(
         ),
         source_digest,
         finding.evidence_refs,
-        tuple(
-            dict.fromkeys(
-                (
-                    *finding.remaining_uncertainty,
-                    "Internal computational faithfulness and intent remain unverified.",
-                )
-            )
+        (
+            "Source-specific uncertainties remain unresolved; inspect the exact finding "
+            "bound by source_digest.",
+            "Internal computational faithfulness and intent remain unverified.",
         ),
     )

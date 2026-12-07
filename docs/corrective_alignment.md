@@ -227,8 +227,15 @@ Canonical owner payloads have a 65,536-byte limit, while audit-entry hash preima
 262,144-byte limit. Trace admission separately caps the complete authenticated envelope at
 4 MiB and preserves the per-event payload limit. An oversized base envelope raises `ValueError`
 during input hashing; an oversized or unauthenticated review envelope produces unverified
-findings and unavailable review-dependent metrics. Mechanistic telemetry authenticates compact finding metadata plus a digest of the
-complete source: the host must retrieve and authenticate that exact source independently.
+findings and supplies no judgments. Other authenticated reviews can still populate coverage
+and other metrics, while an unresolved rejected review withholds the comparison score.
+Mechanistic authentication uses the bounded `mechanistic-finding-digest-v1` packet containing
+the finding ID and a SHA-256 digest of the complete owner-validated finding, including every
+source report and all metadata. The host must retrieve that exact finding, verify the digest
+and ID, and independently authenticate reports, metadata, custody and reviewer independence.
+The digest alone establishes none of those facts. Diagnostic records retain public references
+and explicit evidence status; source-specific uncertainties remain unresolved in the exact
+digest-bound finding. Their contents are not copied into the diagnostic/report envelope.
 Calibration admission retains the owner payload limit and the 10,000-row ceiling; selection
 is also bounded to 4,096 groups, one million row/count operations and 4 MiB output. Category
 rosters must have consistent widths within a distribution. These bounds can reject otherwise
@@ -249,3 +256,12 @@ row-scaled, cancellation-aware floating-point bound. It fails closed when the bo
 noninformative (`16 * epsilon * input width >= 0.25`), normalization loses a nonzero value,
 or the calculation is non-finite. These limits can reject a valid wide or extreme-dynamic-range
 checkpoint; they do not change saved parameters or grant training authority.
+Projection at initialization and after each continuous step removes numerical cancellation
+before saving: a whole output row is zeroed only when every component falls within its own
+forward-error budget relative to the input row, followed by a second projection of retained
+rows. With normalized input `x`, stored basis `U` and `f = 16 * epsilon * input width < 0.25`,
+the componentwise budget is `f * (abs(x) + (abs(x) @ abs(U)) @ abs(U).T)`.
+This can discard a true nullspace signal below that numerical budget; it uses no absolute
+floor and leaves resolvable nullspace directions at small and large scales intact. Restore
+remains non-mutating and applies the same strict checks to all checkpoints, including older
+ones that retained cancellation residue. No serialized tolerance can waive those checks.

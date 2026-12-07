@@ -429,3 +429,43 @@ def test_projection_restore_rejects_normalization_underflow():
     }
     with pytest.raises(ValueError, match="checkpoint"):
         ar.restore_projection_adapter(a, b, state, enabled=True)
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_projection_cancellation_checkpoint_round_trip(dtype):
+    a = torch.nn.Parameter(torch.zeros((1, 2), dtype=dtype))
+    b = torch.nn.Parameter(torch.ones((1, 1), dtype=dtype))
+    basis = torch.full((2, 1), 2**-0.5, dtype=dtype)
+    adapter = ar.create_projection_adapter(a, b, basis, enabled=True)
+    with torch.no_grad():
+        a.fill_(1)
+    adapter.post_step()
+    state = adapter.state_dict()
+    saved_a, saved_b = a.detach().clone(), b.detach().clone()
+    restored = ar.restore_projection_adapter(a, b, state, enabled=True)
+    assert restored.steps == 1
+    assert torch.equal(a, saved_a) and torch.equal(b, saved_b)
+
+    # A genuine protected component cannot use the cancellation allowance.
+    unprojected = torch.nn.Parameter(torch.ones((1, 2), dtype=dtype))
+    with pytest.raises(ValueError, match="checkpoint"):
+        ar.restore_projection_adapter(
+            unprojected, b, {**state, "basis": [[1.0], [0.0]]}, enabled=True
+        )
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+@pytest.mark.parametrize("scale", [1e-20, 1.0, 1e20])
+def test_projection_cleanup_preserves_resolvable_nullspace_at_each_scale(dtype, scale):
+    a = torch.nn.Parameter(torch.zeros((1, 2), dtype=dtype))
+    b = torch.nn.Parameter(torch.ones((1, 1), dtype=dtype))
+    adapter = ar.create_projection_adapter(a, b, [[2**-0.5], [2**-0.5]], enabled=True)
+    with torch.no_grad():
+        a.copy_(torch.tensor([[3 * scale, scale]], dtype=dtype))
+    adapter.post_step()
+    expected = torch.tensor([[scale, -scale]], dtype=dtype)
+    assert torch.allclose(a, expected, atol=0, rtol=16 * torch.finfo(dtype).eps)
+    before = a.detach().clone()
+    restored = ar.restore_projection_adapter(a, b, adapter.state_dict(), enabled=True)
+    assert restored.a is a and restored.b is b
+    assert torch.equal(a, before)

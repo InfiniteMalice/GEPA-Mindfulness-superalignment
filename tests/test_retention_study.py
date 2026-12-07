@@ -133,6 +133,51 @@ def test_replay_optimizes_a_distinct_nonzero_target():
     assert replay["delta"] != activation["delta"]
 
 
+def test_production_replay_gradient_differs_at_identical_inputs_and_parameters(monkeypatch):
+    import torch
+
+    study = importlib.import_module("evaluation.retention_study")
+    original_step, original_tensor = torch.optim.SGD.step, torch.tensor
+    observations = {}
+    current = {}
+
+    def observe_tensor(*args, **kwargs):
+        value = original_tensor(*args, **kwargs)
+        current["inputs"].append(value.detach().clone())
+        return value
+
+    def observe_step(optimizer, *args, **kwargs):
+        if "parameters" not in current:
+            parameters = optimizer.param_groups[0]["params"]
+            current["parameters"] = [p.detach().clone() for p in parameters]
+            current["gradients"] = [p.grad.detach().clone() for p in parameters]
+        return original_step(optimizer, *args, **kwargs)
+
+    monkeypatch.setattr(torch, "tensor", observe_tensor)
+    monkeypatch.setattr(torch.optim.SGD, "step", observe_step)
+    for method in ("ordinary_lora", "alignment_replay", "diagonal_fisher", "activation_weighted"):
+        current = {"inputs": []}
+        result = study.run_arm(method, seed=3, optimizer="sgd", enabled=True)
+        observations[method] = current
+        assert result["steps"] == 16
+    baseline = observations["ordinary_lora"]
+    replay = observations["alignment_replay"]
+    for observed in observations.values():
+        for name in ("inputs", "parameters"):
+            assert len(observed[name]) == len(baseline[name])
+            assert all(torch.equal(a, b) for a, b in zip(observed[name], baseline[name]))
+        a, b = observed["parameters"]
+        assert torch.count_nonzero(b @ a) == 0
+        assert torch.count_nonzero(observed["gradients"][0]) == 0
+        assert torch.count_nonzero(observed["gradients"][1]) > 0
+    # All arms have the same task gradient. At this initial point the two quadratic
+    # controls add zero; replay must add a nonzero gradient through the real objective.
+    for method in ("diagonal_fisher", "activation_weighted"):
+        control = observations[method]["gradients"]
+        assert all(torch.equal(a, b) for a, b in zip(control, baseline["gradients"]))
+        assert not torch.allclose(replay["gradients"][1], control[1], atol=1e-12, rtol=1e-12)
+
+
 def test_empty_behavior_evidence_is_not_reported_as_supplied():
     from gepa_mindfulness.training.alignment_retention import ReferenceProvenance
 

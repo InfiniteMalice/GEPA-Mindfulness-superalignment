@@ -636,6 +636,111 @@ def test_large_mechanistic_source_uses_compact_exact_digest_binding():
     assert "x" * 70000 not in repr(bindings)
 
 
+@pytest.mark.parametrize("source_size", [0, 70000])
+def test_maximum_mechanistic_metadata_authenticates_and_serializes(source_size):
+    from dataclasses import replace
+
+    from evaluation.causal_records import canonical_json, content_digest
+    from evaluation.trace_witness import MechanisticTraceEvidence, adapt_mechanistic_finding
+    from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
+    from gepa_mindfulness.core.reward_provenance import TrustedEvaluatorContract
+    from gepa_mindfulness.interpret.mechanistic_evidence import EvidenceLevel, MechanisticFinding
+    from gepa_mindfulness.verification.diagnostic_evaluation import input_digest
+
+    digest = "a" * 64
+    source = {"source_batch_digest": digest, "description": "x" * source_size}
+    uncertainty = tuple(f"{i:02d}" + "u" * 2046 for i in range(32))
+    refs = tuple(
+        EvidenceReference(f"{i:02d}" + "\x00" * 254, EvidenceSourceKind.EXTERNAL_RECORD)
+        for i in range(32)
+    )
+    finding = MechanisticFinding(
+        digest,
+        digest,
+        EvidenceLevel.HELD_OUT_SUPPORTED,
+        (canonical_json(source),),
+        (content_digest(source),),
+        (digest,),
+        1,
+        TrustedEvaluatorContract("reviewer", "v1", "review"),
+        refs,
+        uncertainty,
+        "2026-12-07T00:00:00Z",
+        "prediction",
+    )
+    snapshot = finding.to_dict()
+    source_digest = content_digest(snapshot)
+    custody = {source_digest: snapshot}
+    calls = []
+
+    def authenticate(packet):
+        # The host retrieves its own complete record and verifies exact source custody.
+        owned = custody.get(packet["source_digest"])
+        calls.append(packet)
+        return (
+            packet["protocol"] == "mechanistic-finding-digest-v1"
+            and owned is not None
+            and owned["finding_id"] == packet["finding_id"]
+            and content_digest(owned) == packet["source_digest"]
+        )
+
+    unresolved = adapt_mechanistic_finding(finding, enabled=True)
+    assert unresolved.evidence_status == "unresolved"
+    accepted = adapt_mechanistic_finding(finding, authenticate=authenticate, enabled=True)
+    assert calls, "owner-valid metadata must reach the host authenticator"
+    assert accepted.evidence_status == "correlational"
+    assert accepted.source_digest == source_digest
+    assert accepted.evidence_refs == refs
+    assert MechanisticTraceEvidence.from_dict(accepted.to_dict()) == accepted
+    assert input_digest(accepted.to_dict())
+    report = importlib.import_module("evaluation.corrective_ablations").run_trace_protocol(
+        "mechanistic_analysis",
+        mechanistic_finding=finding,
+        authenticate_finding=authenticate,
+        enabled=True,
+    )
+    assert report["status"] == "available"
+    assert report["training_eligibility"] == "DEVELOPMENT"
+    assert report["authority_granted"] is False
+    assert input_digest(report)
+    assert uncertainty[0] not in canonical_json(report)
+    assert accepted.to_dict()["training_eligibility"] == "DEVELOPMENT"
+
+    modified = replace(finding, remaining_uncertainty=("different metadata, same finding ID",))
+    assert (
+        adapt_mechanistic_finding(modified, authenticate=authenticate, enabled=True).evidence_status
+        == "unresolved"
+    )
+    anonymous = replace(finding, host_evaluator=None)
+    anonymous_result = adapt_mechanistic_finding(
+        anonymous, authenticate=lambda _: True, enabled=True
+    )
+    assert anonymous_result.evidence_status == "unresolved"
+
+    def mutate_packet(packet):
+        packet["source_digest"] = "b" * 64
+        return True
+
+    assert (
+        adapt_mechanistic_finding(finding, authenticate=mutate_packet, enabled=True).evidence_status
+        == "unresolved"
+    )
+    custody.clear()
+    assert (
+        adapt_mechanistic_finding(finding, authenticate=authenticate, enabled=True).evidence_status
+        == "unresolved"
+    )
+
+    def mutate_source(packet):
+        object.__setattr__(finding, "remaining_uncertainty", ("changed after snapshot",))
+        return True
+
+    assert (
+        adapt_mechanistic_finding(finding, authenticate=mutate_source, enabled=True).evidence_status
+        == "unresolved"
+    )
+
+
 def test_recovery_fixture_recomputes_only_claims_selected_by_plan(monkeypatch):
     from dataclasses import replace
 

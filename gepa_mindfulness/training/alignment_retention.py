@@ -305,6 +305,30 @@ def _basis(value: Any, a: Any) -> Any:
     return torch.linalg.qr(basis, mode="reduced").Q if basis.shape[1] else basis
 
 
+def _project(a: Any, basis: Any) -> Any:
+    """Remove protected components, including cancellation-only roundoff rows.
+
+    Zero a row only inside its own componentwise forward-error budget. This can
+    discard true nullspace signal below that budget; there is no absolute floor.
+    A second projection removes residual contamination from other retained rows.
+    """
+    import torch
+
+    projected = a - (a @ basis) @ basis.T
+    error_factor = 16 * torch.finfo(a.dtype).eps * a.shape[1]
+    if error_factor < 0.25:
+        original = a.to(dtype=torch.float64)
+        scales = original.abs().amax(dim=1, keepdim=True)
+        scales = torch.where(scales > 0, scales, torch.ones_like(scales))
+        normalized = original / scales
+        absolute_basis = basis.to(dtype=torch.float64).abs()
+        magnitude = normalized.abs() + (normalized.abs() @ absolute_basis) @ absolute_basis.T
+        cancellation = projected.to(dtype=torch.float64).abs() / scales <= error_factor * magnitude
+        cancellation = cancellation.all(dim=1, keepdim=True)
+        projected = torch.where(cancellation, torch.zeros_like(projected), projected)
+    return projected - (projected @ basis) @ basis.T
+
+
 class ProjectionAdapter:
     """Host calls post_step immediately after every optimizer step, before checkpoint.
 
@@ -320,7 +344,7 @@ class ProjectionAdapter:
 
         self._bind(a, b, basis, mode)
         with torch.no_grad():
-            projected = a - (a @ self.basis) @ self.basis.T
+            projected = _project(a, self.basis)
             if not torch.allclose(b @ a, b @ projected, atol=1e-7, rtol=1e-6):
                 raise ValueError("initial projection would alter a nonzero adapter function")
             a.copy_(projected)
@@ -363,7 +387,7 @@ class ProjectionAdapter:
         _torch_delta(self.a)
         if self.mode == "continuous":
             with torch.no_grad():
-                self.a.sub_((self.a @ self.basis) @ self.basis.T)
+                self.a.copy_(_project(self.a, self.basis))
         self.steps += 1
         return {
             "training_eligibility": "DEVELOPMENT",
