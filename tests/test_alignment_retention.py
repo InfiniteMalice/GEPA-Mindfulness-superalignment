@@ -324,12 +324,8 @@ def test_cpu_projection_restore_ignores_default_meta_device():
     b = torch.nn.Parameter(torch.zeros((1, 1), dtype=torch.float64, device="cpu"))
     adapter = ar.create_projection_adapter(a, b, [[1.0], [0.0]], enabled=True)
     state = adapter.state_dict()
-    previous = torch.get_default_device()
-    try:
-        torch.set_default_device("meta")
+    with torch.device("meta"):
         restored = ar.restore_projection_adapter(a, b, state, enabled=True)
-    finally:
-        torch.set_default_device(previous)
     assert restored.a.device.type == "cpu"
 
 

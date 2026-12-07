@@ -193,12 +193,8 @@ def test_cpu_study_ignores_host_default_meta_device():
     import torch
 
     study = importlib.import_module("evaluation.retention_study")
-    previous = torch.get_default_device()
-    try:
-        torch.set_default_device("meta")
+    with torch.device("meta"):
         result = study.run_arm("ordinary_lora", seed=1, optimizer="sgd", enabled=True)
-    finally:
-        torch.set_default_device(previous)
     assert result["behavior_status"] == "unavailable"
 
 

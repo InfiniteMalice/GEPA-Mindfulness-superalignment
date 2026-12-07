@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import sys
 from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import replace
 from enum import Enum
@@ -1835,9 +1836,15 @@ def test_lora_load_rolls_back_when_final_reference_freeze_fails(
     assert all(not parameter.requires_grad for parameter in target.reference_model.parameters())
 
 
+@pytest.mark.parametrize("device_context", [False, True], ids=["implicit-cpu", "explicit-cpu"])
+@pytest.mark.parametrize("copy_noise", [False, True], ids=["ordinary-load", "extra-copies"])
+@pytest.mark.parametrize("primary_type", [RuntimeError, NoNoteRuntimeError])
 def test_lora_rollback_continues_after_one_copy_failure_and_preserves_primary(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    device_context: bool,
+    copy_noise: bool,
+    primary_type: type[RuntimeError],
 ) -> None:
     model = _fake_lora_model()
     model.register_parameter("lora_second", nn.Parameter(torch.zeros(1)))
@@ -1865,39 +1872,87 @@ def test_lora_rollback_continues_after_one_copy_failure_and_preserves_primary(
         "reference_adapter": target.reference_model.lora_adapter.detach().clone(),
         "reference_second": target.reference_model.lora_second.detach().clone(),
     }
-    primary = NoNoteRuntimeError("primary post-copy failure")
+    primary = primary_type("primary post-copy failure")
     original_cause = LookupError("adapter checksum was rejected")
     primary.__cause__ = original_cause
     checksum_calls = 0
     original_checksum = target._named_tensor_checksum
+    primary_triggered = False
+    policy_state = dict(target.policy_model.named_parameters())
+    reference_state = dict(target.reference_model.named_parameters())
+    source_state = dict(source.policy_model.named_parameters())
+    live_parameters = {
+        "policy_adapter": policy_state["lora_adapter"],
+        "policy_second": policy_state["lora_second"],
+        "reference_adapter": reference_state["lora_adapter"],
+        "reference_second": reference_state["lora_second"],
+    }
+    destinations = {id(parameter): name for name, parameter in live_parameters.items()}
+    copy_attempts: dict[str, set[str]] = {"load": set(), "rollback": set()}
 
     def fail_checksum(prefix: str, state: Mapping[str, torch.Tensor]) -> str:
-        nonlocal checksum_calls
+        nonlocal checksum_calls, primary_triggered
         checksum_calls += 1
         if checksum_calls == 2:
+            for model_state in (policy_state, reference_state):
+                assert torch.equal(model_state["lora_adapter"], source_state["lora_adapter"])
+                assert torch.equal(model_state["lora_second"], source_state["lora_second"])
+            primary_triggered = True
             raise primary
         return original_checksum(prefix, state)
 
-    copy_calls = 0
+    rollback_failures = 0
     original_copy = torch.Tensor.copy_
 
     def fail_first_rollback_copy(self: torch.Tensor, other: torch.Tensor) -> torch.Tensor:
-        nonlocal copy_calls
-        copy_calls += 1
-        if copy_calls == 5:
-            raise RuntimeError("rollback copy failed")
+        nonlocal rollback_failures
+        name = destinations.get(id(self))
+        if name is not None:
+            # A device context may re-dispatch this wrapper. Destination sets are
+            # idempotent; unrelated copies cannot advance the rollback failure phase.
+            copy_attempts["rollback" if primary_triggered else "load"].add(name)
+            if primary_triggered and self is policy_state["lora_adapter"]:
+                rollback_failures += 1
+                raise RuntimeError("rollback copy failed")
         return original_copy(self, other)
 
     monkeypatch.setattr(target, "_named_tensor_checksum", fail_checksum)
     monkeypatch.setattr(torch.Tensor, "copy_", fail_first_rollback_copy)
-    with pytest.raises(RuntimeError, match="primary post-copy failure") as caught:
-        target.load_adapter_bytes(payload, manifest=manifest)
+    original_load = torch.load
+
+    def load_with_unrelated_copies(*args: Any, **kwargs: Any) -> Any:
+        # Copies into detached destinations before/after real deserialization must not
+        # consume the intended live-parameter rollback fault, even with matching shapes.
+        scratch = torch.empty_like(policy_state["lora_adapter"])
+        scratch.copy_(policy_state["lora_adapter"])
+        decoded = original_load(*args, **kwargs)
+        for tensor in decoded["state_dict"].values():
+            scratch = torch.empty_like(tensor)
+            scratch.copy_(tensor)
+        return decoded
+
+    if copy_noise:
+        monkeypatch.setattr(torch, "load", load_with_unrelated_copies)
+    with torch.device("cpu") if device_context else nullcontext():
+        with pytest.raises(RuntimeError, match="primary post-copy failure") as caught:
+            target.load_adapter_bytes(payload, manifest=manifest)
 
     assert caught.value is primary
-    assert copy_calls == 8
+    assert primary_triggered and rollback_failures == 1
+    assert copy_attempts == {
+        "load": set(destinations.values()),
+        "rollback": set(destinations.values()),
+    }
+    assert torch.equal(policy_state["lora_adapter"], source_state["lora_adapter"])
     assert torch.equal(target.policy_model.lora_second, snapshots["policy_second"])
     assert torch.equal(target.reference_model.lora_adapter, snapshots["reference_adapter"])
     assert torch.equal(target.reference_model.lora_second, snapshots["reference_second"])
+    assert target.reference_model.training is False
+    assert all(not parameter.requires_grad for parameter in target.reference_model.parameters())
     _assert_rollback_diagnostic(primary, "rollback copy failed")
-    assert isinstance(primary.__cause__, RuntimeError)
-    assert primary.__cause__.__cause__ is original_cause
+    if callable(getattr(primary, "add_note", None)):
+        assert any("rollback copy failed" in note for note in getattr(primary, "__notes__", ()))
+        assert primary.__cause__ is original_cause
+    else:
+        assert isinstance(primary.__cause__, RuntimeError)
+        assert primary.__cause__.__cause__ is original_cause
