@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "ordinary_lora",
+  "seed": 0,
+  "optimizer": "sgd"
+}

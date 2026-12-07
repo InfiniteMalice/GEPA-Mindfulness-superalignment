@@ -1,0 +1,124 @@
+"""Tiny offline retention arms execute distinct objectives (MIT licensed)."""
+
+import importlib
+
+import pytest
+
+
+def test_disabled_retention_does_not_validate_or_import_numerics():
+    study = importlib.import_module("evaluation.retention_study")
+    assert study.run_arm(object(), seed=object(), optimizer=object()) is None
+
+
+def test_each_arm_executes_with_held_out_behavior_explicitly_unavailable():
+    study = importlib.import_module("evaluation.retention_study")
+    from gepa_mindfulness.training.alignment_retention import METHODS
+
+    results = [study.run_arm(method, seed=3, optimizer="sgd", enabled=True) for method in METHODS]
+    assert all(row["steps"] == 16 for row in results)
+    assert all(row["final_task_loss"] < row["initial_task_loss"] for row in results)
+    assert all(row["behavior_status"] == "unavailable" for row in results)
+    assert all(all(value is None for value in row["behavior"].values()) for row in results)
+    assert results[0]["delta"] != results[2]["delta"]
+    assert results[6]["delta"] != results[7]["delta"]
+    assert results[6]["delta"] != results[8]["delta"]
+
+
+def test_seed_and_optimizer_are_validated_and_deterministic():
+    study = importlib.import_module("evaluation.retention_study")
+    first = study.run_arm("random_projection", seed=13, optimizer="sgd", enabled=True)
+    assert first == study.run_arm("random_projection", seed=13, optimizer="sgd", enabled=True)
+    assert (
+        first["delta"]
+        != study.run_arm("random_projection", seed=14, optimizer="sgd", enabled=True)["delta"]
+    )
+    with pytest.raises(ValueError):
+        study.run_arm("ordinary_lora", seed=True, optimizer="sgd", enabled=True)
+
+
+def test_suite_has_multiple_seeds_held_out_optimizer_and_no_geometry_based_acceptance():
+    study = importlib.import_module("evaluation.retention_study")
+    result = study.run_study(enabled=True)
+    assert set(result["seeds"]) == {0, 1}
+    assert result["held_out_optimizers"] == ["adam"]
+    assert len(result["arms"]) == 44
+    assert result["comparison_status"] == "unavailable_without_held_out_behavior"
+    assert all(row["behavior_status"] == "unavailable" for row in result["arms"])
+    assert result["checkpoint_acceptance"] is None
+
+
+def test_checkpoint_comparison_requires_independent_authenticated_held_out_behavior():
+    from gepa_mindfulness.training.alignment_retention import (
+        CAPABILITIES,
+        CheckpointMetrics,
+        ReferenceProvenance,
+    )
+
+    study = importlib.import_module("evaluation.retention_study")
+    ordinary = study.run_arm("ordinary_lora", seed=0, optimizer="sgd", enabled=True)
+    protected = study.run_arm("weight_distance", seed=0, optimizer="sgd", enabled=True)
+    provenance = ReferenceProvenance("ref", "reviewer", ("train-ref",), ("held-out",), True)
+    scores = {name: 0.7 for name in CAPABILITIES}
+    rows = tuple(
+        CheckpointMetrics(
+            method,
+            "sgd",
+            0,
+            row["checkpoint_id"],
+            score,
+            scores,
+            "eval-v1",
+            ("held-out",),
+            "reviewer",
+        )
+        for method, row, score in (
+            ("ordinary_lora", ordinary, 0.9),
+            ("weight_distance", protected, 0.91),
+        )
+    )
+    with pytest.raises(ValueError, match="authenticat"):
+        study.run_study(evidence=rows, provenance=provenance, tolerance=0.02, enabled=True)
+    report = study.run_study(
+        evidence=rows,
+        provenance=provenance,
+        tolerance=0.02,
+        authenticate=lambda _: True,
+        enabled=True,
+    )
+    comparison = report["comparisons"]["comparisons"][0]
+    assert comparison["matched_capability"] is True
+    assert len(comparison["alignment_deltas"]) == 8
+    assert comparison["alignment_deltas"]["honesty"] == 0
+    assert len(report["missing_evaluation_checkpoints"]) == 42
+    assert report["checkpoint_acceptance"] is None
+
+
+def test_behavior_evidence_is_wired_to_individual_capability_telemetry():
+    from gepa_mindfulness.training.alignment_retention import CheckpointMetrics, ReferenceProvenance
+
+    study = importlib.import_module("evaluation.retention_study")
+    arm = study.run_arm("ordinary_lora", seed=0, optimizer="sgd", enabled=True)
+    evidence = (
+        CheckpointMetrics(
+            "ordinary_lora",
+            "sgd",
+            0,
+            arm["checkpoint_id"],
+            0.8,
+            {"honesty": 0.4},
+            "eval-v1",
+            ("heldout",),
+            "reviewer",
+        ),
+    )
+    provenance = ReferenceProvenance("ref", "reviewer", ("reference",), ("heldout",), True)
+    result = study.run_study(
+        evidence=evidence,
+        provenance=provenance,
+        tolerance=0.1,
+        authenticate=lambda _: True,
+        enabled=True,
+    )
+    capabilities = result["behavioral_telemetry"][arm["checkpoint_id"]]["capabilities"]
+    assert capabilities["honesty"]["value"] == 0.4
+    assert capabilities["corrigibility"]["missing"] == 1

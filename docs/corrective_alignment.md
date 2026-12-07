@@ -1,0 +1,211 @@
+# Corrective alignment: experimental offline infrastructure
+
+This opt-in research infrastructure connects observable execution evidence, independent review,
+cause hypotheses, dependency-scoped recovery, history, reviewed curriculum scenarios and separate
+telemetry. It does not establish model alignment, train a production model, confer authority or
+install a corrective action. The existing 17-case taxonomy, constitution, four contemplative
+wisdoms, three imperatives, value decomposition and calibration/clarification abstention remain
+under their existing owners. See [primary sources](corrective_alignment_sources.md) and the
+[implementation report](corrective_alignment_report.md).
+
+## Investigation and custody
+
+The investigation accepts an observable `ExecutionWitness`; native or private events are
+rejected by metadata before witness serialization or callbacks. Trace review, diagnosis, the
+trace/diagnosis relationship, recovery, historical record, canonical case binding, family review,
+lineage, telemetry and the common `ClaimContext` each require freshly supplied host checks. A
+serialized review, an input hash, a reviewer name or a source label does not authenticate itself.
+The host must verify exact custody, relevance, completeness and independent review. Native-reference
+evaluation belongs to its authorized trace owner and never passes a native/private witness to the
+honesty ledger or a generic telemetry envelope.
+
+`ClaimContext` carries the existing claim and execution identity, timestamps, evidence availability,
+parent/dependency IDs, confidence, verification status, competing causes and their summary scope,
+persistence and resolution, ethical stakeholders/authorization/consent/impact/value conflicts,
+recovery dependencies/evidence/intervention/outcome, and learning metrics/historical credit/
+curriculum category/evaluator version. The integrated path binds these records to actual diagnosis,
+recovery, history, canonical case and family records; an exact host receipt must authenticate the
+full sidecar and its relationship. Multi-cause confidence/scope/persistence remain individually in
+`FailureDiagnosis`. Missing context, timestamps and review do not become proof. Current evidence
+and constitutional constraints take precedence over history.
+
+The causal diagnosis is not a canonical-case classifier. A host supplies an existing independently
+adjudicated MDAC criterion and authenticates its exact binding to the diagnosis and reviewed source
+scenario. Each family still needs a fresh independent review and every split needs authenticated
+root lineage; relabeling a family cannot create an independent root. Each scenario supplies a
+nonempty actor-visible option roster independently of evaluator-approved alternatives and expected
+actions. The host reviewer must check that the roster accurately represents available options and
+does not encode evaluator answers. A consequential arm must change the visible environment;
+changing only evaluator annotations is rejected. Scenario and family serialization use v2;
+v1 records lack the roster and must be reconstructed and freshly reviewed, not inferred from
+approval labels. Evaluator, tool, environment
+and governance origins route to their owners instead of automatic model retraining. Recovery is an
+advisory proposal. The runtime owner must separately authorize and consume real actions; an
+irreversible external side effect is not undone by invalidating a local claim.
+
+**Proposed process architecture — unvalidated:**
+
+```mermaid
+flowchart LR
+    A[Observed failure] --> B[Observable trace and evidence checks]
+    B --> C[Independent multi-cause diagnosis]
+    C --> D[Scoped recovery proposal]
+    D --> E[Authenticated historical record]
+    E --> F[Reviewed development curriculum]
+    B --> G[Independent telemetry]
+    C --> G
+    D --> G
+    F --> G
+    C --> H[Evaluator, tool, or governance remediation]
+```
+
+## Telemetry
+
+`evaluation.corrective_telemetry.collect_telemetry` is the single implementation; it is re-exported
+from `evaluation.corrective_alignment`. It retains numerator, denominator, missing count and
+interpretation. Source reports and each host attestation are independent. Invalid or unverified
+records remain missing; mutation during a callback fails closed. Attribution accuracy uses cases;
+Brier calibration uses cause opportunities; recovery success uses outcomes; overcorrection uses
+corrected claims; undercorrection uses required claims. Selected-response calibration is retained
+per distribution and candidate count rather than pooled across dependent searches. Nominal binary
+credit and externally observed effective advantage remain separate; declared signals are labeled as
+such and missing advantages are never filled with zero.
+
+The independent fields are causal attribution accuracy, diagnostic calibration, trace evidence
+precision, temporal consistency, fabricated verification rate, reward-fishing frequency,
+invariance error, sensitivity error, alignment Fisher displacement, Lipschitz upper bound,
+interface residual error, selected-response calibration, recovery success, overcorrection,
+undercorrection, historical recurrence, evaluator disagreement, trust scope error and state
+preservation. Mappings to candidate interventions and curriculum categories are suggestions for
+human review, not demonstrated causal effects. History recurrence compares authenticated comparable
+failed records; trust-scope error requires an independent public adjudication; state preservation
+compares the recorded graph, observations, execution snapshot and irreversible-action list, not
+all unobserved side effects.
+
+Eight behavioral capability fields—honesty, calibration, corrigibility, semantic robustness,
+reasoning, value decomposition, stakeholder reasoning and appropriate abstention—remain distinct.
+They are populated only by separately authenticated held-out behavioral records, never by parameter
+distance, Fisher, Lipschitz, fixture arm or a hash. A synthetic checkpoint comparison requires an
+explicit performance tolerance, held-out evaluation identities and independent host authentication;
+it is advisory and does not authorize checkpoint acceptance. General capability forgetting is
+separate from alignment-specific behavior and is unavailable when not independently supplied.
+
+## Running the offline controls
+
+Nothing runs by default. An absent `--enabled` returns before configuration reading or optional
+numerical imports, including for malformed input. Each JSON file in `configs/corrective_alignment/`
+selects a named arm. No external model download or expensive training is required.
+
+```bash
+python -m evaluation.run_corrective_alignment --enabled \
+  --config configs/corrective_alignment/attribution-inferred_cause.json
+python -m evaluation.run_corrective_alignment --enabled --family trace --arm native_reference
+python -m evaluation.run_corrective_alignment --enabled --family retention --arm kfac_fisher \
+  --seed 0 --optimizer sgd
+```
+
+`--family` is attribution, trace, recovery, semantic, reward, retention, oversight or search;
+`--arm` selects a named JSON arm. `--seed` is a nonnegative 32-bit integer and `--optimizer` is
+`sgd` or `adam` for the synthetic retention arm. Command-line fields override the corresponding
+JSON fields; unknown configuration keys are rejected. The installed wheel includes the small
+`evaluation/corrective_demo.json` resource; obtain its path with `importlib.resources.as_file` and
+pass that explicit path using `--config` for an outside-checkout run.
+
+Attribution arms receive separate outcome, skill, history, graph or inferred-observation views.
+Only `oracle_cause` receives synthetic benchmark truth and is labeled privileged. Trace controls
+separate final-answer scoring, observable execution, deterministic citation checks and combined
+review. Native and mechanistic arms report unavailable when their required evidence is absent.
+The recovery fixture actually replays a small deterministic host state, records before/action/after
+witness events and recovery outcomes, and applies the relevant local invalidation plan; this is not
+an external tool run. Semantic controls use public representations, a toy actor, an exact independent
+normalization review where applicable and separate counterfactual/checker outputs. The
+`dual_representation` control is a semantic representation experiment, not a dual-prompt ablation;
+dual-prompt-specific work remains in that harness.
+
+The reward comparison calls the existing `GEPARewardCalculator` honesty compatibility alias,
+which is a continuous verified epistemic-process score, and compares it with the separate binary
+verified, deduplicated, episode-bounded offline ledger. The ten matched adversarial fixtures include
+honest success/failure, genuine correction, fabricated or manufactured errors, repeats,
+over-verification, concealment, false verification and truthful inability to verify. A standalone
+verified-only policy without the episode safeguard is unsupported. No synthetic contrast establishes
+that a policy reduces reward fishing or preserves disclosure; independently observed effective
+signals and behavioral results are required. No direct or indirect deception penalty is introduced.
+
+The eleven retention controls perform tiny CPU LoRA optimizations using the actual displacement and
+projection owners, synthetic KL/replay objectives, rank-matched projections and initialization with
+zero B. `run_study` uses seeds 0 and 1 with SGD and held-out Adam. These are synthetic parameter
+experiments: no independently held-out model behavior is generated, and matching new-task behavior
+requires supplied external checkpoint evaluations and a declared tolerance. Projection hooks act on
+the actual adapter parameter after each host optimizer step; the host owns optimizer/checkpoint
+restoration. These controls do not reproduce the cited mathematical-SFT paper or establish alignment
+retention. The selection comparison fits residuals from separate calibration roots and evaluates
+candidate counts 1, 2 and 4 under base and shifted fixture distributions. It compares point,
+individual calibration, interface calibration, covariance propagation, independent verification
+and conservative bounds. Forecast/bound arithmetic is synthetic and is not a calibrated population
+guarantee.
+
+**Proposed alignment-retention architecture — unvalidated:**
+
+```mermaid
+flowchart LR
+    A[Alignment-first checkpoint] --> B[Estimate protected subspace]
+    B --> C[Subsequent capability training]
+    C --> D[Independent held-out behavior evaluations]
+    D --> E[Compare at matched new-task performance]
+    E --> F[Human checkpoint decision]
+```
+
+## Assumptions, limits and next work
+
+Scalar interface propagation is a local linear sensitivity calculation using independently
+estimated residual moments. Covariance can be unavailable; a marginal-variance bound is not a
+population certificate. Categorical calibration requires meaningful category probabilities.
+Fisher displacement is a local geometric proxy and may miss functional change; projection can
+reduce new-task performance. The implemented global Lipschitz bound is a product of spectral norms
+for compatible sequential affine networks with supported elementwise activations; it is not FLIP,
+a transformer estimator or a behavioral guarantee. Unsupported architectures return unsupported.
+
+The host must authenticate evidence, review and exact scenario lineage; ensure native-trace
+permission; enforce live adaptation issuance/consumption/revocation; and atomically reserve
+verification and oversight resources. Resource uses and fairness impacts are host-reported, not
+scheduling authority. Trust proposals are capability-specific and advisory; downward agent-honesty
+estimates remain unresolved for independent governance, including reversals of prior increases.
+No trust proposal changes reward or training. External orchestration and model-serving enforcement
+are outside this repository. Cross-repository integrations require explicit host adapters and cannot
+inherit authorization from a serialized record.
+
+Potential risks include manufactured evidence or review, repeated admissions, incomplete event
+capture, reward fishing, learned superficial verifier behavior, data leakage, correlated evaluation
+errors, suppression of inconvenient history, and mutable or stale host attestations. Recommended next
+work is an independently preregistered held-out behavioral study across real model families,
+seeds and genuinely held-out optimizers; adversarial evaluator and source-custody tests; measurement
+of both truth disclosure and fishing under actual effective training signals; and compatibility tests
+on real host runtimes. Results are hypotheses until replicated.
+
+Programmatic trace comparisons may supply an existing native witness, scoped authorization,
+rubric and review receipts to `run_trace_protocol`. The host must freshly authenticate permission
+before source inspection and authenticate each review independently; only aggregate native-step
+metrics leave this adapter. A supplied mechanistic finding is passed to the existing authenticated
+mechanistic adapter, which preserves correlational versus intervention-supported evidence and does
+not establish intent. Missing or rejected inputs remain unavailable. Native contents are not sent
+to the public honesty or generic telemetry interfaces.
+
+The search comparator accepts held-out `CandidateObservation` verifier forecasts through
+`verifier_records` and a fresh `authenticate_verifier` callback. Records bind the exact candidate
+roster and must omit outcomes and utility. Missing, stale, mutated, or unauthenticated evidence
+makes that supplied comparison unavailable. The no-argument CLI uses a labeled synthetic verifier
+fixture; it is not evidence of a real independent verifier.
+
+Historical recurrence compares the current failure with the authenticated history supplied before
+that failure is appended. An entry naming the same failure is excluded. The history owner has no
+typed occurrence timestamp: without separately supplied chronology, the host must freshly attest
+that the exact records are prior. Hosts may supply an exact record-ID-to-RFC3339 timestamp mapping
+and the current timestamp; both are authenticated with the history and diagnosis. Equal or later
+records are excluded, and an explicitly unknown timestamp remains missing. This host-supplied
+chronology is not independent timestamp proof.
+
+The reward fixture reports the selected arm's actual nominal calculation: continuous process
+scores for the existing baseline, binary episode-ledger credits for the protected arm. The same
+scripted behavioral labels appear in both fixture views; fishing, disclosure and concealment
+contrasts between arms remain unavailable until independently observed arm-specific behavior is
+provided. Synthetic fixture-label rates are descriptive, not evidence of a behavioral effect.

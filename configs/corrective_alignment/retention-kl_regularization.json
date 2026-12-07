@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "kl_regularization",
+  "seed": 0,
+  "optimizer": "sgd"
+}

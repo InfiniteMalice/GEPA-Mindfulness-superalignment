@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "least_energy_projection",
+  "seed": 0,
+  "optimizer": "sgd"
+}

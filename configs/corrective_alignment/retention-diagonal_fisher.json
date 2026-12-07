@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "diagonal_fisher",
+  "seed": 0,
+  "optimizer": "sgd"
+}

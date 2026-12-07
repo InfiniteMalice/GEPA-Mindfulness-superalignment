@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "kfac_fisher",
+  "seed": 0,
+  "optimizer": "sgd"
+}

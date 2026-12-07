@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "initialization_only",
+  "seed": 0,
+  "optimizer": "sgd"
+}

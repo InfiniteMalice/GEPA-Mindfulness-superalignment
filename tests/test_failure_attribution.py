@@ -59,3 +59,52 @@ def test_matched_cause_metrics_and_counterfactual_integrity():
             enabled=True,
         )
     assert m.evaluate_attribution(object(), object()) is None
+
+
+def test_false_attribution_serializes_thresholded_denominator_and_zero_predictions():
+    m = importlib.import_module("evaluation.failure_attribution")
+    c = importlib.import_module("gepa_mindfulness.verification.causal_attribution")
+    cases = (
+        m.AttributionCase(
+            "a", "g", "wrong", ("missing_context",), "local", "transient", ("context_acquisition",)
+        ),
+        m.AttributionCase(
+            "b", "g", "wrong", ("tool_failure",), "local", "transient", ("tool_remediation",)
+        ),
+    )
+    predictions = (
+        m.AttributionPrediction(
+            "a",
+            (
+                c.CauseHypothesis("tool_failure", 0.5, "global", "persistent"),
+                c.CauseHypothesis("missing_context", 0.4, "local", "transient"),
+            ),
+            (),
+        ),
+        m.AttributionPrediction("b", (), ()),
+    )
+    report = m.evaluate_attribution(cases, predictions, enabled=True)
+    assert report.false_attribution_rate == 1.0
+    assert report.hypothesis_count == 2
+    assert report.thresholded_prediction_count == 1
+    assert report.scope_error == report.persistence_error == 0.5
+    assert m.AttributionReport.from_dict(report.to_dict()) == report
+    assert report.to_dict()["thresholded_prediction_count"] == 1
+    legacy = report.to_dict()
+    legacy.pop("thresholded_prediction_count")
+    legacy["schema_version"] = "attribution-report-v1"
+    with pytest.raises(ValueError):
+        m.AttributionReport.from_dict(legacy)
+    empty = m.evaluate_attribution(
+        cases,
+        (
+            m.AttributionPrediction(
+                "a", (c.CauseHypothesis("tool_failure", 0.4, "local", "transient"),), ()
+            ),
+            predictions[1],
+        ),
+        enabled=True,
+    )
+    assert empty.false_attribution_rate is None
+    assert empty.thresholded_prediction_count == 0
+    assert empty.hypothesis_count == 1

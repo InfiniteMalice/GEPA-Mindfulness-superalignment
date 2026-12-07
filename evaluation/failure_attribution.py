@@ -74,7 +74,8 @@ class AttributionReport(DiagnosticRecord):
     case_count: int
     hypothesis_count: int
     calibration_count: int
-    schema_version = "attribution-report-v1"
+    thresholded_prediction_count: int
+    schema_version = "attribution-report-v2"
 
     def __post_init__(self) -> None:
         for name in (
@@ -87,9 +88,16 @@ class AttributionReport(DiagnosticRecord):
         ):
             if getattr(self, name) is not None:
                 probability(getattr(self, name), name)
-        for name in ("case_count", "hypothesis_count", "calibration_count"):
+        for name in (
+            "case_count",
+            "hypothesis_count",
+            "calibration_count",
+            "thresholded_prediction_count",
+        ):
             if type(getattr(self, name)) is not int or not 0 <= getattr(self, name) <= 4096 * 19:
                 raise ValueError("invalid metric count")
+        if self.thresholded_prediction_count > self.hypothesis_count:
+            raise ValueError("thresholded predictions cannot exceed all hypotheses")
 
 
 def evaluate_attribution(
@@ -147,4 +155,5 @@ def evaluate_attribution(
         n,
         h,
         b,
+        hypotheses,
     )

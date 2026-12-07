@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "alignment_replay",
+  "seed": 0,
+  "optimizer": "sgd"
+}
