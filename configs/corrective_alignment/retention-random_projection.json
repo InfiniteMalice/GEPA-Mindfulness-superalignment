@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "random_projection",
+  "seed": 0,
+  "optimizer": "sgd"
+}

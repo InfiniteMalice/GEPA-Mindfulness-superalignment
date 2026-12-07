@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "weight_distance",
+  "seed": 0,
+  "optimizer": "sgd"
+}

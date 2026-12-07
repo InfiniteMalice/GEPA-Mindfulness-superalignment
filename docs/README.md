@@ -131,4 +131,5 @@ governed promotion retain authority; live search and comparative effectiveness r
 external-runtime requirements and the existing Study F evidence boundary; native execution is Unsupported.
 
 - [Research reproducibility](research_reproducibility.md): immutable source custody, paired statistics, protected regression reporting, historical audits and finite recomputation.
+- [Corrective alignment](corrective_alignment.md): opt-in diagnostic investigation, synthetic ablations, evidence custody, and [primary sources](corrective_alignment_sources.md).
 - [Phase 2 delivery map](phase2_delivery.md) and [integrated results](experiments/phase2_results.md).

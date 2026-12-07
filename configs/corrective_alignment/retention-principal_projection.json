@@ -1,0 +1,6 @@
+{
+  "family": "retention",
+  "arm": "principal_projection",
+  "seed": 0,
+  "optimizer": "sgd"
+}
