@@ -103,3 +103,11 @@ A focused post-review correction made continuous projection-checkpoint tolerance
 safe against overflow for large finite values. Its projection and retention-study suites passed
 32 tests; the earlier 640-test covering run predates this correction. The source and wheel were
 rebuilt and the installed CLI smoke checks repeated. No subsequent full local suite was run.
+
+A later focused PR-comment wave corrected the trace envelope documentation, bounded projection
+checkpoint roundoff per protected component, handled unrepresentable fractional resource
+totals, and validated restored transfer feature compatibility. Its affected projection,
+retention, resource, dual-comparison and trace suites passed 94 tests. Whole-tree Ruff and
+Black and configured CI Mypy plus amended modules passed; the rebuilt source and wheel and
+installed enabled/disabled CLI paths were checked. The earlier full and 640-test runs predate
+this wave; final-head remote CI remains pending.

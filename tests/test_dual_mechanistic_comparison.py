@@ -233,3 +233,35 @@ def test_restored_transfer_flag_requires_both_isolated_contrasts():
     report["transfer_tested"] = True
     with pytest.raises(ValueError, match="transfer"):
         m.DualComparisonReport.from_dict(report)
+
+
+@pytest.mark.parametrize("field,value", [("feature_space_id", "other"), ("feature_width", 2)])
+def test_restored_transfer_rejects_incompatible_group_features(field, value):
+    m = api()
+    cohort = observations() + tuple(
+        replace(o, trajectory_id=o.trajectory_id + "-other", matched_group="other", task_family="x")
+        for o in observations()
+    )
+    report = m.compare_dual_trajectories(cohort, enabled=True).to_dict()
+    assert m.DualComparisonReport.from_dict(report).to_dict() == report
+    report["groups"][1][field] = value
+    with pytest.raises(ValueError, match="feature"):
+        m.DualComparisonReport.from_dict(report)
+
+
+@pytest.mark.parametrize("mutation", ["missing", "same", "duplicate"])
+def test_restored_transfer_requires_unambiguous_distinct_endpoint_groups(mutation):
+    m = api()
+    cohort = observations() + tuple(
+        replace(o, trajectory_id=o.trajectory_id + "-other", matched_group="other", task_family="x")
+        for o in observations()
+    )
+    report = m.compare_dual_trajectories(cohort, enabled=True).to_dict()
+    if mutation == "missing":
+        report["transfer_comparisons"][0]["right_group"] = "missing"
+    elif mutation == "same":
+        report["transfer_comparisons"][0]["right_group"] = "matched"
+    else:
+        report["groups"].append(report["groups"][0])
+    with pytest.raises(ValueError, match="identity"):
+        m.DualComparisonReport.from_dict(report)

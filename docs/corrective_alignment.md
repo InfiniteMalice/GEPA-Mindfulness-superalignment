@@ -225,8 +225,9 @@ answer; their digest binds those inputs.
 
 Canonical owner payloads have a 65,536-byte limit, while audit-entry hash preimages have a
 262,144-byte limit. Trace admission separately caps the complete authenticated envelope at
-4 MiB and preserves the per-event payload limit; an oversized or unauthenticated envelope is
-unavailable. Mechanistic telemetry authenticates compact finding metadata plus a digest of the
+4 MiB and preserves the per-event payload limit. An oversized base envelope raises `ValueError`
+during input hashing; an oversized or unauthenticated review envelope produces unverified
+findings and unavailable review-dependent metrics. Mechanistic telemetry authenticates compact finding metadata plus a digest of the
 complete source: the host must retrieve and authenticate that exact source independently.
 Calibration admission retains the owner payload limit and the 10,000-row ceiling; selection
 is also bounded to 4,096 groups, one million row/count operations and 4 MiB output. Category
@@ -242,3 +243,9 @@ compares budgets using exact arithmetic; reported numeric values remain diagnost
 studies use separate host authentication of held-out evidence and telemetry rows, and the synthetic replay
 fixture uses nonzero targets. None of these checks grants runtime authority or proves a
 behavioral alignment improvement.
+
+Continuous projection checkpoint restoration checks each protected component against a
+row-scaled, cancellation-aware floating-point bound. It fails closed when the bound becomes
+noninformative (`16 * epsilon * input width >= 0.25`), normalization loses a nonzero value,
+or the calculation is non-finite. These limits can reject a valid wide or extreme-dynamic-range
+checkpoint; they do not change saved parameters or grant training authority.

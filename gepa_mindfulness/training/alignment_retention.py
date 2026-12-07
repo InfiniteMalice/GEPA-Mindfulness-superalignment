@@ -9,7 +9,6 @@ capability-retention optimization arms, never honesty/deception penalties.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from math import isfinite
 from typing import Any, Mapping, Sequence
 
 CAPABILITIES = (
@@ -397,18 +396,22 @@ class ProjectionAdapter:
 
         basis = _basis(state.get("basis"), self.a)
         if self.mode == "continuous":
-            saved_a = self.a.detach()
-            residual = saved_a @ basis
-            scale = float(saved_a.abs().max())
-            scaled_norm = float(torch.linalg.vector_norm(saved_a / scale)) if scale else 0.0
-            info = torch.finfo(self.a.dtype)
-            roundoff = scale * (info.eps * max(self.a.shape) * 16 * scaled_norm)
-            tolerance = max(1e-6, roundoff)
+            # Work in row-scaled float64 so neither the norm nor dot products overflow.
+            # Each protected coordinate has its own cancellation-aware error bound.
+            saved_a = self.a.detach().to(dtype=torch.float64)
+            scales = saved_a.abs().amax(dim=1, keepdim=True)
+            normalized = saved_a / torch.where(scales > 0, scales, torch.ones_like(scales))
+            protected = basis.to(dtype=torch.float64)
+            residual = normalized @ protected
+            magnitude = normalized.abs() @ protected.abs()
+            error_factor = 16 * torch.finfo(self.a.dtype).eps * self.a.shape[1]
             if (
-                not isfinite(roundoff)
-                or tolerance > info.max
+                error_factor >= 0.25
+                or not torch.isfinite(normalized).all().item()
+                or ((saved_a != 0) & (normalized == 0)).any().item()
                 or not torch.isfinite(residual).all().item()
-                or not torch.allclose(residual, torch.zeros_like(residual), atol=tolerance, rtol=0)
+                or not torch.isfinite(magnitude).all().item()
+                or not (residual.abs() <= error_factor * magnitude).all().item()
             ):
                 raise ValueError("restore matching projected A before adapter checkpoint")
         self.basis, self.steps = basis, state["steps"]

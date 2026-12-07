@@ -177,3 +177,19 @@ def test_large_integer_budget_does_not_round_away_a_proposed_unit():
             recovery_budget=0,
             reserved_verification=0,
         )
+
+
+def test_fractional_derived_shortfall_overflow_is_value_error():
+    huge = budget(
+        compute_capacity=1,
+        task_budget=0,
+        reasoning_budget=0,
+        recovery_budget=0,
+        reserved_verification=0.5,
+        verification_required=1e308,
+        oversight_required=1e308,
+    )
+    with pytest.raises(ValueError, match="finite"):
+        assess(huge)
+    finite = replace(huge, verification_required=1.0, oversight_required=1.0)
+    assert assess(finite)["combined_verification_shortfall"] == 1.5

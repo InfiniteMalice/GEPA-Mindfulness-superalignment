@@ -349,3 +349,83 @@ def test_large_float32_projection_checkpoint_rejects_mismatched_basis():
     mismatched = torch.nn.Parameter(torch.tensor([[1e30, 0.0]], dtype=torch.float32))
     with pytest.raises(ValueError, match="checkpoint"):
         ar.restore_projection_adapter(mismatched, b, state, enabled=True)
+
+
+@pytest.mark.parametrize("width", [8192, 65536])
+def test_wide_projection_restore_rejects_unprojected_and_accepts_projected(width):
+    basis = torch.zeros((width, 1), dtype=torch.float32)
+    basis[0, 0] = 1
+    a = torch.nn.Parameter(torch.ones((1, width), dtype=torch.float32))
+    if width == 65536:
+        with torch.no_grad():
+            a.zero_()
+            a[0, 0], a[0, 1] = 0.1, 1.0
+    b = torch.nn.Parameter(torch.ones((1, 1), dtype=torch.float32))
+    state = {
+        "schema_version": "activation-projection-v1",
+        "basis": basis,
+        "mode": "continuous",
+        "steps": 0,
+        "training_eligibility": "DEVELOPMENT",
+        "authority_granted": False,
+    }
+    original = a.detach().clone()
+    with pytest.raises(ValueError, match="checkpoint"):
+        ar.restore_projection_adapter(a, b, state, enabled=True)
+    assert torch.equal(a, original)
+    with torch.no_grad():
+        a[0, 0] = 0
+    assert ar.restore_projection_adapter(a, b, state, enabled=True).a is a
+    adapter = ar.create_projection_adapter(a, b, basis, enabled=True)
+    with torch.no_grad():
+        a[0, 0] = 3.0
+    adapter.post_step()
+    saved = adapter.state_dict()
+    assert ar.restore_projection_adapter(a, b, saved, enabled=True).steps == 1
+
+
+def test_projection_restore_rejects_noninformative_width_bound():
+    width = 131072
+    a = torch.nn.Parameter(torch.zeros((1, width), dtype=torch.float32))
+    b = torch.nn.Parameter(torch.ones((1, 1), dtype=torch.float32))
+    basis = torch.zeros((width, 1), dtype=torch.float32)
+    basis[0, 0] = 1
+    state = {
+        "schema_version": "activation-projection-v1",
+        "basis": basis,
+        "mode": "continuous",
+        "steps": 0,
+        "training_eligibility": "DEVELOPMENT",
+        "authority_granted": False,
+    }
+    with pytest.raises(ValueError, match="checkpoint"):
+        ar.restore_projection_adapter(a, b, state, enabled=True)
+
+
+@pytest.mark.parametrize("width", [8192, 65536])
+def test_wide_dense_projection_round_trip_remains_non_mutating(width):
+    basis = torch.full((width, 1), width**-0.5, dtype=torch.float32)
+    a = torch.nn.Parameter(torch.zeros((1, width), dtype=torch.float32))
+    b = torch.nn.Parameter(torch.zeros((1, 1), dtype=torch.float32))
+    adapter = ar.create_projection_adapter(a, b, basis, enabled=True)
+    with torch.no_grad():
+        a.copy_(torch.linspace(-1, 2, width, dtype=torch.float32).reshape(1, width))
+    adapter.post_step()
+    saved_a = a.detach().clone()
+    assert ar.restore_projection_adapter(a, b, adapter.state_dict(), enabled=True).steps == 1
+    assert torch.equal(a, saved_a)
+
+
+def test_projection_restore_rejects_normalization_underflow():
+    a = torch.nn.Parameter(torch.tensor([[5e-324, 1e308]], dtype=torch.float64))
+    b = torch.nn.Parameter(torch.ones((1, 1), dtype=torch.float64))
+    state = {
+        "schema_version": "activation-projection-v1",
+        "basis": torch.tensor([[1.0], [0.0]], dtype=torch.float64),
+        "mode": "continuous",
+        "steps": 0,
+        "training_eligibility": "DEVELOPMENT",
+        "authority_granted": False,
+    }
+    with pytest.raises(ValueError, match="checkpoint"):
+        ar.restore_projection_adapter(a, b, state, enabled=True)

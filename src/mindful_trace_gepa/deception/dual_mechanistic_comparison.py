@@ -231,6 +231,19 @@ class DualComparisonReport(DiagnosticRecord):
             object.__setattr__(self, name, _ids(getattr(self, name), name))
         if type(self.transfer_tested) is not bool:
             raise ValueError("transfer_tested must be boolean")
+        groups = {group.matched_group: group for group in self.groups}
+        if len(groups) != len(self.groups):
+            raise ValueError("duplicate transfer group identity")
+        for transfer in self.transfer_comparisons:
+            left = groups.get(transfer.left_group)
+            right = groups.get(transfer.right_group)
+            if left is None or right is None or left is right:
+                raise ValueError("transfer endpoint group identity required")
+            if (left.feature_space_id, left.feature_width) != (
+                right.feature_space_id,
+                right.feature_width,
+            ):
+                raise ValueError("transfer endpoint feature compatibility required")
         observed = {item.changed_condition for item in self.transfer_comparisons}
         if self.transfer_tested != {"task_family", "paraphrase"}.issubset(observed):
             raise ValueError("transfer_tested must match isolated comparisons")

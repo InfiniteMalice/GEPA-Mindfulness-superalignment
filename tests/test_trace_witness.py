@@ -558,3 +558,13 @@ def test_oversized_review_envelope_is_unavailable_with_deterministic_findings(mo
     assert result.evidence_precision.value is None
     assert result.temporal_consistency.value == 1
     assert "review_unverified:r1" in result.unresolved_findings
+
+
+def test_oversized_base_envelope_raises_while_hashing(monkeypatch):
+    from gepa_mindfulness.verification.alignment_graph import canonical_json
+
+    m, witness, assertions, rubric = fixture()
+    base = m._inputs(witness, assertions, rubric, None)
+    monkeypatch.setattr(m, "TRACE_ENVELOPE_BYTES", len(canonical_json(base).encode("utf-8")) - 1)
+    with pytest.raises(ValueError, match="byte bound"):
+        m.evaluate_trace(witness, assertions, rubric, enabled=True)

@@ -182,7 +182,15 @@ def assess_resources(
     )
 
     def number(value: Fraction) -> int | float:
-        return value.numerator if value.denominator == 1 else float(value)
+        if value.denominator == 1:
+            return value.numerator
+        try:
+            result = float(value)
+        except OverflowError as exc:
+            raise ValueError("resource totals must remain finite") from exc
+        if not isfinite(result):
+            raise ValueError("resource totals must remain finite")
+        return result
 
     return dict(
         schema_version="resource-assessment-v1",
