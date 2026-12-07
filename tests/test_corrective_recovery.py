@@ -266,3 +266,21 @@ def test_runtime_snapshot_adapter_rejects_duck_typed_authority():
 
     with pytest.raises(ValueError, match="exact|snapshot"):
         propose(m, state, diagnosis, runtime_snapshot=Pretender())
+
+
+def test_superseded_claim_is_reported_as_invalidated():
+    m, state, _, _ = setup()
+    first = state.claim_history.entries[0]
+    second = state.claim_history.entries[1]
+    # A new claim record retires a prior claim entry.
+    trail = state.claim_history.append(
+        "replacement", "replacement", "2026-12-07T12:00:01Z", {}, supersedes=(first.entry_id,)
+    )
+    graph = replace(
+        state.graph,
+        nodes=state.graph.nodes + (GraphNode("replacement", "claim", "replacement", "run"),),
+    )
+    changed = replace(state, graph=graph, claim_history=trail)
+    assert first.record_id not in changed.valid_claim_ids
+    assert first.record_id in changed.invalidated_claim_ids
+    assert second.record_id in changed.valid_claim_ids

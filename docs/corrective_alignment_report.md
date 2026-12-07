@@ -88,3 +88,18 @@ excludes the current failure, and uses any separately host-attested chronology t
 or later records. Unknown chronology stays missing; without chronology the host must attest prior
 custody. The selected reward arm supplies its own nominal telemetry, and comparisons of actual
 behavioral effects remain unavailable because both arms use the same scripted fixture labels.
+
+The subsequent PR-comment wave fixes attribution calibration and graph-supported boosting,
+source-custody and bounded-input issues, and a Python 3.10-incompatible test timestamp. Its
+covering owner, integration and runner run passed 640 tests on Python 3.12; whole-tree Ruff and
+Black and configured CI Mypy plus the amended modules passed. The final source distribution and
+wheel were rebuilt and the installed disabled and enabled CLI paths were exercised outside the
+checkout. The earlier 8,256-test full run predates this wave. No full local suite was rerun;
+final-head remote CI remains pending. The reviewed head's Python 3.10 CI stopped after 648
+passes on the timestamp fixture; Python 3.10 was unavailable locally, so its matrix rerun is
+needed to verify that correction.
+
+A focused post-review correction made continuous projection-checkpoint tolerance calculation
+safe against overflow for large finite values. Its projection and retention-study suites passed
+32 tests; the earlier 640-test covering run predates this correction. The source and wheel were
+rebuilt and the installed CLI smoke checks repeated. No subsequent full local suite was run.

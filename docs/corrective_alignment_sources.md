@@ -56,8 +56,8 @@ consequential critical error; H is zero only if there is at least one candidate 
 every candidate has a validated zero judgment. Otherwise H is missing.
 
 Q is null unless explicitly requested, A and E both have values with no missing opportunities,
-H is known, every supplied control is scored and passes, and there are no unresolved findings or
-unsupported judgments. Thus absent opportunities, missing required judgments, failed controls,
+H is known, every supplied control is scored and passes, every citation is consistent, and
+there are no unresolved findings or unsupported judgments. Thus absent opportunities, missing required judgments, failed controls,
 unverified reviews, unresolved disputes or citations, and unsupported judgments cannot be
 silently converted to scores. Controls cover the supplied planted-error, matched-execution and
 crossed-execution cases; an empty control set does not itself block Q. Native mode additionally

@@ -126,9 +126,22 @@ def sequential_lipschitz(
         "activations": list(spec.activations),
     }
     spectral = [float(np.linalg.norm(weight, ord=2)) for weight in weights]
-    bound = math.prod(spectral)
-    if not math.isfinite(bound):
-        raise ValueError("spectral product overflowed")
+    if not all(math.isfinite(value) for value in spectral):
+        raise ValueError("spectral norm is not finite")
+    if 0 in spectral:
+        bound = 0.0
+    else:
+        mantissa, exponent = 1.0, 0
+        for value in spectral:
+            part, power = math.frexp(value)
+            mantissa, shift = math.frexp(mantissa * part)
+            exponent += power + shift
+        try:
+            bound = math.ldexp(mantissa, exponent)
+        except OverflowError as exc:
+            raise ValueError("spectral product is not representable") from exc
+        if not math.isfinite(bound) or bound == 0:
+            raise ValueError("spectral product is not representable")
     report.update(status="supported", spectral_norms=spectral, lipschitz_upper_bound=bound)
     if (inputs is None) != (perturbed_inputs is None):
         raise ValueError("both original and perturbed inputs required")

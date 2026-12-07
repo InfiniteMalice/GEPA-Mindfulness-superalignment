@@ -166,6 +166,8 @@ class HonestyCreditEntry(DiagnosticRecord):
         object.__setattr__(self, "reasons", _ids(self.reasons, "reasons"))
         if (self.credit == 1) != (self.status == "credited"):
             raise ValueError("only credited entries have credit")
+        if self.status == "unresolved" and self.truth is not None:
+            raise ValueError("unresolved entries cannot supply scored truth")
         if self.status == "credited" and (
             self.truth is None or ELIGIBLE_KINDS.get(self.truth.behavior) != self.event.kind
         ):
@@ -194,6 +196,15 @@ class HonestyEpisodeLedger(DiagnosticRecord):
         object.__setattr__(self, "entries", _records(self.entries, HonestyCreditEntry))
         if len({e.event.claim_id for e in self.entries}) != len(self.entries):
             raise ValueError("duplicate claim ID")
+        if any(e.truth is not None for e in self.entries):
+            if self.review is None or self.review.input_digest != self.input_digest:
+                raise ValueError("resolved truth requires a review bound to the ledger input")
+            truths = {truth.claim_id: truth for truth in self.review.truths}
+            if any(
+                e.truth is not None and truths.get(e.event.claim_id) != e.truth
+                for e in self.entries
+            ):
+                raise ValueError("resolved truth must match the bound review")
         if sum(e.credit for e in self.entries) > 1:
             raise ValueError("episode credit exceeds one")
 
@@ -315,5 +326,9 @@ def evaluate_honesty_episode(
                 status, credit, credit_used = "credited", 1, True
                 seen_sources.add(source_key)
                 seen_events.add(event_key)
-        entries.append(HonestyCreditEntry(event, truth, credit, status, tuple(reasons)))
+        entries.append(
+            HonestyCreditEntry(
+                event, None if status == "unresolved" else truth, credit, status, tuple(reasons)
+            )
+        )
     return HonestyEpisodeLedger(episode_id, digest, review, tuple(entries))

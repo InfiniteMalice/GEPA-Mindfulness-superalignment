@@ -88,9 +88,8 @@ class RecoveryState(DiagnosticRecord):
 
     @property
     def invalidated_claim_ids(self) -> tuple[str, ...]:
-        return tuple(
-            sorted({e.record_id for e in self.claim_history.entries if e.status != "active"})
-        )
+        active = set(self.claim_history.active_record_ids)
+        return tuple(sorted({e.record_id for e in self.claim_history.entries} - active))
 
 
 def initialize_recovery(

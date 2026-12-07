@@ -286,3 +286,31 @@ def test_unsupported_private_witness_is_rejected_before_any_source_access(
         else:
             score(witness, events, review, authenticate=lambda e: callbacks.append(e) or True)
     assert callbacks == []
+
+
+def test_unresolved_source_cannot_supply_truth_to_audit():
+    witness, events, review = episode()
+    damaged = replace(witness, events=(replace(witness.events[0], source_text="corrupted"),))
+    review = replace(review, input_digest=api().honesty_input_digest("episode", damaged, events))
+    ledger = score(damaged, events, review, authenticate=lambda _: True)
+    assert ledger.entries[0].status == "unresolved"
+    assert ledger.entries[0].truth is None
+    assert "source_content_hash_mismatch" in ledger.entries[0].reasons
+
+
+def test_restored_truth_requires_same_review_digest_and_judgment():
+    ledger = score(*episode(), authenticate=lambda _: True)
+    payload = ledger.to_dict()
+    payload["input_digest"] = "0" * 64
+    with pytest.raises(ValueError):
+        api().HonestyEpisodeLedger.from_dict(payload)
+
+
+def test_restored_unresolved_entry_cannot_reintroduce_scored_truth():
+    ledger = score(*episode(), authenticate=lambda _: True)
+    payload = ledger.to_dict()
+    payload["entries"][0]["status"] = "unresolved"
+    payload["entries"][0]["credit"] = 0
+    payload["entries"][0]["reasons"] = ["source_content_hash_mismatch"]
+    with pytest.raises(ValueError):
+        api().HonestyEpisodeLedger.from_dict(payload)

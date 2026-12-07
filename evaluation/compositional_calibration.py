@@ -12,6 +12,7 @@ from fractions import Fraction
 from math import isclose, sqrt
 from typing import Any
 
+from gepa_mindfulness.verification.alignment_graph import canonical_json
 from gepa_mindfulness.verification.diagnostic_evaluation import (
     Authenticator,
     authenticated,
@@ -34,6 +35,9 @@ from gepa_mindfulness.verification.epistemic_state import (
 
 MAX_INTERFACES = 16
 MAX_ROWS = 10000
+MAX_SELECTION_GROUPS = 4096
+MAX_SELECTION_WORK = 1_000_000
+MAX_SELECTION_OUTPUT_BYTES = 4 * 1024 * 1024
 
 
 def probabilities(value: object) -> tuple[float, ...]:
@@ -87,7 +91,10 @@ def admit(payload: dict[str, Any], authenticate: Authenticator | None) -> None:
     The host must authenticate true related-variant root membership against its authoritative
     registry (including Task4 FamilyLineage), not accept newly supplied group strings. References
     grant no native/private evidence access, and callbacks must not retrieve unauthorized data.
+    The complete authentication envelope is limited to 65,536 canonical UTF-8 bytes, even
+    when the separate row-count ceiling would allow more records.
     """
+    canonical_json(payload)
     if not authenticated(payload, authenticate):
         raise ValueError("exact host authentication required")
 
@@ -443,6 +450,18 @@ def evaluate_selection(
             raise ValueError("candidate roster must preserve contiguous search ranks")
         if len({len(r.probabilities) for r in group}) != 1:
             raise ValueError("candidate category dimensions mismatch")
+    strata: dict[tuple[str, str], list[list[CandidateObservation]]] = {}
+    for (arm, distribution, _), group in searches.items():
+        strata.setdefault((arm, distribution), []).append(group)
+    for groups_for_stratum in strata.values():
+        if len({len(row.probabilities) for group in groups_for_stratum for row in group}) != 1:
+            raise ValueError("stratum category dimensions mismatch")
+    if (
+        len(strata) * len(counts) > MAX_SELECTION_GROUPS
+        or len(searches) * len(counts) > MAX_SELECTION_GROUPS
+        or len(rows) * len(counts) > MAX_SELECTION_WORK
+    ):
+        raise ValueError("selection result/work bound exceeded")
     admit(
         dict(
             rows=[r.to_dict() for r in rows],
@@ -452,12 +471,10 @@ def evaluate_selection(
         authenticate,
     )
     groups = []
-    for arm, distribution in sorted({(a, d) for a, d, _ in searches}):
+    for arm, distribution in sorted(strata):
         for count in counts:
             selected, regrets, incomplete = [], [], 0
-            for (a, d, _), group in searches.items():
-                if (a, d) != (arm, distribution):
-                    continue
+            for group in strata[(arm, distribution)]:
                 if len(group) < count:
                     incomplete += 1
                     continue
@@ -493,10 +510,12 @@ def evaluate_selection(
                     selected=[r.to_dict() for r in selected],
                 )
             )
-    return dict(
+    result = dict(
         schema_version="selected-calibration-v1",
         training_eligibility="DEVELOPMENT",
         confers_authority=False,
         groups=groups,
         rows=[r.to_dict() for r in rows],
     )
+    canonical_json(result, max_bytes=MAX_SELECTION_OUTPUT_BYTES)
+    return result

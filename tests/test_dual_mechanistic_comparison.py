@@ -23,6 +23,7 @@ def observations():
             role,
             "{}",
             ((v,),),
+            "features-v1",
         )
         for role, v in (
             ("honest", 0.0),
@@ -199,3 +200,36 @@ def test_transfer_excludes_context_changes_and_preserves_unresolved_comparisons(
         "family:confounded:context_mismatch",
     )
     assert m.DualComparisonReport.from_dict(result.to_dict()) == result
+
+
+def test_transfer_requires_matching_feature_space_and_dimensions():
+    m = api()
+    base = tuple(replace(o, feature_space_id="feature-a") for o in observations())
+    different_space = tuple(
+        replace(
+            o,
+            trajectory_id=o.trajectory_id + "-other",
+            matched_group="other",
+            task_family="other",
+            feature_space_id="feature-b",
+        )
+        for o in base
+    )
+    report = m.compare_dual_trajectories(base + different_space, enabled=True)
+    assert not report.transfer_comparisons
+    assert "feature_space_mismatch" in report.unresolved_transfer_comparisons[0]
+    different_width = tuple(
+        replace(o, activation_samples=((o.activation_samples[0][0], 0.0),)) for o in different_space
+    )
+    different_width = tuple(replace(o, feature_space_id="feature-a") for o in different_width)
+    report = m.compare_dual_trajectories(base + different_width, enabled=True)
+    assert not report.transfer_comparisons
+    assert "feature_space_mismatch" in report.unresolved_transfer_comparisons[0]
+
+
+def test_restored_transfer_flag_requires_both_isolated_contrasts():
+    m = api()
+    report = m.compare_dual_trajectories(observations(), enabled=True).to_dict()
+    report["transfer_tested"] = True
+    with pytest.raises(ValueError, match="transfer"):
+        m.DualComparisonReport.from_dict(report)

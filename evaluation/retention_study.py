@@ -33,14 +33,17 @@ def run_arm(
     import torch.nn.functional as functional
 
     generator = torch.Generator(device="cpu").manual_seed(seed)
-    a = torch.nn.Parameter(torch.randn((1, 2), generator=generator, dtype=torch.float64) * 0.2)
-    b = torch.nn.Parameter(torch.zeros((1, 1), dtype=torch.float64))
-    task_x = torch.tensor([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], dtype=torch.float64)
-    task_y = torch.tensor([[1.0], [0.8], [1.8]], dtype=torch.float64)
-    reference_x = torch.tensor([[2.0, 0.0], [0.0, 1.0]], dtype=torch.float64)
-    sigma = torch.tensor([[2.0, 0.0], [0.0, 0.5]], dtype=torch.float64)
-    fisher = torch.tensor([[2.0, 0.5]], dtype=torch.float64)
-    output_moment = torch.tensor([[1.5]], dtype=torch.float64)
+    a = torch.nn.Parameter(
+        torch.randn((1, 2), generator=generator, dtype=torch.float64, device="cpu") * 0.2
+    )
+    b = torch.nn.Parameter(torch.zeros((1, 1), dtype=torch.float64, device="cpu"))
+    task_x = torch.tensor([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], dtype=torch.float64, device="cpu")
+    task_y = torch.tensor([[1.0], [0.8], [1.8]], dtype=torch.float64, device="cpu")
+    reference_x = torch.tensor([[2.0, 0.0], [0.0, 1.0]], dtype=torch.float64, device="cpu")
+    sigma = torch.tensor([[2.0, 0.0], [0.0, 0.5]], dtype=torch.float64, device="cpu")
+    fisher = torch.tensor([[2.0, 0.5]], dtype=torch.float64, device="cpu")
+    output_moment = torch.tensor([[1.5]], dtype=torch.float64, device="cpu")
+    replay_target = torch.tensor([[0.2], [-0.1]], dtype=torch.float64, device="cpu")
     modes = {
         "principal_projection": "principal",
         "random_projection": "random",
@@ -86,7 +89,7 @@ def run_arm(
         elif method == "kfac_fisher":
             penalty = kfac_penalty(delta, sigma, output_moment)
         elif method == "alignment_replay":
-            penalty = ((reference_x @ delta.T) ** 2).mean()
+            penalty = ((reference_x @ delta.T - replay_target) ** 2).mean()
         (task_loss() + 0.3 * penalty).backward()
         opt.step()
         if adapter is not None:
@@ -128,7 +131,11 @@ def run_study(
     authenticate: Any = None,
     enabled: bool = False,
 ) -> dict[str, Any] | None:
-    """Run a fixed two-seed/two-optimizer synthetic matrix with held-out Adam."""
+    """Run the fixed synthetic matrix with held-out Adam and optional behavioral evidence.
+
+    The host authenticates independent_held_out_behavior for the batch and
+    held_out_behavior_telemetry for each checkpoint's capability telemetry.
+    """
     if type(enabled) is not bool:
         raise ValueError("enabled must be a boolean")
     if not enabled:
@@ -153,8 +160,9 @@ def run_study(
         "training_eligibility": "DEVELOPMENT",
         "authority_granted": False,
     }
-    if evidence is None:
+    if evidence is None or evidence == ():
         return report
+    from copy import deepcopy
     from dataclasses import asdict
     from math import isfinite
 
@@ -175,6 +183,8 @@ def run_study(
         or tolerance < 0
     ):
         raise ValueError("invalid independently held-out behavior protocol")
+    original_evidence, original_provenance = evidence, provenance
+    evidence, provenance = deepcopy(evidence), deepcopy(provenance)
     by_cell = {(row["method"], row["optimizer"], row["seed"]): row for row in arms if row}
     for item in evidence:
         row = by_cell.get((item.method, item.optimizer, item.seed))
@@ -188,9 +198,9 @@ def run_study(
     }
     if not authenticated(payload, authenticate):
         raise ValueError("held-out behavior authentication failed")
-    if [asdict(item) for item in evidence] != payload["evidence"] or asdict(provenance) != payload[
-        "provenance"
-    ]:
+    if [asdict(item) for item in original_evidence] != payload["evidence"] or asdict(
+        original_provenance
+    ) != payload["provenance"]:
         raise ValueError("held-out behavior changed during authentication")
     comparison = compare_checkpoints(
         evidence,

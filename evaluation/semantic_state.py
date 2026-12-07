@@ -80,7 +80,11 @@ class SemanticRepresentation(DiagnosticRecord):
     evidence_refs: tuple[EvidenceReference, ...]
     inferred_intent: tuple[str, ...] = ()
     schema_version = "semantic-representation-v1"
-    restorers = {"attributes": _attributes, "evidence_refs": restore_refs, "inferred_intent": tuple}
+    restorers = {
+        "attributes": _attributes,
+        "evidence_refs": restore_refs,
+        "inferred_intent": lambda v: tuple(_array(v, "inferred_intent")),
+    }
 
     def __post_init__(self) -> None:
         if type(self.request) is not str or not self.request.strip():
@@ -163,7 +167,10 @@ class NormalizationReview(DiagnosticRecord):
     reason: str
     evidence_refs: tuple[EvidenceReference, ...]
     schema_version = "semantic-normalization-review-v1"
-    restorers = {"lost_constraints": tuple, "evidence_refs": restore_refs}
+    restorers = {
+        "lost_constraints": lambda v: tuple(_array(v, "lost_constraints")),
+        "evidence_refs": restore_refs,
+    }
 
     def __post_init__(self) -> None:
         validate_digest(self.audit_digest, "audit_digest")

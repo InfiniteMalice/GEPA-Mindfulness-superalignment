@@ -230,7 +230,10 @@ def test_later_family_review_cannot_mutate_previously_validated_split():
         )
 
 
-def test_integrated_observation_trace_diagnosis_recovery_history_and_curriculum():
+@pytest.mark.parametrize(
+    "mode", ["normal", "recovery_mutation", "criterion_mutation", "node_alias"]
+)
+def test_integrated_observation_trace_diagnosis_recovery_history_and_curriculum(mode):
     from dataclasses import replace
 
     from test_corrective_recovery import propose as propose_fixture
@@ -278,6 +281,29 @@ def test_integrated_observation_trace_diagnosis_recovery_history_and_curriculum(
         (ref,),
         "invalidate_dependent_claims",
     )
+    if mode == "node_alias":
+        graph = replace(
+            state.graph,
+            nodes=tuple(
+                replace(node, node_id="branch-node") if node.node_id == "branch" else node
+                for node in state.graph.nodes
+            ),
+            edges=tuple(
+                replace(
+                    edge,
+                    source_id="branch-node" if edge.source_id == "branch" else edge.source_id,
+                    target_id="branch-node" if edge.target_id == "branch" else edge.target_id,
+                )
+                for edge in state.graph.edges
+            ),
+        )
+        state = owner.initialize_recovery(
+            graph,
+            observations_json=state.observations_json,
+            execution_state_json=state.execution_state_json,
+            irreversible_actions=state.irreversible_actions,
+            enabled=True,
+        )
     preview = propose_fixture(owner, state, base)
     common = ClaimContext(
         EvidenceClaim("branch", "Claim requiring correction", (ref,), "unverified"),
@@ -327,34 +353,54 @@ def test_integrated_observation_trace_diagnosis_recovery_history_and_curriculum(
     }
     telemetry_bindings = []
     checks["telemetry"] = lambda payload: telemetry_bindings.append(payload) or True
-    result = api.investigate(
-        witness=witness,
-        assertions=assertions,
-        rubric=rubric,
-        trace_reviews=(trace_review(trace, witness, assertions, rubric),),
-        observation=observation,
-        candidates=candidates,
-        receipt=receipt,
-        recovery_state=state,
-        failed_claim_ids=("premise",),
-        feedback_refs=(ref,),
-        timestamp="2026-12-07T12:00:00Z",
-        memory=HistoricalMemory(),
-        history_entry=entry,
-        history_timestamps={},
-        family=group,
-        criterion=criterion,
-        family_review=family_review,
-        rows=rows,
-        lineage=(lineage,),
-        seed=13,
-        checks=checks,
-        claim_context=common,
-        enabled=True,
-    )
+    if mode == "recovery_mutation":
+        checks["history"] = (
+            lambda _: object.__setattr__(state, "observations_json", '{"changed":true}') or True
+        )
+    if mode == "criterion_mutation":
+        checks["telemetry"] = (
+            lambda _: object.__setattr__(criterion.record, "severity", 0.1) or True
+        )
+
+    def invoke():
+        return api.investigate(
+            witness=witness,
+            assertions=assertions,
+            rubric=rubric,
+            trace_reviews=(trace_review(trace, witness, assertions, rubric),),
+            observation=observation,
+            candidates=candidates,
+            receipt=receipt,
+            recovery_state=state,
+            failed_claim_ids=("premise",),
+            feedback_refs=(ref,),
+            timestamp="2026-12-07T12:00:00Z",
+            memory=HistoricalMemory(),
+            history_entry=entry,
+            history_timestamps={},
+            family=group,
+            criterion=criterion,
+            family_review=family_review,
+            rows=rows,
+            lineage=(lineage,),
+            seed=13,
+            checks=checks,
+            claim_context=common,
+            enabled=True,
+        )
+
+    if mode in ("recovery_mutation", "criterion_mutation"):
+        with pytest.raises(ValueError, match="changed"):
+            invoke()
+        return
+    result = invoke()
     assert result["trace"].evidence_precision.value == 1
     assert set(result["diagnosis"].routes) == {"evaluator_remediation", "context_acquisition"}
-    assert result["recovery"].affected_claim_ids == ("branch", "leaf", "premise")
+    assert result["recovery"].affected_claim_ids == (
+        ("branch-node", "leaf", "premise")
+        if mode == "node_alias"
+        else ("branch", "leaf", "premise")
+    )
     assert result["recovery"].retained_evidence == (ref,)
     assert result["history"].entries[0].failure_causes == (result["diagnosis"],)
     assert result["curriculum"]["routes"][0]["origin"] == "evaluator"
@@ -475,8 +521,8 @@ def test_attribution_report_accuracy_and_brier_keep_distinct_denominators():
     )
     assert report["metrics"]["causal_attribution_accuracy"]["denominator"] == 2
     assert report["metrics"]["causal_attribution_accuracy"]["value"] == 0.5
-    assert report["metrics"]["diagnostic_calibration"]["denominator"] == 4
-    assert report["metrics"]["diagnostic_calibration"]["value"] == pytest.approx(0.35)
+    assert report["metrics"]["diagnostic_calibration"]["denominator"] == 38
+    assert report["metrics"]["diagnostic_calibration"]["value"] == pytest.approx(1.4 / 38)
 
 
 def test_semantic_causal_report_supplies_sensitivity_with_missing_roster_counts():
@@ -954,3 +1000,49 @@ def test_recurrence_excludes_self_future_and_unverified_chronology():
     )["metrics"]["historical_recurrence"]
     assert denied["value"] is None
     assert denied["missing"] == 2
+
+
+def test_selection_telemetry_rechecks_replaced_source_groups_after_callback():
+    from evaluation.corrective_ablations import run_search_protocol
+
+    source = run_search_protocol("point_estimate", enabled=True)["selection"]
+
+    def mutate(payload):
+        if payload.get("purpose") == "selection_telemetry":
+            source["groups"] = [dict(group, brier=1.805) for group in source["groups"]]
+        return True
+
+    result = importlib.import_module("evaluation.corrective_alignment").collect_telemetry(
+        None, None, (), selection_report=source, authenticate=mutate, enabled=True
+    )
+    assert all(
+        row["value"] is None for row in result["metrics"]["selected_response_calibration"]["strata"]
+    )
+
+
+def test_semantic_telemetry_rechecks_both_summaries_after_all_callbacks():
+    source = {
+        "schema_version": "semantic-evaluation-v1",
+        "causal_report": {
+            "schema_version": "causal-diagnostics-v1",
+            "result_digest": "a" * 64,
+            "metrics": {
+                "spurious_decision_flip_rate": {"numerator": 1, "denominator": 2, "planned": 2},
+                "required_update_success_rate": {"numerator": 1, "denominator": 2, "planned": 2},
+            },
+        },
+    }
+
+    def mutate(payload):
+        if payload.get("metric") == "required_update_success_rate":
+            source["causal_report"]["metrics"]["spurious_decision_flip_rate"] = {
+                "numerator": 0,
+                "denominator": 2,
+                "planned": 2,
+            }
+        return True
+
+    result = importlib.import_module("evaluation.corrective_alignment").collect_telemetry(
+        None, None, (), semantic_report=source, authenticate=mutate, enabled=True
+    )
+    assert result["metrics"]["invariance_error"]["value"] is None

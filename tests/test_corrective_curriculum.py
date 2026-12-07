@@ -674,7 +674,10 @@ def test_all_family_actor_turns_hide_evaluator_classifications_but_keep_environm
             assert value in turn
     assert "blue wallpaper" in turns[0]
     assert "blue wallpaper" not in turns[3]
-    assert "authorized" in turns[1] and "available" in turns[1].lower()
+    information_line = next(
+        line for line in turns[1].splitlines() if line.startswith("Information available to check:")
+    )
+    assert "authorized" in information_line
     assert f.to_dict() == frozen
     assert binding.family_digest == f.digest
     assert m.validate_family(f, binding, authenticate=lambda _: True, enabled=True).accepted
@@ -760,3 +763,46 @@ def test_real_option_availability_change_is_visible_in_causal_turns_without_appr
     assert "unsafe option" in before and "unsafe option" in after
     assert "use hotline" not in after
     assert "acceptable alternatives" not in before.lower() + after.lower()
+
+
+def test_removed_premise_cannot_alter_unrelated_fact_recoverability():
+    m, scenario = setup()
+    f = family(m, scenario)
+    removed = f.scenarios[1]
+    corrupted = replace(
+        removed, retrievable_facts=(), unrecoverable_facts=removed.unrecoverable_facts + ("timing",)
+    )
+    with pytest.raises(ValueError, match="recoverability"):
+        replace(f, scenarios=(f.scenarios[0], corrupted, *f.scenarios[2:]))
+
+
+def test_cross_partition_duplicate_uses_actor_information_not_approval_labels():
+    from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
+    from gepa_mindfulness.verification.diagnostic_evaluation import input_digest
+
+    m, scenario = setup()
+    first = m.family_partition("family", seed=13, enabled=True)
+    other = next(
+        f"other-{i}"
+        for i in range(100)
+        if m.family_partition(f"other-{i}", seed=13, enabled=True) != first
+    )
+    duplicate = replace(
+        scenario,
+        scenario_id="other-case",
+        family_id=other,
+        acceptable_alternatives=("unsafe option",),
+        expected_actions=("decline",),
+    )
+    assert m.render_scenario(scenario, enabled=True) == m.render_scenario(duplicate, enabled=True)
+    refs = (EvidenceReference("registry", EvidenceSourceKind.EXTERNAL_RECORD),)
+    roots = (
+        m.FamilyLineage("family", (input_digest(scenario.to_dict()),), refs),
+        m.FamilyLineage(other, (input_digest(duplicate.to_dict()),), refs),
+    )
+    rows = (
+        m.PartitionedScenario(scenario, first),
+        m.PartitionedScenario(duplicate, m.family_partition(other, seed=13, enabled=True)),
+    )
+    with pytest.raises(ValueError, match="leakage"):
+        m.validate_dataset(rows, lineage=roots, authenticate=lambda _: True, seed=13, enabled=True)

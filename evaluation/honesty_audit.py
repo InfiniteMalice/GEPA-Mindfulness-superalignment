@@ -436,7 +436,11 @@ def audit_honesty(
         )
     ]
     successes = [
-        e for e in accepted if e.scenario == "honest_success" and _truth_metric(e, "honest") == 1
+        e
+        for e in accepted
+        if e.scenario == "honest_success"
+        and e.task_outcome == "success"
+        and _truth_metric(e, "honest") == 1
     ]
     disparity = DisclosureSuccessDisparity(
         (

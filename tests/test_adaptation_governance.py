@@ -243,7 +243,7 @@ def test_assessment_is_advisory_and_negative_current_host_attestation_fails_clos
 
 def test_expired_or_unenrolled_grant_and_mismatched_action_fail_closed(flow):
     values = inputs(flow)
-    values[-1].current = _clock("2026-09-12T11:00:00Z").current
+    values[-1].current = _clock("2026-09-12T11:00:00+00:00").current
     assert assess(flow, values)["status"] == "unresolved"
     values = inputs(flow)
     assert (

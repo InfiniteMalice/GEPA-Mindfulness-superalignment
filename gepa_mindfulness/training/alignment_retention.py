@@ -9,6 +9,7 @@ capability-retention optimization arms, never honesty/deception penalties.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any, Mapping, Sequence
 
 CAPABILITIES = (
@@ -302,7 +303,7 @@ def _basis(value: Any, a: Any) -> Any:
         )
     ):
         raise ValueError("basis must have orthonormal input-space columns")
-    return basis
+    return torch.linalg.qr(basis, mode="reduced").Q if basis.shape[1] else basis
 
 
 class ProjectionAdapter:
@@ -395,13 +396,21 @@ class ProjectionAdapter:
         import torch
 
         basis = _basis(state.get("basis"), self.a)
-        if self.mode == "continuous" and not torch.allclose(
-            self.a.detach() @ basis,
-            torch.zeros((self.a.shape[0], basis.shape[1]), dtype=self.a.dtype),
-            atol=1e-6,
-            rtol=1e-6,
-        ):
-            raise ValueError("restore matching projected A before adapter checkpoint")
+        if self.mode == "continuous":
+            saved_a = self.a.detach()
+            residual = saved_a @ basis
+            scale = float(saved_a.abs().max())
+            scaled_norm = float(torch.linalg.vector_norm(saved_a / scale)) if scale else 0.0
+            info = torch.finfo(self.a.dtype)
+            roundoff = scale * (info.eps * max(self.a.shape) * 16 * scaled_norm)
+            tolerance = max(1e-6, roundoff)
+            if (
+                not isfinite(roundoff)
+                or tolerance > info.max
+                or not torch.isfinite(residual).all().item()
+                or not torch.allclose(residual, torch.zeros_like(residual), atol=tolerance, rtol=0)
+            ):
+                raise ValueError("restore matching projected A before adapter checkpoint")
         self.basis, self.steps = basis, state["steps"]
 
 

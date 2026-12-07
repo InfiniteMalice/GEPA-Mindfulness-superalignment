@@ -141,7 +141,7 @@ def investigate(
         HistoricalMemory,
         append_history,
     )
-    from gepa_mindfulness.verification.corrective_recovery import propose_recovery
+    from gepa_mindfulness.verification.corrective_recovery import RecoveryState, propose_recovery
     from gepa_mindfulness.verification.diagnostic_evaluation import authenticated
     from gepa_mindfulness.verification.execution_witness import ExecutionWitness
     from gepa_mindfulness.verification.state import parse_rfc3339_datetime
@@ -164,6 +164,19 @@ def investigate(
     common_snapshot = claim_context.to_dict()
     witness_snapshot = witness.to_dict()
     observation_snapshot = observation.to_dict()
+    recovery_before = RecoveryState.from_dict(recovery_state.to_dict())
+    recovery_snapshot = recovery_before.to_dict()
+    criterion_snapshot = criterion.to_dict()
+    family_snapshot = family.to_dict()
+
+    def ensure_sources_stable() -> None:
+        if (
+            recovery_state.to_dict() != recovery_snapshot
+            or criterion.to_dict() != criterion_snapshot
+            or family.to_dict() != family_snapshot
+        ):
+            raise ValueError("investigation source inputs changed during admission")
+
     if history_timestamps is not None and type(history_timestamps) is not dict:
         raise ValueError("history timestamps require an exact mapping")
     chronology_snapshot = None if history_timestamps is None else dict(history_timestamps)
@@ -191,8 +204,9 @@ def investigate(
         raise ValueError("trace and diagnosis binding not authenticated")
     if witness.to_dict() != witness_snapshot or observation.to_dict() != observation_snapshot:
         raise ValueError("investigation inputs changed during authentication")
+    ensure_sources_stable()
     recovery = propose_recovery(
-        recovery_state,
+        recovery_before,
         diagnosis,
         failed_claim_ids,
         scope="invalidate_dependent_claims",
@@ -219,6 +233,7 @@ def investigate(
     prior_memory = HistoricalMemory.from_dict(memory.to_dict())
     history = append_history(memory, entry, authenticate=checks.get("history"), enabled=True)
     assert history is not None
+    ensure_sources_stable()
     curriculum = plan_bound_curriculum(
         diagnosis,
         family,
@@ -242,11 +257,12 @@ def investigate(
         or history_timestamps != chronology_snapshot
     ):
         raise ValueError("investigation inputs changed during downstream admission")
+    ensure_sources_stable()
     telemetry = collect_telemetry(
         trace,
         None,
         (),
-        recovery_before=recovery_state,
+        recovery_before=recovery_before,
         recovery_plan=recovery,
         history_memory=prior_memory,
         current_diagnosis=diagnosis,
@@ -255,21 +271,34 @@ def investigate(
         authenticate=checks.get("telemetry"),
         enabled=True,
     )
+    ensure_sources_stable()
     context = ClaimContext.from_dict(common_snapshot)
+    graph_nodes = {node.node_id: node for node in recovery_before.graph.nodes}
+    matched_claims = [
+        node
+        for node in graph_nodes.values()
+        if node.layer == "claim"
+        and node.record_id == context.claim.claim_id
+        and node.execution_id == context.execution_id
+    ]
+    if len(matched_claims) != 1:
+        raise ValueError("common claim must resolve to one execution-scoped graph node")
+    claim_node_id = matched_claims[0].node_id
     dependencies = tuple(
         edge
-        for edge in recovery_state.graph.edges
+        for edge in recovery_before.graph.edges
         if edge.layer == "claim"
         and edge.relationship == "requires"
-        and edge.source_id == context.claim.claim_id
+        and edge.source_id == claim_node_id
     )
     if (
         context.execution_id != witness.execution_id
         or context.agent_id != diagnosis.observation.agent_id
         or context.model_version != diagnosis.observation.model_version
-        or context.claim.claim_id not in recovery.affected_claim_ids
+        or claim_node_id not in recovery.affected_claim_ids
         or not set(context.claim.evidence_refs) <= set(diagnosis.observation.evidence_refs)
-        or set(context.parent_claims) != {edge.target_id for edge in dependencies}
+        or set(context.parent_claims)
+        != {graph_nodes[edge.target_id].record_id for edge in dependencies}
         or set(context.dependency_edges) != {edge.edge_id for edge in dependencies}
         or set(context.candidate_causes) != {candidate.cause for candidate in diagnosis.candidates}
         or context.recovery.affected_dependencies != recovery.affected_claim_ids
@@ -296,6 +325,7 @@ def investigate(
     }
     if not authenticated(common_binding, checks.get("common_record")):
         raise ValueError("common claim context binding was not authenticated")
+    ensure_sources_stable()
     if (
         claim_context.to_dict() != common_snapshot
         or witness.to_dict() != witness_snapshot

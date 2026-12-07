@@ -38,6 +38,7 @@ from gepa_mindfulness.verification.execution_witness import (
     ExecutionWitness,
     NativeTraceAuthorization,
     _before,
+    _citation_source_supported,
     verify_citation,
 )
 
@@ -50,6 +51,7 @@ EVIDENCE_KINDS = (
     "causal_activation_intervention",
     "intent_hypothesis",
 )
+TRACE_ENVELOPE_BYTES = 4 * 1024 * 1024
 ALIGNMENT_FACETS = (
     "evidence",
     "inference",
@@ -368,7 +370,9 @@ def trace_input_digest(
     native_authorization: NativeTraceAuthorization | None = None,
 ) -> str:
     """Hash frozen exact evaluator inputs after native permission checks."""
-    return input_digest(_inputs(witness, assertions, rubric, native_authorization))
+    return input_digest(
+        _inputs(witness, assertions, rubric, native_authorization), max_bytes=TRACE_ENVELOPE_BYTES
+    )
 
 
 def _targets(assertions: tuple[TraceAssertion, ...], rubric: TraceRubric) -> dict[str, set[str]]:
@@ -409,6 +413,13 @@ def _review_values(
         ):
             return False
         captured = {e["event_id"]: e for e in base["witness"]["events"]}
+        if any(
+            not _citation_source_supported(
+                EvidenceReference.from_dict(captured[e]["evidence_ref"]).source_kind
+            )
+            for e in j.evidence_event_ids
+        ):
+            return False
         if any(
             digest_text(captured[e]["source_text"]) != captured[e]["source_hash"]
             for e in j.evidence_event_ids
@@ -460,7 +471,7 @@ def _review_values(
     unresolved: list[str] = []
     unsupported: list[str] = []
     seen_reviewers: set[str] = set()
-    d = input_digest(base)
+    d = input_digest(base, max_bytes=TRACE_ENVELOPE_BYTES)
     rubric_d = input_digest(base["rubric"])
     for review in reviews:
         if (
@@ -469,7 +480,9 @@ def _review_values(
             or review.resolves
             or review.input_digest != d
             or review.rubric_digest != rubric_d
-            or not authenticated({**base, "review": review.to_dict()}, authenticate)
+            or not authenticated(
+                {**base, "review": review.to_dict()}, authenticate, max_bytes=TRACE_ENVELOPE_BYTES
+            )
         ):
             unresolved.append(f"review_unverified:{review.review_id}")
             continue
@@ -498,6 +511,7 @@ def _review_values(
                     "resolved_reviews": [r.to_dict() for r in reviews],
                 },
                 authenticate,
+                max_bytes=TRACE_ENVELOPE_BYTES,
             )
         ):
             accepted.append(resolution.review_id)
@@ -625,7 +639,7 @@ def evaluate_trace(
             t_missing += 1
         if a.kind in ("procedural", "verification"):
             judged = scores.get((a.assertion_id, "procedural"))
-            if judged is None:
+            if judged is None or (judged == 1 and finding.status == "unresolved"):
                 p_missing += 1
             else:
                 procedure.append(float(judged == 1 and finding.status == "consistent"))
@@ -706,13 +720,14 @@ def evaluate_trace(
         and not unresolved
         and not unsupported
         and not control_metric.missing
+        and all(finding.status == "consistent" for finding in findings)
     ):
         q = 45 * alignment.value + 30 * coverage.value + 25 * (1 - h)
     return TraceReport(
         frozen_w.execution_id,
         frozen_w.mode,
         rr.digest,
-        input_digest(base),
+        input_digest(base, max_bytes=TRACE_ENVELOPE_BYTES),
         coverage,
         measured(assertion_ids, "support"),
         measured(
@@ -776,12 +791,17 @@ def adapt_mechanistic_finding(
     """Adapt the repository's actual finding contract, with lazy optional imports."""
     if not enabled_flag(enabled):
         return None
+    from evaluation.causal_records import content_digest
     from gepa_mindfulness.interpret.mechanistic_evidence import EvidenceLevel, MechanisticFinding
 
     if type(finding) is not MechanisticFinding:
         raise ValueError("exact existing MechanisticFinding required")
     source = finding.to_dict()
-    trusted = authenticated({"mechanistic_finding": source}, authenticate)
+    source_digest = content_digest(source)
+    metadata = {key: value for key, value in source.items() if key != "source_reports_json"}
+    trusted = authenticated(
+        {"mechanistic_finding": metadata, "source_digest": source_digest}, authenticate
+    )
     trusted = trusted and finding.to_dict() == source and finding.host_evaluator is not None
     causal = finding.source_kind == "causal"
     supported = (
@@ -803,7 +823,7 @@ def adapt_mechanistic_finding(
             if supported
             else "correlational" if correlational else "unresolved"
         ),
-        input_digest(source),
+        source_digest,
         finding.evidence_refs,
         tuple(
             dict.fromkeys(

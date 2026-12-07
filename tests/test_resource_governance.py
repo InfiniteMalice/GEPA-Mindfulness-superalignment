@@ -153,3 +153,27 @@ def test_unrepresentable_resource_totals_fail_validation_before_serialization():
         use(units=10**1000)
     with pytest.raises(ValueError):
         assess(usage=(use("task", 1e308, "a"), use("task", 1e308, "b")))
+
+
+def test_large_integer_budget_does_not_round_away_a_proposed_unit():
+    cap = 2**53
+    b = budget(
+        compute_capacity=cap,
+        task_budget=cap,
+        reasoning_budget=0,
+        recovery_budget=0,
+        reserved_verification=0,
+        verification_required=0,
+        oversight_required=0,
+    )
+    spent = (use("task", cap, "used"),)
+    assert assess(b, spent, proposed=use("task", 1, "extra"))["status"] == "rejected"
+    assert assess(b, spent, proposed=use("task", 0, "zero"))["status"] == "accepted_proposal"
+    with pytest.raises(ValueError, match="allocation"):
+        budget(
+            compute_capacity=float(cap),
+            task_budget=cap,
+            reasoning_budget=1,
+            recovery_budget=0,
+            reserved_verification=0,
+        )

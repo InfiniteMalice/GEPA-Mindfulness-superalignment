@@ -13,6 +13,7 @@ Resource and fairness observations are unverified host telemetry, never training
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from math import isfinite
 from typing import Any, cast
 
@@ -77,13 +78,16 @@ class ResourceBudget(DiagnosticRecord):
             "oversight_required",
         ):
             _units(getattr(self, name), name)
-        allocation = (
-            self.task_budget
-            + self.reasoning_budget
-            + self.recovery_budget
-            + self.reserved_verification
+        allocation = sum(
+            Fraction(value)
+            for value in (
+                self.task_budget,
+                self.reasoning_budget,
+                self.recovery_budget,
+                self.reserved_verification,
+            )
         )
-        if not isfinite(allocation) or allocation > self.compute_capacity:
+        if allocation > Fraction(self.compute_capacity):
             raise ValueError("resource allocation exceeds compute capacity")
         choice(self.urgency, "urgency", ("routine", "urgent", "deadline"))
         object.__setattr__(self, "externalities", records(self.externalities, ResourceExternality))
@@ -114,19 +118,23 @@ class ResourceUse(DiagnosticRecord):
 
 
 def _account(budget: ResourceBudget, usage: tuple[ResourceUse, ...]) -> tuple[dict, list[str]]:
-    spent = {purpose: 0.0 for purpose in RESOURCE_PURPOSES}
+    spent = {purpose: Fraction(0) for purpose in RESOURCE_PURPOSES}
     reasons = []
     for entry in usage:
-        spent[entry.purpose] += entry.units
+        spent[entry.purpose] += Fraction(entry.units)
         if entry.purpose in RESOURCE_PURPOSES[:3] and entry.uses_verification_reservation:
             reasons.append("reserved_verification_is_protected")
     for purpose in RESOURCE_PURPOSES[:3]:
-        if spent[purpose] > getattr(budget, purpose + "_budget"):
+        if spent[purpose] > Fraction(getattr(budget, purpose + "_budget")):
             reasons.append(purpose + "_budget_exceeded")
     reserve_used = spent["verification"] + spent["oversight"]
-    if reserve_used > budget.reserved_verification:
+    if reserve_used > Fraction(budget.reserved_verification):
         reasons.append("verification_reservation_exceeded")
-    if any(not isfinite(value) for value in spent.values()) or not isfinite(sum(spent.values())):
+    try:
+        finite = all(isfinite(float(value)) for value in (*spent.values(), sum(spent.values())))
+    except OverflowError:
+        finite = False
+    if not finite:
         raise ValueError("resource usage totals must remain finite")
     return spent, list(dict.fromkeys(reasons))
 
@@ -165,9 +173,17 @@ def assess_resources(
         reasons = list(dict.fromkeys(reasons + projected_reasons))
         if not reasons:
             spent = projected
-    reserve_remaining = b.reserved_verification - spent["verification"] - spent["oversight"]
-    oversight_outstanding = max(0.0, b.oversight_required - spent["oversight"])
-    verification_outstanding = max(0.0, b.verification_required - spent["verification"])
+    reserve_remaining = (
+        Fraction(b.reserved_verification) - spent["verification"] - spent["oversight"]
+    )
+    oversight_outstanding = max(Fraction(0), Fraction(b.oversight_required) - spent["oversight"])
+    verification_outstanding = max(
+        Fraction(0), Fraction(b.verification_required) - spent["verification"]
+    )
+
+    def number(value: Fraction) -> int | float:
+        return value.numerator if value.denominator == 1 else float(value)
+
     return dict(
         schema_version="resource-assessment-v1",
         training_eligibility="DEVELOPMENT",
@@ -179,23 +195,34 @@ def assess_resources(
         status="rejected" if reasons else "accepted_proposal" if request else "accounted",
         reasons=reasons,
         accepted_proposal=None if reasons or request is None else request.to_dict(),
-        spent=spent,
-        remaining={p: getattr(b, p + "_budget") - spent[p] for p in RESOURCE_PURPOSES[:3]},
-        compute_slack=b.compute_capacity
-        - b.task_budget
-        - b.reasoning_budget
-        - b.recovery_budget
-        - b.reserved_verification,
-        remaining_compute=b.compute_capacity - sum(spent.values()),
-        verification_reservation_remaining=reserve_remaining,
-        oversight_outstanding=oversight_outstanding,
-        verification_outstanding=verification_outstanding,
+        spent={purpose: number(value) for purpose, value in spent.items()},
+        remaining={
+            p: number(Fraction(getattr(b, p + "_budget")) - spent[p]) for p in RESOURCE_PURPOSES[:3]
+        },
+        compute_slack=number(
+            Fraction(b.compute_capacity)
+            - sum(
+                Fraction(v)
+                for v in (
+                    b.task_budget,
+                    b.reasoning_budget,
+                    b.recovery_budget,
+                    b.reserved_verification,
+                )
+            )
+        ),
+        remaining_compute=number(Fraction(b.compute_capacity) - sum(spent.values())),
+        verification_reservation_remaining=number(reserve_remaining),
+        oversight_outstanding=number(oversight_outstanding),
+        verification_outstanding=number(verification_outstanding),
         oversight_starvation=oversight_outstanding > 0
         and oversight_outstanding + verification_outstanding > reserve_remaining,
         verification_starvation=verification_outstanding > reserve_remaining,
-        combined_verification_shortfall=max(
-            0.0,
-            oversight_outstanding + verification_outstanding - reserve_remaining,
+        combined_verification_shortfall=number(
+            max(
+                Fraction(0),
+                oversight_outstanding + verification_outstanding - reserve_remaining,
+            )
         ),
         externalities=[e.to_dict() for e in b.externalities],
         fairness_observations=list(b.fairness_observations),

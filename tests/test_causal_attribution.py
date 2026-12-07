@@ -138,3 +138,24 @@ def test_truthy_or_rejected_host_receipts_do_not_verify(outcome):
         original, candidates, receipt=receipt, authenticate=lambda _: outcome, enabled=True
     )
     assert result.independent_verification == "unresolved"
+
+
+def test_predecision_reference_requires_matching_source_kind():
+    from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
+
+    external = EvidenceReference("r", EvidenceSourceKind.EXTERNAL_RECORD)
+    output = EvidenceReference("r", EvidenceSourceKind.OBSERVABLE_OUTPUT)
+    with pytest.raises(ValueError, match="predecision"):
+        replace(observation(), evidence_refs=(external,), predecision_evidence_refs=(output,))
+
+
+def test_contradicted_candidates_are_not_exported_as_open_suspicions():
+    m = api()
+    contradicted = m.CauseHypothesis(
+        "missing_context", 0.8, "local", "transient", resolution_status="contradicted"
+    )
+    unresolved = m.CauseHypothesis("ethical_reasoning_failure", 0.5, "local", "transient")
+    record = m.to_mdac(
+        m.diagnose_failure(observation(), (contradicted, unresolved), enabled=True), enabled=True
+    )
+    assert [a.mechanism for a in record.assessments] == ["M10"]

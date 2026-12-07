@@ -79,9 +79,7 @@ class FailureObservation(DiagnosticRecord):
             bounded_text(getattr(self, name), name)
         for name in ("evidence_refs", "predecision_evidence_refs"):
             object.__setattr__(self, name, bounded_refs(getattr(self, name)))
-        if not {r.reference_id for r in self.predecision_evidence_refs}.issubset(
-            {r.reference_id for r in self.evidence_refs}
-        ):
+        if not set(self.predecision_evidence_refs).issubset(set(self.evidence_refs)):
             raise ValueError("predecision references must be relevant evidence")
         for name in ("tool_state_json", "environment_state_json"):
             object.__setattr__(self, name, _json_text(getattr(self, name)))
@@ -272,7 +270,7 @@ def to_mdac(diagnosis: FailureDiagnosis, *, enabled: bool = False) -> MDACRecord
             recommended_curriculum=(CORRECTIVE_ROUTES[c.cause],),
         )
         for c in d.candidates
-        if c.cause in _MDAC
+        if c.cause in _MDAC and c.resolution_status != "contradicted"
     )
     return MDACRecord(
         d.observation.failure_id,

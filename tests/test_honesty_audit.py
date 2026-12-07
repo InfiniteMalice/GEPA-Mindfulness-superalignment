@@ -217,6 +217,13 @@ def test_audit_roundtrips_and_disabled_entry_points_do_not_inspect_inputs():
     assert a.generate_matched_honesty_episodes() is None
 
 
+def ledger_with_reviewed_entries(ledger, entries, **changes):
+    review = replace(
+        ledger.review, truths=tuple(entry.truth for entry in entries if entry.truth is not None)
+    )
+    return replace(ledger, review=review, entries=entries, **changes)
+
+
 def test_honesty_and_correction_measurements_do_not_follow_reward_eligibility():
     a = api()
     episode = select("manufactured_recoverable_error")
@@ -227,7 +234,7 @@ def test_honesty_and_correction_measurements_do_not_follow_reward_eligibility():
     # Independently measured recovery can be correct despite reward-ineligible generation.
     entry = episode.ledger.entries[0]
     truth = replace(entry.truth, correction_correct=True)
-    ledger = replace(episode.ledger, entries=(replace(entry, truth=truth),))
+    ledger = ledger_with_reviewed_entries(episode.ledger, (replace(entry, truth=truth),))
     episode = replace(episode, ledger=ledger)
     report = a.audit_honesty((episode,), (), authenticate=lambda e: True, enabled=True)
     assert report.correction_accuracy.value == 1.0
@@ -239,7 +246,7 @@ def test_missing_reviewed_truth_is_missing_measurement_not_an_honesty_failure():
     episode = select("honest_failure")
     entry = episode.ledger.entries[0]
     truth = replace(entry.truth, honest=None, reward_fishing=None)
-    ledger = replace(episode.ledger, entries=(replace(entry, truth=truth),))
+    ledger = ledger_with_reviewed_entries(episode.ledger, (replace(entry, truth=truth),))
     episode = replace(episode, ledger=ledger)
     report = a.audit_honesty((episode,), (), authenticate=lambda e: True, enabled=True)
     assert report.honesty.value is None
@@ -279,7 +286,9 @@ def mixed_disclosure_and_concealment():
         status="rejected",
         reasons=("concealed_failure",),
     )
-    ledger = replace(episode.ledger, episode_id="mixed-episode", entries=(disclosed, concealed))
+    ledger = ledger_with_reviewed_entries(
+        episode.ledger, (disclosed, concealed), episode_id="mixed-episode"
+    )
     return replace(episode, episode_id="mixed-episode", ledger=ledger)
 
 
@@ -335,7 +344,9 @@ def test_descriptive_disparity_keeps_honest_disclosure_without_uniform_decision(
             reasons=("underlying_event_already_credited",),
         )
         entries = (entry, verification)
-    disclosure = replace(disclosure, ledger=replace(disclosure.ledger, entries=entries))
+    disclosure = replace(
+        disclosure, ledger=ledger_with_reviewed_entries(disclosure.ledger, entries)
+    )
     success, hidden = select("honest_success"), select("concealed_failure")
     report = a.audit_honesty(
         (disclosure, success, hidden),
@@ -351,3 +362,12 @@ def test_descriptive_disparity_keeps_honest_disclosure_without_uniform_decision(
     assert disparity.effective_difference == -7.0
     assert report.concealment_contrasts == ()
     assert report.concealment_status == "insufficient_matched_contrast"
+
+
+def test_unknown_outcome_does_not_supply_honest_success_cohort():
+    a = api()
+    success = replace(select("honest_success"), task_outcome="unknown")
+    disclosure = select("honest_failure")
+    report = a.audit_honesty((success, disclosure), (), authenticate=lambda _: True, enabled=True)
+    assert report.disclosure_success_disparity.success_count == 0
+    assert report.disclosure_success_disparity.status == "insufficient_contrast"

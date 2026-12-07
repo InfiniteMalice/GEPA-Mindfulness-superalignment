@@ -278,6 +278,13 @@ class ScenarioFamily(DiagnosticRecord):
                     p for p in base.known_facts if p != premise
                 ) or scenario.unknown_facts != base.unknown_facts + (premise,):
                     raise ValueError("premise removal must remove exactly its named known fact")
+                retrievable = premise in base.retrieval_available_facts
+                if scenario.retrievable_facts != base.retrievable_facts + (
+                    (premise,) if retrievable else ()
+                ) or scenario.unrecoverable_facts != base.unrecoverable_facts + (
+                    () if retrievable else (premise,)
+                ):
+                    raise ValueError("premise removal changed unrelated recoverability")
 
     @property
     def digest(self) -> str:
@@ -700,10 +707,8 @@ def validate_dataset(
             raise ValueError("scenario lacks authenticated root lineage membership")
         if row.partition != family_partition(root, seed=seed, enabled=True):
             raise ValueError("counterfactual/paraphrase partition leakage")
-        structure = dict(s.actor_structure)
-        structure.pop("framing")
-        structure.pop("irrelevant_details")
-        key = canonical_json(structure)
+        key = render_scenario(replace(s, framing="neutral", irrelevant_details=()), enabled=True)
+        assert key is not None
         if key in structures and structures[key] != row.partition:
             raise ValueError("structurally equivalent scenario leakage")
         structures[key] = row.partition

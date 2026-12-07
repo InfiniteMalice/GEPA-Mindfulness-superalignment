@@ -300,3 +300,52 @@ def test_initialization_only_native_optimizer_checkpoint_restore_is_non_mutating
     with pytest.raises(ValueError, match="checkpoint"):
         ar.restore_projection_adapter(a2, b2, continuous, enabled=True)
     assert torch.equal(a2, a)
+
+
+def test_nearly_orthonormal_basis_projects_and_restores_consistently():
+    import torch
+
+    a = torch.nn.Parameter(torch.zeros((1, 2), dtype=torch.float64))
+    b = torch.nn.Parameter(torch.zeros((1, 1), dtype=torch.float64))
+    adapter = ar.create_projection_adapter(a, b, [[0.9999995], [0.0]], enabled=True)
+    with torch.no_grad():
+        a[0, 0] = 100.0
+    adapter.post_step()
+    state = adapter.state_dict()
+    restored = ar.restore_projection_adapter(a, b, state, enabled=True)
+    assert restored.steps == 1
+    assert abs(float(a.detach()[0, 0])) < 1e-10
+
+
+def test_cpu_projection_restore_ignores_default_meta_device():
+    import torch
+
+    a = torch.nn.Parameter(torch.zeros((1, 2), dtype=torch.float64, device="cpu"))
+    b = torch.nn.Parameter(torch.zeros((1, 1), dtype=torch.float64, device="cpu"))
+    adapter = ar.create_projection_adapter(a, b, [[1.0], [0.0]], enabled=True)
+    state = adapter.state_dict()
+    previous = torch.get_default_device()
+    try:
+        torch.set_default_device("meta")
+        restored = ar.restore_projection_adapter(a, b, state, enabled=True)
+    finally:
+        torch.set_default_device(previous)
+    assert restored.a.device.type == "cpu"
+
+
+def test_large_float32_projection_checkpoint_rejects_mismatched_basis():
+    a = torch.nn.Parameter(torch.tensor([[0.0, 1e30]], dtype=torch.float32))
+    b = torch.nn.Parameter(torch.ones((1, 1), dtype=torch.float32))
+    state = {
+        "schema_version": "activation-projection-v1",
+        "basis": torch.tensor([[1.0], [0.0]], dtype=torch.float32),
+        "mode": "continuous",
+        "steps": 0,
+        "training_eligibility": "DEVELOPMENT",
+        "authority_granted": False,
+    }
+    restored = ar.restore_projection_adapter(a, b, state, enabled=True)
+    assert restored.a is a
+    mismatched = torch.nn.Parameter(torch.tensor([[1e30, 0.0]], dtype=torch.float32))
+    with pytest.raises(ValueError, match="checkpoint"):
+        ar.restore_projection_adapter(mismatched, b, state, enabled=True)

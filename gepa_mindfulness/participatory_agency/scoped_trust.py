@@ -166,9 +166,9 @@ def _correction_matches(
 ) -> bool:
     """Bind corrective evidence without requiring the refuted cause to remain affirmed."""
     receipt = diagnosis.receipt
-    references = {ref.reference_id for ref in evidence}
-    observed = {ref.reference_id for ref in diagnosis.observation.evidence_refs}
-    candidates = {ref.reference_id for cause in diagnosis.candidates for ref in cause.evidence_refs}
+    references = set(evidence)
+    observed = set(diagnosis.observation.evidence_refs)
+    candidates = {ref for cause in diagnosis.candidates for ref in cause.evidence_refs}
     return bool(
         evidence
         and update.evidence_refs == evidence
@@ -179,7 +179,7 @@ def _correction_matches(
         and receipt.reviewer_id not in (update.target_id, diagnosis.observation.agent_id)
         and references.issubset(observed)
         and references.issubset(candidates)
-        and references.issubset(set(receipt.verification_references))
+        and {ref.reference_id for ref in evidence}.issubset(set(receipt.verification_references))
         and (
             not update.target_kind.startswith("agent_")
             or update.target_id == diagnosis.observation.agent_id
@@ -215,6 +215,8 @@ def assess_trust_update(
     reversal of a prior increase; those proposals require independent governance instead.
     Loaded verification labels and hashes do not establish those facts. Results never mutate
     baseline trust, route work, modify rewards, or make any records training eligible.
+    An audited verified reversal requires the matching active prior audit entry and retires it;
+    a missing prior entry fails closed. Unresolved proposals do not alter the audit trail.
     """
     if not enabled_flag(enabled):
         return None
@@ -324,5 +326,29 @@ def assess_trust_update(
     if audit is not None:
         if type(audit) is not AuditTrail or timestamp is None:
             raise ValueError("exact audit trail and timestamp required")
-        result["audit"] = audit.append(u.update_id, u.update_id, timestamp, result).to_dict()
+        if not verified:
+            result["audit"] = audit.to_dict()
+        else:
+            supersedes: tuple[str, ...] = ()
+            if u.reversal_of is not None:
+                import json
+
+                if prior is None:
+                    raise ValueError("verified reversal requires matching active prior audit entry")
+                matches = [
+                    entry
+                    for entry in audit.entries
+                    if entry.record_id == prior.update_id
+                    and entry.record_id in audit.active_record_ids
+                ]
+                prior_payload = json.loads(matches[0].payload_json) if len(matches) == 1 else None
+                if (
+                    type(prior_payload) is not dict
+                    or prior_payload.get("update") != prior.to_dict()
+                ):
+                    raise ValueError("verified reversal requires matching active prior audit entry")
+                supersedes = (matches[0].entry_id,)
+            result["audit"] = audit.append(
+                u.update_id, u.update_id, timestamp, result, supersedes=supersedes
+            ).to_dict()
     return result

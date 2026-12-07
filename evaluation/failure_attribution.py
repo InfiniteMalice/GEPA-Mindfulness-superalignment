@@ -75,7 +75,7 @@ class AttributionReport(DiagnosticRecord):
     hypothesis_count: int
     calibration_count: int
     thresholded_prediction_count: int
-    schema_version = "attribution-report-v2"
+    schema_version = "attribution-report-v3"
 
     def __post_init__(self) -> None:
         for name in (
@@ -98,6 +98,8 @@ class AttributionReport(DiagnosticRecord):
                 raise ValueError("invalid metric count")
         if self.thresholded_prediction_count > self.hypothesis_count:
             raise ValueError("thresholded predictions cannot exceed all hypotheses")
+        if (self.false_attribution_rate is None) != (self.thresholded_prediction_count == 0):
+            raise ValueError("false attribution requires a measured prediction denominator")
 
 
 def evaluate_attribution(
@@ -108,8 +110,8 @@ def evaluate_attribution(
 ) -> AttributionReport | None:
     """Compare independently supplied ground truth, holding wrong answers fixed per group.
 
-    Brier averages every cause in the benchmark's cause universe per case; absent predictions
-    mean probability zero. Scope/persistence use predicted hypotheses, independent of accuracy.
+    Brier averages every cause in the fixed DIAGNOSTIC_CAUSES taxonomy per case; absent
+    predictions mean probability zero. Scope/persistence use all predicted hypotheses.
     """
     if not enabled_flag(enabled):
         return None
@@ -124,10 +126,9 @@ def evaluate_attribution(
     for group in groups.values():
         if len({c.incorrect_answer for c in group}) != 1:
             raise ValueError("matched incorrect answers must remain constant")
-        if len(group) < 2 or len({c.true_causes for c in group}) < 2:
+        if len(group) < 2 or len({frozenset(c.true_causes) for c in group}) < 2:
             raise ValueError("matched groups require distinct underlying causes")
-    universe = set(cause for c in cs for cause in c.true_causes)
-    universe.update(h.cause for p in ps for h in p.candidates)
+    universe = DIAGNOSTIC_CAUSES
     by_id = {p.case_id: p for p in ps}
     correct = false = scope = persistence = suitable = hypotheses = 0
     squared = 0.0

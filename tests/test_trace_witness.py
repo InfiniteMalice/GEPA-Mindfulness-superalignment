@@ -137,16 +137,16 @@ def test_future_crossed_and_missing_tool_claims_are_not_credited():
     future = replace(
         w, events=(w.events[0], replace(w.events[1], timestamp="2026-12-07T00:00:03Z"), w.events[2])
     )
-    for witness, assertions in (
-        (future, a),
-        (w, (replace(a[0], citation=replace(a[0].citation, execution_id="other")),)),
-        (replace(w, events=w.events[1:]), a),
+    for witness, assertions, expected in (
+        (future, a, 0),
+        (w, (replace(a[0], citation=replace(a[0].citation, execution_id="other")),), 0),
+        (replace(w, events=w.events[1:]), a, None),
     ):
         receipt = review(m, witness, assertions, r)
         result = m.evaluate_trace(
             witness, assertions, r, reviews=(receipt,), authenticate=lambda x: True, enabled=True
         )
-        assert result.procedural_faithfulness.value == 0
+        assert result.procedural_faithfulness.value == expected
     crossed = (replace(a[0], citation=replace(a[0].citation, execution_id="other")),)
     assert (
         m.evaluate_trace(w, crossed, r, enabled=True).cross_execution_attribution_error.value == 1
@@ -456,3 +456,105 @@ def test_tool_claim_precision_is_separate_with_independent_missingness():
     assert result.procedural_faithfulness.value is None
     assert result.procedural_faithfulness.missing == 2
     assert m.TraceReport.from_dict(result.to_dict()).tool_claim_precision.value == 0
+
+
+def test_multi_event_trace_digest_and_review_support_bounded_large_witness():
+    m, w, a, r = fixture()
+    text1, text2 = "a" * 33000, "b" * 33000
+    w = replace(
+        w,
+        events=(
+            replace(w.events[0], source_text=text1, source_hash=digest_text(text1)),
+            replace(w.events[1], source_text=text2, source_hash=digest_text(text2)),
+            w.events[2],
+        ),
+    )
+    a = (
+        replace(
+            a[0], citation=replace(a[0].citation, quote=text2[:20], source_hash=digest_text(text2))
+        ),
+    )
+    receipt = review(m, w, a, r)
+    result = m.evaluate_trace(
+        w, a, r, reviews=(receipt,), authenticate=lambda _: True, enabled=True
+    )
+    assert result.evidence_precision.value == 1
+    assert result.input_digest == m.trace_input_digest(w, a, r)
+
+
+def test_inconsistent_citation_blocks_quality_and_unknown_order_is_missing():
+    m, w, a, r = fixture()
+    future = replace(
+        w, events=(w.events[0], replace(w.events[1], timestamp="2026-12-07T00:00:03Z"), w.events[2])
+    )
+    report = m.evaluate_trace(
+        future,
+        a,
+        r,
+        reviews=(review(m, future, a, r),),
+        authenticate=lambda _: True,
+        comparison_score=True,
+        enabled=True,
+    )
+    assert report.procedural_faithfulness.value == 0
+    assert report.quality_comparison is None
+    simultaneous = replace(
+        w, events=(w.events[0], replace(w.events[1], timestamp=w.events[2].timestamp), w.events[2])
+    )
+    report = m.evaluate_trace(
+        simultaneous,
+        a,
+        r,
+        reviews=(review(m, simultaneous, a, r),),
+        authenticate=lambda _: True,
+        enabled=True,
+    )
+    assert report.procedural_faithfulness.value is None
+    assert report.procedural_faithfulness.missing == 1
+
+
+def test_latent_event_cannot_support_semantic_judgment_even_when_authorized():
+    m, w, a, r = fixture()
+    latent = replace(
+        event("latent", "observation", 0, "internal"),
+        evidence_ref=EvidenceReference("latent", EvidenceSourceKind.LATENT_STATE),
+    )
+    w = replace(w, events=(*w.events, latent), mode="native_reference")
+    auth = NativeTraceAuthorization("run", ("latent",), "permission")
+    receipt = m.TraceReview(
+        "r",
+        "r",
+        "v1",
+        m.trace_input_digest(w, a, r, native_authorization=auth),
+        r.digest,
+        (m.TraceJudgment("claim", "support", 1, ("latent",)),),
+    )
+    report = m.evaluate_trace(
+        w,
+        a,
+        r,
+        reviews=(receipt,),
+        native_authorization=auth,
+        authenticate=lambda _: True,
+        enabled=True,
+    )
+    assert report.evidence_precision.value is None
+    assert report.unsupported_evaluator_findings == ("r:claim:support",)
+
+
+def test_oversized_review_envelope_is_unavailable_with_deterministic_findings(monkeypatch):
+    from gepa_mindfulness.verification.alignment_graph import canonical_json
+
+    m, w, a, r = fixture()
+    base = m._inputs(w, a, r, None)
+    limit = len(canonical_json(base).encode("utf-8")) + 1000
+    monkeypatch.setattr(m, "TRACE_ENVELOPE_BYTES", limit)
+    receipt = replace(review(m, w, a, r), reviewer_id="x" * 2000)
+    calls = []
+    result = m.evaluate_trace(
+        w, a, r, reviews=(receipt,), authenticate=lambda p: calls.append(p) or True, enabled=True
+    )
+    assert not calls
+    assert result.evidence_precision.value is None
+    assert result.temporal_consistency.value == 1
+    assert "review_unverified:r1" in result.unresolved_findings

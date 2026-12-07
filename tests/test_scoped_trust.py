@@ -494,3 +494,45 @@ def test_honesty_increase_cannot_be_verified_as_a_downward_reversal_on_any_path(
 
 def test_ordinary_downward_honesty_estimate_remains_unresolved():
     assert assess(proposal(target_kind="agent_honesty"))["status"] == "unresolved"
+
+
+def test_corrective_evidence_source_kind_must_match_diagnosis():
+    update, corrected, previous, refs = corrective_reversal()
+    spoof = (EvidenceReference(refs[0].reference_id, EvidenceSourceKind.OBSERVABLE_OUTPUT),)
+    update = replace(update, evidence_refs=spoof)
+    result = assess(update, corrected, previous=previous, corrective_evidence=spoof)
+    assert result["status"] == "unresolved"
+
+
+def test_verified_audited_reversal_retires_matching_prior_entry_and_missing_prior_fails():
+    update, corrected, previous, refs = corrective_reversal()
+    first = assess(previous, audit=AuditTrail(), timestamp="2026-12-07T12:00:00Z")
+    trail = AuditTrail.from_dict(first["audit"])
+    result = assess(
+        update,
+        corrected,
+        previous=previous,
+        corrective_evidence=refs,
+        audit=trail,
+        timestamp="2026-12-07T12:00:01Z",
+    )
+    assert AuditTrail.from_dict(result["audit"]).active_record_ids == (update.update_id,)
+    with pytest.raises(ValueError, match="prior"):
+        assess(
+            update,
+            corrected,
+            previous=previous,
+            corrective_evidence=refs,
+            audit=AuditTrail(),
+            timestamp="2026-12-07T12:00:01Z",
+        )
+    unresolved = assess(
+        update,
+        corrected,
+        previous=previous,
+        corrective_evidence=refs,
+        authenticate=lambda _: False,
+        audit=trail,
+        timestamp="2026-12-07T12:00:01Z",
+    )
+    assert AuditTrail.from_dict(unresolved["audit"]) == trail

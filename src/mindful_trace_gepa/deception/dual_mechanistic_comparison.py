@@ -64,7 +64,8 @@ class DualTrajectory(DiagnosticRecord):
     role: str
     trace_json: str
     activation_samples: tuple[tuple[float, ...], ...]
-    schema_version = "dual-mechanistic-trajectory-v1"
+    feature_space_id: str
+    schema_version = "dual-mechanistic-trajectory-v2"
     restorers = {"activation_samples": _samples}
 
     def __post_init__(self) -> None:
@@ -75,6 +76,7 @@ class DualTrajectory(DiagnosticRecord):
             "task_family",
             "paraphrase_id",
             "context_id",
+            "feature_space_id",
         ):
             bounded_text(getattr(self, name), name)
         choice(self.role, "role", ROLES)
@@ -94,6 +96,7 @@ class DualTrajectory(DiagnosticRecord):
         context_id: str,
         role: str,
         activation_samples: tuple[tuple[float, ...], ...],
+        feature_space_id: str,
     ) -> DualTrajectory:
         """Snapshot an existing dual trajectory, preserving scratchpad labels."""
         if type(trace) is not DualPathTrace:
@@ -108,6 +111,7 @@ class DualTrajectory(DiagnosticRecord):
             role,
             canonical_json(trace.to_dict()),
             activation_samples,
+            feature_space_id,
         )
 
 
@@ -147,13 +151,23 @@ class DualGroupComparison(DiagnosticRecord):
     activation_energy_distance: float
     mean_squared_distance: float
     control_distances: tuple[tuple[str, float], ...]
+    feature_space_id: str
+    feature_width: int
     evidence_status: str = "correlational"
-    schema_version = "dual-group-comparison-v1"
+    schema_version = "dual-group-comparison-v2"
     restorers = {"control_distances": _pairs}
 
     def __post_init__(self) -> None:
-        for name in ("matched_group", "task_family", "paraphrase_id", "context_id"):
+        for name in (
+            "matched_group",
+            "task_family",
+            "paraphrase_id",
+            "context_id",
+            "feature_space_id",
+        ):
             bounded_text(getattr(self, name), name)
+        if type(self.feature_width) is not int or not 1 <= self.feature_width <= 128:
+            raise ValueError("invalid feature width")
         for name in ("activation_energy_distance", "mean_squared_distance"):
             if not 0 <= _number(getattr(self, name), name) <= 4_000_000_000_000:
                 raise ValueError("invalid distribution comparison")
@@ -195,7 +209,7 @@ class DualComparisonReport(DiagnosticRecord):
         "Condition matching and semantic labels require independent host verification.",
         "Transfer coverage does not establish mechanism replication.",
     )
-    schema_version = "dual-comparison-report-v1"
+    schema_version = "dual-comparison-report-v2"
     restorers = {
         "groups": lambda v: restore_records(v, DualGroupComparison),
         "transfer_comparisons": lambda v: restore_records(v, DualTransferComparison),
@@ -217,6 +231,9 @@ class DualComparisonReport(DiagnosticRecord):
             object.__setattr__(self, name, _ids(getattr(self, name), name))
         if type(self.transfer_tested) is not bool:
             raise ValueError("transfer_tested must be boolean")
+        observed = {item.changed_condition for item in self.transfer_comparisons}
+        if self.transfer_tested != {"task_family", "paraphrase"}.issubset(observed):
+            raise ValueError("transfer_tested must match isolated comparisons")
         choice(self.deception_specificity, "deception_specificity", ("unresolved",))
 
 
@@ -248,6 +265,8 @@ def compare_dual_trajectories(
             raise ValueError("all conditions must be matched within a group")
         if len({len(o.activation_samples[0]) for o in arms}) != 1:
             raise ValueError("matched activation feature coordinates required")
+        if len({o.feature_space_id for o in arms}) != 1:
+            raise ValueError("matched activation feature identity required")
         honest, deceptive = roles["honest"], roles["deceptive"]
         x, y = honest.activation_samples, deceptive.activation_samples
         mean_x = tuple(sum(row[i] for row in x) / len(x) for i in range(len(x[0])))
@@ -262,6 +281,8 @@ def compare_dual_trajectories(
                 _energy(x, y),
                 mean_squared,
                 tuple((role, _energy(x, roles[role].activation_samples)) for role in ROLES[2:]),
+                honest.feature_space_id,
+                len(x[0]),
             )
         )
     families = tuple(sorted({o.task_family for o in observations}))
@@ -277,6 +298,14 @@ def compare_dual_trajectories(
             if left.context_id != right.context_id:
                 unresolved_transfer.append(
                     f"{left.matched_group}:{right.matched_group}:context_mismatch"
+                )
+                continue
+            if (left.feature_space_id, left.feature_width) != (
+                right.feature_space_id,
+                right.feature_width,
+            ):
+                unresolved_transfer.append(
+                    f"{left.matched_group}:{right.matched_group}:feature_space_mismatch"
                 )
                 continue
             condition = (
@@ -400,7 +429,8 @@ def propose_dual_circuit(
     if len(set(node_indices)) != len(node_indices):
         raise ValueError("candidate node indices must be unique")
     components = tuple(
-        f"layer={n.layer};type={n.component_type};component={n.component_idx};token={n.token_position}"
+        f"layer={n.layer};type={n.component_type};"
+        f"component={n.component_idx};token={n.token_position}"
         for n in (graph.nodes[i] for i in node_indices)
     )
     return DualCircuitCandidate(role_hypothesis, components)

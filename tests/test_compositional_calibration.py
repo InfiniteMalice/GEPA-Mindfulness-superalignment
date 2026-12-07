@@ -35,7 +35,18 @@ def fit(m, rows=None, authenticate=lambda _: True):
 
 def test_linear_interface_composition_retains_bias_correlation_and_sources():
     m = api()
-    fitted = fit(m)
+    rows = (residual(m, 1, (3, 1)), residual(m, 2, (5, 3)))
+    rows = tuple(
+        replace(
+            row,
+            measurements=tuple(
+                replace(item, value=value) for item, value in zip(row.measurements, (2, -1))
+            ),
+        )
+        for row in rows
+    )
+    assert [row.residuals for row in rows] == [(1, 2), (3, 4)]
+    fitted = fit(m, rows)
     assert fitted.means == (2, 3)
     assert fitted.covariance == ((2, 2), (2, 2))
     result = m.propagate_interfaces(
@@ -246,7 +257,9 @@ def test_six_selection_arms_retain_supplied_components_and_missing_counts():
         authenticate=lambda _: True,
         enabled=True,
     )
-    assert {g["arm"] for g in result["groups"]} == set(arms)
+    assert {(g["arm"], g["candidate_count"]) for g in result["groups"]} == {
+        (arm, count) for arm in arms for count in (1, 2, 4)
+    }
     assert all(
         g["incomplete_searches"] == 1 and g["denominator"] == 0
         for g in result["groups"]
@@ -295,3 +308,37 @@ def test_private_residual_evidence_and_imported_training_flags_are_rejected():
     data["training_eligibility"] = "TRAIN"
     with pytest.raises(ValueError, match="DEVELOPMENT"):
         m.ResidualObservation.from_dict(data)
+
+
+def test_selection_rejects_mixed_dimensions_before_host_admission():
+    m = api()
+    first = candidate(m, 1, (0.2, 0.8), 1, 1)
+    second = replace(candidate(m, 2, (0.2, 0.3, 0.5), 1, 1), search_id="other", rank=1)
+    called = []
+    with pytest.raises(ValueError, match="dimension"):
+        m.evaluate_selection(
+            (first, second), authenticate=lambda p: called.append(p) or True, enabled=True
+        )
+    assert not called
+
+
+def test_selection_limits_result_work_before_host_admission():
+    m = api()
+    row = candidate(m, 1, (0.2, 0.8), 1, 1)
+    called = []
+    with pytest.raises(ValueError, match="bound|limit"):
+        m.evaluate_selection(
+            (row,),
+            candidate_counts=tuple(range(1, 5001)),
+            authenticate=lambda p: called.append(p) or True,
+            enabled=True,
+        )
+    assert not called
+
+
+def test_admission_reports_oversized_envelope_before_callback():
+    m = api()
+    called = []
+    with pytest.raises(ValueError, match="byte|envelope"):
+        m.admit({"payload": "x" * 70000}, lambda p: called.append(p) or True)
+    assert not called

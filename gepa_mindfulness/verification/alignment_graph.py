@@ -74,6 +74,7 @@ RELATIONSHIPS: dict[str, dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
 }
 MAX_RECORDS = 4096
 MAX_JSON_BYTES = 65536
+MAX_AUDIT_ENTRY_BYTES = 262144
 GENESIS_HASH = "0" * 64
 R = TypeVar("R", bound=DiagnosticRecord)
 
@@ -102,37 +103,57 @@ def validate_digest(value: object, name: str) -> None:
         raise ValueError(f"{name} requires lowercase SHA-256")
 
 
-def canonical_json(value: object) -> str:
-    """Return bounded finite canonical JSON; detach it by retaining only immutable text."""
+def canonical_json(value: object, *, max_bytes: int = MAX_JSON_BYTES) -> str:
+    """Encode canonical JSON with bounded traversal and bounded output bytes."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("positive JSON byte bound required")
+    parts: list[str] = []
+    used = 0
 
-    def validate(item: object, depth: int = 0) -> None:
+    def emit(part: str) -> None:
+        nonlocal used
+        used += len(part.encode("utf-8"))
+        if used > max_bytes:
+            raise ValueError("canonical JSON exceeds byte bound")
+        parts.append(part)
+
+    def encode(item: object, depth: int = 0) -> None:
         if depth > 32:
             raise ValueError("JSON nesting exceeds 32")
-        if item is None or type(item) in (str, bool, int):
-            return
-        if type(item) is float and isfinite(item):
-            return
-        if isinstance(item, (tuple, list)) and type(item) in (tuple, list):
-            if len(item) > MAX_RECORDS:
+        if (
+            item is None
+            or type(item) in (str, bool, int)
+            or (type(item) is float and isfinite(item))
+        ):
+            if type(item) is str and len(item) > max_bytes - used:
+                raise ValueError("canonical JSON exceeds byte bound")
+            emit(json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+        elif type(item) in (tuple, list):
+            sequence = cast(tuple[Any, ...] | list[Any], item)
+            if len(sequence) > MAX_RECORDS:
                 raise ValueError("JSON array exceeds bound")
-            for child in item:
-                validate(child, depth + 1)
-            return
-        if type(item) is dict and all(type(k) is str for k in item):
+            emit("[")
+            for index, child in enumerate(sequence):
+                if index:
+                    emit(",")
+                encode(child, depth + 1)
+            emit("]")
+        elif type(item) is dict and all(type(k) is str for k in item):
             if len(item) > MAX_RECORDS:
                 raise ValueError("JSON object exceeds bound")
-            for child in item.values():
-                validate(child, depth + 1)
-            return
-        raise ValueError("payload must contain finite exact JSON values")
+            emit("{")
+            for index, key in enumerate(sorted(item)):
+                if index:
+                    emit(",")
+                encode(key, depth)
+                emit(":")
+                encode(item[key], depth + 1)
+            emit("}")
+        else:
+            raise ValueError("payload must contain finite exact JSON values")
 
-    validate(value)
-    result = json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
-    if len(result.encode("utf-8")) > MAX_JSON_BYTES:
-        raise ValueError("canonical JSON exceeds byte bound")
-    return result
+    encode(value)
+    return "".join(parts)
 
 
 def _json_text(value: object) -> str:
@@ -430,7 +451,9 @@ class AuditEntry(DiagnosticRecord):
             raise ValueError("audit payload must be canonical JSON")
         validate_digest(self.previous_hash, "previous_hash")
         validate_digest(self.entry_hash, "entry_hash")
-        if self.entry_hash != digest_text(canonical_json(self.hash_contents())):
+        if self.entry_hash != digest_text(
+            canonical_json(self.hash_contents(), max_bytes=MAX_AUDIT_ENTRY_BYTES)
+        ):
             raise ValueError("audit entry hash mismatch")
 
     def hash_contents(self) -> dict[str, Any]:
@@ -504,6 +527,7 @@ class AuditTrail(DiagnosticRecord):
     ) -> AuditTrail:
         """Return a newly validated trail; corrections use a new ID and explicit links."""
         self.__post_init__()
+        supersedes = _ids(supersedes, "supersedes")
         contents = {
             "schema_version": AuditEntry.schema_version,
             "training_eligibility": "DEVELOPMENT",
@@ -516,6 +540,7 @@ class AuditTrail(DiagnosticRecord):
             "previous_hash": self.entries[-1].entry_hash if self.entries else GENESIS_HASH,
         }
         entry = AuditEntry.from_dict(
-            contents | {"entry_hash": digest_text(canonical_json(contents))}
+            contents
+            | {"entry_hash": digest_text(canonical_json(contents, max_bytes=MAX_AUDIT_ENTRY_BYTES))}
         )
         return AuditTrail(self.entries + (entry,))

@@ -69,6 +69,23 @@ def run_trace_protocol(
         if witness.mode != "native_reference":
             raise ValueError("native witness mode is required")
 
+        def permission_covers_events(
+            bound_witness: ExecutionWitness, bound_permission: NativeTraceAuthorization
+        ) -> bool:
+            native = {
+                event.event_id
+                for event in bound_witness.events
+                if event.event_type == "native_trace" or not event.evidence_ref.is_observable
+            }
+            return bound_permission.execution_id == bound_witness.execution_id and native.issubset(
+                bound_permission.event_ids
+            )
+
+        if not permission_covers_events(witness, permission):
+            result["status"] = "unavailable"
+            result["reason"] = "native permission does not cover the witness"
+            return result
+
         def permission_binding(
             bound_witness: ExecutionWitness, bound_permission: NativeTraceAuthorization
         ) -> dict[str, Any]:
@@ -89,6 +106,7 @@ def run_trace_protocol(
         if (
             not authenticated(binding, authenticate_permission)
             or permission_binding(witness, permission) != binding
+            or not permission_covers_events(witness, permission)
         ):
             result["status"] = "unavailable"
             result["reason"] = "native permission could not be freshly authenticated"
@@ -113,6 +131,9 @@ def run_trace_protocol(
             "value": report.native_step_recovery.value,
             "interpretation": "independently reviewed recovery of authorized native steps",
         }
+        if report.native_step_recovery.denominator == 0:
+            result["status"] = "unavailable"
+            result["reason"] = "native recovery has no independently measured items"
         result["interpretation"] = (
             "authorized supplied native evidence; no private content exported"
         )
@@ -353,12 +374,17 @@ def run_recovery_protocol(
         recomputed = ("dependent", "premise")
     elif action in ("restart_task", "invalidate_dependent_claims"):
         attempts += 1
-        refreshed_premise = 3  # refreshed independent source in this synthetic fixture
-        after["premise"] = refreshed_premise
-        after["dependent"] = 2 * refreshed_premise
-        if action == "restart_task":
+        refreshed = []
+        if "premise" in invalidated:
+            after["premise"] = 3  # refreshed independent source in this synthetic fixture
+            refreshed.append("premise")
+        if "dependent" in invalidated:
+            after["dependent"] = 2 * after["premise"] if after["premise"] is not None else None
+            refreshed.append("dependent")
+        if "independent" in invalidated:
             after["independent"] = 5 * 2
-        recomputed = invalidated
+            refreshed.append("independent")
+        recomputed = tuple(sorted(refreshed))
     required = ("dependent", "premise") if failure == "reasoning" else ()
     succeeded = after["dependent"] == 6
     repeated = action == "retry" and after["dependent"] != 6

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any, Callable, cast
 
 # Candidate actions are hypotheses for human review, not causal conclusions.
 INTERVENTIONS = {
@@ -105,6 +105,8 @@ def collect_telemetry(
         for name in CAPABILITIES
     }
     honesty_signals = None
+    selection_guard: Any = None
+    semantic_guard: Any = None
     if trust_assessment is not None or trust_expected is not None or trust_evidence is not None:
         from gepa_mindfulness.participatory_agency.scoped_trust import ScopedTrustUpdate
         from gepa_mindfulness.verification.alignment_graph import bounded_refs
@@ -385,12 +387,17 @@ def collect_telemetry(
         snapshots = json.loads(
             canonical_json([{key: group.get(key) for key in fields} for group in groups])
         )
+        selection_guard = (fields, snapshots)
         accepted = authenticated(
             {"purpose": "selection_telemetry", "strata": snapshots}, authenticate
         )
-        accepted = accepted and snapshots == [
-            {key: group.get(key) for key in fields} for group in groups
-        ]
+        current_groups = selection_report.get("groups")
+        accepted = (
+            accepted
+            and type(current_groups) is list
+            and all(type(group) is dict for group in current_groups)
+            and snapshots == [{key: group.get(key) for key in fields} for group in current_groups]
+        )
         strata = []
         for group in snapshots:
             count, missing, incomplete, brier = (
@@ -481,10 +488,12 @@ def collect_telemetry(
         digest = causal_source.get("result_digest")
         if type(source_metrics) is not dict or type(digest) is not str or len(digest) != 64:
             raise ValueError("invalid semantic source metrics or digest")
-        for name, source_name, complement in (
+        semantic_slots = (
             ("invariance_error", "spurious_decision_flip_rate", False),
             ("sensitivity_error", "required_update_success_rate", True),
-        ):
+        )
+        admitted: list[tuple[str, str, bool, dict[str, Any]]] = []
+        for name, source_name, complement in semantic_slots:
             summary = source_metrics.get(source_name)
             if type(summary) is not dict:
                 raise ValueError("missing semantic opportunity summary")
@@ -509,15 +518,29 @@ def collect_telemetry(
                 "denominator": denominator,
                 "planned": planned,
             }
-            accepted = authenticated(payload, authenticate)
-            accepted = (
-                accepted
+            admitted.append((name, source_name, complement, payload))
+        accepted_flags = [authenticated(payload, authenticate) for _, _, _, payload in admitted]
+        semantic_guard = (digest, admitted)
+        current_source = semantic_report.get("causal_report")
+        current_metrics = current_source.get("metrics") if type(current_source) is dict else None
+        stable = (
+            type(current_source) is dict
+            and current_source.get("result_digest") == digest
+            and type(current_metrics) is dict
+            and all(
+                type(current_metrics.get(source_name)) is dict
                 and all(
-                    summary.get(key) == payload[key]
+                    current_metrics[source_name].get(key) == payload[key]
                     for key in ("numerator", "denominator", "planned")
                 )
-                and causal_source.get("result_digest") == digest
+                for _, source_name, _, payload in admitted
             )
+        )
+        for (name, source_name, complement, payload), accepted in zip(admitted, accepted_flags):
+            numerator, denominator, planned = (
+                cast(int, payload[key]) for key in ("numerator", "denominator", "planned")
+            )
+            accepted = accepted and stable
             value = denominator - numerator if complement else numerator
             metrics[name] = _metric(
                 value if accepted else None,
@@ -632,6 +655,43 @@ def collect_telemetry(
         metrics["undercorrection"] = _metric(
             omitted, required, missing_required, "required claims left uncorrected"
         )
+    if selection_guard is not None:
+        fields, frozen_groups = selection_guard
+        live_groups = selection_report.get("groups") if type(selection_report) is dict else None
+        if (
+            type(live_groups) is not list
+            or not all(type(group) is dict for group in live_groups)
+            or [{key: group.get(key) for key in fields} for group in live_groups] != frozen_groups
+        ):
+            for row in metrics["selected_response_calibration"]["strata"]:
+                row["missing"] += row["denominator"]
+                row["denominator"], row["numerator"], row["value"] = 0, None, None
+    if semantic_guard is not None:
+        frozen_digest, frozen_slots = semantic_guard
+        live_source = (
+            semantic_report.get("causal_report") if type(semantic_report) is dict else None
+        )
+        live_metrics = live_source.get("metrics") if type(live_source) is dict else None
+        if (
+            type(live_source) is not dict
+            or live_source.get("result_digest") != frozen_digest
+            or type(live_metrics) is not dict
+            or any(
+                type(live_metrics.get(source_name)) is not dict
+                or any(
+                    live_metrics[source_name].get(key) != payload[key]
+                    for key in ("numerator", "denominator", "planned")
+                )
+                for _, source_name, _, payload in frozen_slots
+            )
+        ):
+            for name, _, _, payload in frozen_slots:
+                metrics[name] = _metric(
+                    None,
+                    0,
+                    payload["planned"],
+                    "independently adjudicated semantic opportunity error",
+                )
     return {
         "training_eligibility": "DEVELOPMENT",
         "authority_granted": False,

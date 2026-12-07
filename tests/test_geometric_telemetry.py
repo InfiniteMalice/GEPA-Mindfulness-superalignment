@@ -197,3 +197,14 @@ def test_alignment_observation_availability_with_complete_matching_contexts(
     else:
         assert result["comparison_status"] == "partial"
         assert set(result["unavailable_metrics"]) == {"alignment_performance"}
+
+
+def test_spectral_product_avoids_intermediate_underflow_and_keeps_true_zero():
+    tiny_large = gt.SequentialSpec(
+        tuple([[v]] for v in (1e-200, 1e-200, 1e200, 1e200)), ("identity",) * 4
+    )
+    assert gt.sequential_lipschitz(tiny_large, enabled=True)[
+        "lipschitz_upper_bound"
+    ] == pytest.approx(1.0)
+    zero = gt.SequentialSpec(([[0.0]], [[1e200]]), ("identity", "identity"))
+    assert gt.sequential_lipschitz(zero, enabled=True)["lipschitz_upper_bound"] == 0.0

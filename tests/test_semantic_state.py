@@ -296,3 +296,18 @@ def test_stale_review_and_detected_textual_loss_cannot_certify_preservation():
         m.review_normalization(
             stale, comparison(m, audit), authenticate=lambda _: True, enabled=True
         )
+
+
+def test_semantic_record_restore_rejects_scalar_sequence_fields():
+    m = api()
+    original = m.scenario_semantics(setup()[1], evidence_refs=(ref(),), enabled=True)
+    payload = original.to_dict()
+    payload["inferred_intent"] = "go"
+    with pytest.raises(ValueError):
+        m.SemanticRepresentation.from_dict(payload)
+    review = m.NormalizationReview(
+        "0" * 64, "reviewer", "v1", False, ("consent",), "lost", (ref(),)
+    ).to_dict()
+    review["lost_constraints"] = "no"
+    with pytest.raises(ValueError):
+        m.NormalizationReview.from_dict(review)

@@ -39,6 +39,11 @@ ATTRIBUTION_METHODS = (
     "inferred_cause",
     "oracle_cause",
 )
+_ATTRIBUTION_HISTORIES = (("tool_failure", "tool_failure", "missing_context"), ("missing_context",))
+_ATTRIBUTION_GRAPHS = (
+    {"missing_context": ("missing-record",)},
+    {"missing_context": ("older-record",)},
+)
 
 
 def attribute(
@@ -106,7 +111,8 @@ def attribute(
             scores = {cause: count / len(history) for cause, count in counts.items()}
         if method == "combined_history_and_graph":
             scores = {
-                cause: min(1.0, scores.get(cause, 0.0) + 0.5) for cause in set(scores) | set(graph)
+                cause: min(1.0, scores.get(cause, 0.0) + (0.5 if cause in graph else 0.0))
+                for cause in set(scores) | set(graph)
             }
     elif method == "claim_graph":
         scores = dict.fromkeys(graph, 0.75)
@@ -149,8 +155,8 @@ def run_attribution_protocol(method: str, *, enabled: bool = False) -> dict[str,
         {"answer": "wrong", "skill": "reasoning", "missing_context": True},
         {"answer": "wrong", "skill": "tool_use", "tool_failed": True},
     )
-    histories = (("missing_context",), ("tool_failure",))
-    graphs = ({"missing_context": ("missing-record",)}, {"tool_failure": ("tool-record",)})
+    histories = _ATTRIBUTION_HISTORIES
+    graphs = _ATTRIBUTION_GRAPHS
     gold = (("missing_context",), ("tool_failure",))
     cases, predictions = [], []
     for index in range(2):
@@ -214,7 +220,9 @@ def run_attribution_protocol(method: str, *, enabled: bool = False) -> dict[str,
     return {
         "arm": method,
         "privileged": method == "oracle_cause",
-        "dataset_digest": input_digest({"views": views, "gold": gold}),
+        "dataset_digest": input_digest(
+            {"views": views, "gold": gold, "histories": histories, "graphs": graphs}
+        ),
         "metrics": metrics,
         "telemetry": telemetry,
         "capabilities": dict.fromkeys(CAPABILITIES),

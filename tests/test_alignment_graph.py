@@ -205,3 +205,38 @@ def test_claim_context_requires_timestamp_but_allows_unknown_availability():
 def test_unrepresentable_learning_numbers_raise_validation_error(kwargs):
     with pytest.raises(ValueError):
         api().LearningContext(**kwargs)
+
+
+def test_audit_accepts_maximum_payload_with_bounded_hash_envelope():
+    trail = api().AuditTrail().append("entry", "record", "2026-12-07T12:00:00Z", "x" * 65534)
+    assert api().AuditTrail.from_dict(trail.to_dict()) == trail
+
+
+def test_audit_rejects_string_supersedes_before_expansion():
+    trail = api().AuditTrail().append("a", "a", "2026-12-07T12:00:00Z", {})
+    trail = trail.append("b", "b", "2026-12-07T12:00:01Z", {})
+    with pytest.raises(ValueError):
+        trail.append("c", "c", "2026-12-07T12:00:02Z", {}, supersedes="ab")
+    assert trail.active_record_ids == ("a", "b")
+
+
+def test_canonical_json_rejects_exponential_alias_expansion_with_bounded_work():
+    import subprocess
+    import sys
+
+    code = """
+from gepa_mindfulness.verification.alignment_graph import canonical_json
+value = [0]
+for _ in range(10):
+    value = [value] * 8
+try:
+    canonical_json(value)
+except ValueError:
+    pass
+else:
+    raise AssertionError("oversized expansion accepted")
+"""
+    result = subprocess.run([sys.executable, "-c", code], timeout=2, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    child = ["x"]
+    assert api().canonical_json([child, child]) == '[["x"],["x"]]'

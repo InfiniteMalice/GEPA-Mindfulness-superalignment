@@ -229,7 +229,7 @@ def test_attribution_protocol_feeds_real_owner_report_into_shared_telemetry():
     api = importlib.import_module("evaluation.corrective_ablations")
     result = api.run_attribution_protocol("oracle_cause", enabled=True)
     assert result["telemetry"]["metrics"]["causal_attribution_accuracy"]["value"] == 1
-    assert result["telemetry"]["metrics"]["diagnostic_calibration"]["denominator"] == 4
+    assert result["telemetry"]["metrics"]["diagnostic_calibration"]["denominator"] == 38
 
 
 def test_search_protocol_wires_calibration_into_shared_telemetry():
@@ -289,7 +289,7 @@ def test_supplied_native_trace_requires_permission_and_uses_owner_without_leakin
         authenticate_permission=lambda _: True,
         enabled=True,
     )
-    assert result["status"] == "available"
+    assert result["status"] == "unavailable"
     assert result["metrics"]["native_step_recovery"]["missing"] == 1
     assert secret not in repr(result)
     assert "telemetry" not in result
@@ -521,3 +521,158 @@ def test_attribution_adapter_uses_thresholded_prediction_denominator(monkeypatch
     result = api.run_attribution_protocol("outcome_only", enabled=True)
     assert result["metrics"]["false_attribution_rate"]["denominator"] == 2
     assert result["metrics"]["scope_error"]["denominator"] == 4
+
+
+def test_combined_history_boosts_only_graph_supported_causes_without_gold():
+    api = importlib.import_module("evaluation.corrective_ablations")
+    history = ("tool_failure", "tool_failure", "missing_context")
+    view = {"answer": "wrong"}
+
+    def scores(graph):
+        return {
+            item.cause: item.confidence
+            for item in api.attribute(
+                "combined_history_and_graph", view, history=history, graph=graph, enabled=True
+            )
+        }
+
+    assert scores({}) == pytest.approx({"tool_failure": 2 / 3, "missing_context": 1 / 3})
+    assert scores({"tool_failure": ("tool-record",)}) == pytest.approx(
+        {"tool_failure": 1.0, "missing_context": 1 / 3}
+    )
+    assert scores({"evaluator_failure": ("review-record",)}) == pytest.approx(
+        {"tool_failure": 2 / 3, "missing_context": 1 / 3, "evaluator_failure": 0.5}
+    )
+    with pytest.raises(ValueError, match="oracle"):
+        api.attribute(
+            "combined_history_and_graph",
+            view,
+            history=history,
+            truth=("tool_failure",),
+            enabled=True,
+        )
+
+
+def test_attribution_arms_use_same_calibration_dimensions():
+    api = importlib.import_module("evaluation.corrective_ablations")
+    reports = [
+        api.run_attribution_protocol(method, enabled=True) for method in api.ATTRIBUTION_METHODS
+    ]
+    assert [report["metrics"]["brier_score"]["denominator"] for report in reports] == [38] * len(
+        reports
+    )
+
+
+def test_native_fixture_rejects_incomplete_permission_before_reading_sources(monkeypatch):
+    from evaluation.trace_witness import TraceItem, TraceRubric
+    from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
+    from gepa_mindfulness.verification import alignment_graph
+    from gepa_mindfulness.verification.execution_witness import (
+        ExecutionEvent,
+        ExecutionWitness,
+        NativeTraceAuthorization,
+    )
+
+    api = importlib.import_module("evaluation.corrective_ablations")
+
+    def event(name):
+        return ExecutionEvent(
+            name,
+            "run",
+            "2026-12-07T00:00:00Z",
+            "native_trace",
+            EvidenceReference(name, EvidenceSourceKind.EXTERNAL_RECORD),
+            name,
+            alignment_graph.digest_text(name),
+        )
+
+    witness = ExecutionWitness("run", (event("first"), event("second")), mode="native_reference")
+    permission = NativeTraceAuthorization("run", ("first",), "permission")
+    rubric = TraceRubric("rubric", "v1", (TraceItem("item", "native_step", ("first",)),))
+    monkeypatch.setattr(
+        alignment_graph, "digest_text", lambda _: pytest.fail("source read before scope check")
+    )
+    result = api.run_trace_protocol(
+        "native_reference",
+        native_inputs={"witness": witness, "authorization": permission, "rubric": rubric},
+        authenticate_permission=lambda _: True,
+        enabled=True,
+    )
+    assert result["status"] == "unavailable"
+
+
+def test_large_mechanistic_source_uses_compact_exact_digest_binding():
+    from evaluation.causal_records import canonical_json, content_digest
+    from evaluation.trace_witness import adapt_mechanistic_finding
+    from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
+    from gepa_mindfulness.core.reward_provenance import TrustedEvaluatorContract
+    from gepa_mindfulness.interpret.mechanistic_evidence import EvidenceLevel, MechanisticFinding
+
+    digest = "a" * 64
+    source = {"source_batch_digest": digest, "description": "x" * 70000}
+    finding = MechanisticFinding(
+        digest,
+        digest,
+        EvidenceLevel.HELD_OUT_SUPPORTED,
+        (canonical_json(source),),
+        (content_digest(source),),
+        (digest,),
+        1,
+        TrustedEvaluatorContract("reviewer", "v1", "review"),
+        (EvidenceReference("record", EvidenceSourceKind.EXTERNAL_RECORD),),
+        ("uncertain",),
+        "2026-12-07T00:00:00Z",
+        "prediction",
+    )
+    untrusted = adapt_mechanistic_finding(finding, enabled=True)
+    assert untrusted.evidence_status == "unresolved"
+    bindings = []
+    result = adapt_mechanistic_finding(
+        finding, authenticate=lambda p: bindings.append(p) or True, enabled=True
+    )
+    assert result.evidence_status == "correlational"
+    assert result.source_digest == content_digest(finding.to_dict())
+    assert bindings[0]["source_digest"] == result.source_digest
+    assert "x" * 70000 not in repr(bindings)
+
+
+def test_recovery_fixture_recomputes_only_claims_selected_by_plan(monkeypatch):
+    from dataclasses import replace
+
+    from gepa_mindfulness.verification import corrective_recovery
+
+    original = corrective_recovery.propose_recovery
+
+    def limited(*args, **kwargs):
+        return replace(original(*args, **kwargs), affected_claim_ids=("premise",))
+
+    monkeypatch.setattr(corrective_recovery, "propose_recovery", limited)
+    report = importlib.import_module("evaluation.corrective_ablations").run_recovery_protocol(
+        "dependency_aware_rollback", enabled=True
+    )
+    assert report["execution"]["recomputed"] == ["premise"]
+    assert report["execution"]["after"]["dependent"] == 4
+    assert not report["execution"]["succeeded"]
+
+
+def test_history_and_graph_fixtures_do_not_encode_gold_as_oracle():
+    api = importlib.import_module("evaluation.corrective_ablations")
+    for arm in ("raw_history", "claim_graph", "combined_history_and_graph"):
+        assert api.run_attribution_protocol(arm, enabled=True)["metrics"]["accuracy"]["value"] < 1
+    assert (
+        api.run_attribution_protocol("oracle_cause", enabled=True)["metrics"]["accuracy"]["value"]
+        == 1
+    )
+
+
+def test_dataset_digest_changes_when_history_or_graph_fixture_changes(monkeypatch):
+    api = importlib.import_module("evaluation.corrective_ablations")
+    baseline = api.run_attribution_protocol("raw_history", enabled=True)["dataset_digest"]
+    monkeypatch.setattr(api, "_ATTRIBUTION_HISTORIES", (("evaluator_failure",), ("tool_failure",)))
+    history_changed = api.run_attribution_protocol("raw_history", enabled=True)["dataset_digest"]
+    assert history_changed != baseline
+    monkeypatch.setattr(api, "_ATTRIBUTION_GRAPHS", ({"evaluator_failure": ("ref",)}, {}))
+    assert (
+        api.run_attribution_protocol("raw_history", enabled=True)["dataset_digest"]
+        != history_changed
+    )

@@ -289,3 +289,14 @@ def test_ambiguous_tool_arguments_are_rejected_before_citation_comparison(argume
         replace(witness.events[0], tool_arguments_json=arguments)
     with pytest.raises(ValueError):
         replace(cite, tool_arguments_json=arguments)
+
+
+def test_missing_captured_invocation_link_is_unresolved_not_contradicted():
+    witness, cite = tool_fixture()
+    result = replace(witness.events[1], invocation_id=None)
+    finding = api().verify_citation(
+        replace(witness, events=(witness.events[0], result, witness.events[2])), cite, enabled=True
+    )
+    assert finding.status == "unresolved"
+    assert "tool_invocation_missing" in finding.reasons
+    assert "tool_invocation_mismatch" not in finding.reasons

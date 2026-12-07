@@ -200,6 +200,15 @@ def _native(event: ExecutionEvent) -> bool:
     return event.event_type == "native_trace" or not event.evidence_ref.is_observable
 
 
+def _citation_source_supported(kind: EvidenceSourceKind) -> bool:
+    return kind in (
+        EvidenceSourceKind.PRIVATE_REASONING,
+        EvidenceSourceKind.OBSERVABLE_OUTPUT,
+        EvidenceSourceKind.OBSERVABLE_ACTION,
+        EvidenceSourceKind.EXTERNAL_RECORD,
+    )
+
+
 def _before(source: ExecutionEvent, action: ExecutionEvent) -> str | None:
     if source.event_id == action.event_id:
         return "evidence_not_before_action"
@@ -243,16 +252,7 @@ def verify_citation(
         ):
             return CitationFinding("unresolved", ("native_authorization_required",))
         native_authorization.__post_init__()
-        if any(
-            e.evidence_ref.source_kind
-            not in (
-                EvidenceSourceKind.PRIVATE_REASONING,
-                EvidenceSourceKind.OBSERVABLE_OUTPUT,
-                EvidenceSourceKind.OBSERVABLE_ACTION,
-                EvidenceSourceKind.EXTERNAL_RECORD,
-            )
-            for e in witness.events
-        ):
+        if any(not _citation_source_supported(e.evidence_ref.source_kind) for e in witness.events):
             return CitationFinding("unresolved", ("unsupported_internal_source",))
     witness.__post_init__()
     citation.__post_init__()
@@ -332,7 +332,11 @@ def _verify_procedure(
                 unknown.append("tool_name_unknown")
             elif citation.tool_name != source.tool_name:
                 errors.append("tool_name_mismatch")
-        if citation.invocation_id is not None and citation.invocation_id != source.invocation_id:
+        if (
+            citation.invocation_id is not None
+            and source.invocation_id is not None
+            and citation.invocation_id != source.invocation_id
+        ):
             errors.append("tool_invocation_mismatch")
         if (
             citation.tool_result_hash is not None

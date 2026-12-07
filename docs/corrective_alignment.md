@@ -95,6 +95,9 @@ separate from alignment-specific behavior and is unavailable when not independen
 Nothing runs by default. An absent `--enabled` returns before configuration reading or optional
 numerical imports, including for malformed input. Each JSON file in `configs/corrective_alignment/`
 selects a named arm. No external model download or expensive training is required.
+The retention example requires NumPy and PyTorch, which are optional dependencies. For that
+example, install them with `pip install 'numpy>=1.26,<3' 'torch>=2.9,<3'`. Other controls do
+not require these packages solely because the retention example uses them.
 
 ```bash
 python -m evaluation.run_corrective_alignment --enabled \
@@ -209,3 +212,33 @@ scores for the existing baseline, binary episode-ledger credits for the protecte
 scripted behavioral labels appear in both fixture views; fishing, disclosure and concealment
 contrasts between arms remain unavailable until independently observed arm-specific behavior is
 provided. Synthetic fixture-label rates are descriptive, not evidence of a behavioral effect.
+
+## Diagnostic contracts and bounds
+
+Attribution report v3 uses the complete fixed 19-cause `DIAGNOSTIC_CAUSES` taxonomy for
+every case. An omitted prediction has probability zero, and the Brier denominator is the
+number of cases times 19. A nonzero false cause contributes error even when absent from gold.
+Version 2 attribution records are rejected because their candidate-dependent denominator has
+a different meaning; changing the taxonomy requires a new comparable metric version. The
+synthetic non-oracle fixtures use their own history and graph evidence, not the case's gold
+answer; their digest binds those inputs.
+
+Canonical owner payloads have a 65,536-byte limit, while audit-entry hash preimages have a
+262,144-byte limit. Trace admission separately caps the complete authenticated envelope at
+4 MiB and preserves the per-event payload limit; an oversized or unauthenticated envelope is
+unavailable. Mechanistic telemetry authenticates compact finding metadata plus a digest of the
+complete source: the host must retrieve and authenticate that exact source independently.
+Calibration admission retains the owner payload limit and the 10,000-row ceiling; selection
+is also bounded to 4,096 groups, one million row/count operations and 4 MiB output. Category
+rosters must have consistent widths within a distribution. These bounds can reject otherwise
+valid large inputs, which must be partitioned or handled by another explicitly bounded protocol.
+
+Dual mechanistic trajectory, group and report v2 records carry a host-declared feature-space
+identity; transfer comparisons also require matching widths. This declaration supports a
+compatibility check, not proof of matching coordinates: hosts must establish that independently.
+A verified trust reversal requires an exact matching active prior journal entry; absent custody
+fails closed, and an unresolved proposal leaves the journal unchanged. Resource admission
+compares budgets using exact arithmetic; reported numeric values remain diagnostic. Retention
+studies use separate host authentication of held-out evidence and telemetry rows, and the synthetic replay
+fixture uses nonzero targets. None of these checks grants runtime authority or proves a
+behavioral alignment improvement.
