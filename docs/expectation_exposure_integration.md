@@ -140,10 +140,11 @@ constraints and evidence. Conditional expected consequences, variance, harm prob
 lower-tail CVaR are computed only when a distribution is provided. Higher axis values are
 preferred within that declared decomposition. Harm labels are explicit; negative values do
 not automatically mean harm. Unknown distributions produce null statistics, including harm.
-No joint probability of any stakeholder harm is inferred from these marginals. Shifted
-centering retains small spreads near large common offsets, including conditional means in the
-categorical decomposition; weighted squares retain separate probability factors. Calculations
-use binary64 arithmetic, not arbitrary precision. Full-tail CVaR equals the computed mean.
+No joint probability of any stakeholder harm is inferred from these marginals. Each conditional return law is accumulated independently with bounded 1024-digit Decimal
+precision; coalition moments retain that precision until final binary64 diagnostic conversion.
+This preserves local spreads, large-offset cancellation and small probability-weighted second
+moments without shifting atoms through another completion. It uses no Gaussian representation.
+Public records, entropy and attribution outputs retain finite binary64 numerical limits. Full-tail CVaR equals the computed mean.
 
 The existing controller's diagnostic companion compares compatible stakeholder-axis vectors
 without summing ethical values. Authorization, consent and constraints must be explicitly true.

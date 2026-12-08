@@ -273,3 +273,30 @@ def test_full_tail_cvar_includes_rare_positive_mass_after_rounded_cumulative_one
     result = risk(context, "wait", (source,), tail_probability=1)
     assert result.consequences[0].expected_consequence == 1
     assert result.consequences[0].lower_tail_cvar == 1
+
+
+def test_stakeholder_expected_consequence_preserves_cancelling_weighted_products(sources):
+    from fractions import Fraction
+
+    atoms = (ConsequenceAtom(1e16, 0.1, False), ConsequenceAtom(-1e16 / 9 + 2, 0.9, False))
+    reference = sum(Fraction(a.value) * Fraction(a.probability) for a in atoms)
+    reference /= sum(Fraction(a.probability) for a in atoms)
+    result = risk(clean_view(sources), "wait", (consequence(sources, distribution=atoms),))
+    assert result.consequences[0].expected_consequence == pytest.approx(float(reference), abs=1e-14)
+
+
+def test_partial_tail_keeps_rare_mass_when_large_signed_consequences_cancel(sources):
+    from fractions import Fraction
+
+    alpha = 1 - 2**-53
+    atoms = (ConsequenceAtom(-1e155, 1e-20, False), ConsequenceAtom(1e135, 1, False))
+    rare = Fraction(atoms[0].probability) / sum(Fraction(a.probability) for a in atoms)
+    tail = Fraction(alpha)
+    reference = (Fraction(atoms[0].value) * rare + Fraction(atoms[1].value) * (tail - rare)) / tail
+    result = risk(
+        clean_view(sources),
+        "wait",
+        (consequence(sources, distribution=atoms),),
+        tail_probability=alpha,
+    )
+    assert result.consequences[0].lower_tail_cvar == pytest.approx(float(reference), rel=1e-13)

@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import fsum, isclose
+from decimal import Decimal, localcontext
+from math import isclose
 
 from gepa_mindfulness.core.evidence import EvidenceReference
 
 from .corrective_recovery import RECOVERY_SCOPES
 from .diagnostic_records import DiagnosticRecord, public_refs, restore_refs
 from .epistemic_state import EpistemicContext, _number
-from .exposure_beliefs import _enabled, _weighted_variance
-from .exposure_records import UncertaintyEstimate, _mass, _probability
+from .exposure_beliefs import _MOMENT_PRECISION, _enabled, _moments
+from .exposure_records import ReturnAtom, UncertaintyEstimate, _mass, _probability
 from .metacognitive_records import array, records, snapshot, strings, text, unit
 from .perspective_records import Stakeholder
 
@@ -92,22 +93,27 @@ def _statistics(source: StakeholderConsequence, alpha: float) -> tuple[float | N
     if source.distribution is None:
         return (None,) * 4
     atoms = tuple(a for a in source.distribution if a.probability > 0)
-    mass = fsum(a.probability for a in atoms)
     try:
-        mean = fsum(a.value * (a.probability / mass) for a in atoms)
-        variance = _weighted_variance(
-            tuple((a.value, (a.probability / mass,)) for a in atoms), mean
-        )
-        harm = fsum(a.probability / mass for a in atoms if a.harmful)
-        remaining, terms = alpha, []
-        for atom in sorted(atoms, key=lambda a: a.value):
-            taken = min(remaining, atom.probability / mass)
-            terms.append(atom.value * (taken / alpha))
-            remaining -= taken
-            if remaining <= 0:
-                break
-        cvar = mean if alpha == 1 else fsum(terms)
-        return tuple(_number(v, "consequence statistic") for v in (mean, variance, harm, cvar))
+        with localcontext() as context:
+            context.prec = _MOMENT_PRECISION
+            moments = _moments(tuple(ReturnAtom(a.value, a.probability) for a in atoms))
+            mass = sum((Decimal.from_float(a.probability) for a in atoms), Decimal(0))
+            harm = sum(
+                (Decimal.from_float(a.probability) / mass for a in atoms if a.harmful), Decimal(0)
+            )
+            tail = Decimal.from_float(alpha)
+            remaining, terms = tail, []
+            for atom in sorted(atoms, key=lambda a: a.value):
+                taken = min(remaining, Decimal.from_float(atom.probability) / mass)
+                terms.append(Decimal.from_float(atom.value) * taken / tail)
+                remaining -= taken
+                if remaining <= 0:
+                    break
+            cvar = moments.mean if alpha == 1 else sum(terms, Decimal(0))
+            return tuple(
+                _number(float(v), "consequence statistic")
+                for v in (moments.mean, moments.variance, harm, cvar)
+            )
     except (OverflowError, ValueError) as error:
         raise ValueError("consequence statistics must remain finite") from error
 

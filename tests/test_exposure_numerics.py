@@ -185,3 +185,89 @@ def test_conditional_mean_rounding_does_not_break_total_variance_decomposition(o
     assert result.inherent_variance == 1
     assert result.total_variance == 2
     assert result.decomposition_residual == 0
+
+
+@pytest.mark.parametrize("distant_return", [-1e16, 1e16, 1e155])
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_conditioning_excludes_distant_origins_without_erasing_local_return_spread(
+    distant_return, reverse_order
+):
+    model = belief()
+    completions = (
+        replace(
+            model.completions[0],
+            action_returns=(ActionReturn("advance", (ReturnAtom(distant_return, 1),)),),
+        ),
+        replace(
+            model.completions[1],
+            action_returns=(ActionReturn("advance", (ReturnAtom(0, 0.5), ReturnAtom(1, 0.5))),),
+        ),
+    )
+    model = replace(
+        model, completions=tuple(reversed(completions)) if reverse_order else completions
+    )
+    result = estimate_uncertainty(model, observation(model), ("x",), "advance", enabled=True)
+    assert result.expected_return == 0.5
+    assert result.inherent_variance == result.total_variance == 0.25
+    assert result.observational_variance == 0
+
+
+def test_rare_distant_first_atom_does_not_erase_dominant_local_spread():
+    model = belief()
+    atoms = (ReturnAtom(1e16, 1e-310), ReturnAtom(0, 0.5), ReturnAtom(1, 0.5))
+    model = replace(
+        model,
+        completions=tuple(
+            replace(c, action_returns=(ActionReturn("advance", atoms),)) for c in model.completions
+        ),
+    )
+    result = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+    assert result.expected_return == 0.5
+    assert result.inherent_variance == result.total_variance == 0.25
+
+
+def test_cancellation_between_large_conditional_means_retains_small_expected_return():
+    model = belief()
+    laws = ((1e16, 1e16 + 2), (-1e16 + 2, -1e16 + 4))
+    model = replace(
+        model,
+        completions=tuple(
+            replace(
+                c,
+                action_returns=(
+                    ActionReturn("advance", tuple(ReturnAtom(v, 0.5) for v in values)),
+                ),
+            )
+            for c, values in zip(model.completions, laws)
+        ),
+    )
+    result = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+    assert result.expected_return == 2
+    assert result.inherent_variance == 1
+
+
+def test_large_conditional_variance_is_weighted_before_binary64_conversion():
+    model = belief()
+    model = replace(
+        model,
+        completions=(
+            replace(
+                model.completions[0],
+                probability=0.9999,
+                action_returns=(ActionReturn("advance", (ReturnAtom(0, 1),)),),
+            ),
+            replace(
+                model.completions[1],
+                probability=0.0001,
+                action_returns=(
+                    ActionReturn("advance", (ReturnAtom(-1e155, 0.5), ReturnAtom(1e155, 0.5))),
+                ),
+            ),
+        ),
+    )
+    result = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+    assert result.inherent_variance == pytest.approx(1e306)
+    assert result.total_variance == pytest.approx(1e306)
+    assert result.observational_variance == 0
+    with pytest.raises(ValueError):
+        estimate_uncertainty(model, observation(model), ("x",), "advance", enabled=True)
