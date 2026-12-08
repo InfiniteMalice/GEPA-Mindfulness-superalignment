@@ -276,6 +276,13 @@ class ExpectationControlReport(DiagnosticRecord):
             expected = snapshot(self.expectations, ExpectationReport)
             if expected.view != self.view:
                 raise ValueError("expectations must retain the exact original context view")
+            checked = monitor_expectations(
+                self.view,
+                expectations=tuple(f.expectation for f in expected.findings),
+                enabled=True,
+            )
+            if checked != expected:
+                raise ValueError("restored expectations must match deterministic classifications")
             object.__setattr__(self, "expectations", expected)
         object.__setattr__(self, "proposal", snapshot(self.proposal, ControlProposal))
         if self.view.sources != self.proposal.assessment.sources:
@@ -693,9 +700,10 @@ def validate_expectation_companion(
     )
     if expected != saved:
         raise ValueError("companion source prefix differs from the original host capture")
-    if [e.to_dict() for e in after.events[: len(before.events)]] != [
-        e.to_dict() for e in before.events
-    ]:
+    if (
+        content_digest([e.to_dict() for e in after.events[: len(before.events)]])
+        != saved.source_prefix_digest
+    ):
         raise ValueError("later episode must preserve every original prefix byte")
     monitor_recorded_episode(after, enabled=True)
     prediction_key = text(prediction_event_id, "prediction_event_id")

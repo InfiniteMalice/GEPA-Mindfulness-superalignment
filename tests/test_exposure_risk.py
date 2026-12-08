@@ -247,3 +247,29 @@ def test_risk_sensitive_and_expected_return_only_ablation_share_permission_gates
     )
     assert cautious.risk_recommendation.action_id == "wait"
     assert mean_only.risk_recommendation.action_id == "advance"
+
+
+@pytest.mark.parametrize("offset", [0, 1e16])
+def test_stakeholder_variance_is_invariant_to_large_common_offsets(sources, offset):
+    context = clean_view(sources)
+    source = consequence(
+        sources,
+        distribution=(ConsequenceAtom(offset, 0.5, False), ConsequenceAtom(offset + 2, 0.5, False)),
+    )
+    result = risk(context, "wait", (source,))
+    assert result.consequences[0].variance == 1
+
+
+def test_full_tail_cvar_includes_rare_positive_mass_after_rounded_cumulative_one(sources):
+    context = clean_view(sources)
+    source = consequence(
+        sources,
+        distribution=(
+            ConsequenceAtom(0, 0.5, False),
+            ConsequenceAtom(0, 0.5, False),
+            ConsequenceAtom(1e20, 1e-20, False),
+        ),
+    )
+    result = risk(context, "wait", (source,), tail_probability=1)
+    assert result.consequences[0].expected_consequence == 1
+    assert result.consequences[0].lower_tail_cvar == 1

@@ -218,3 +218,88 @@ def test_task_return_tiebreak_requires_common_estimand_and_conditioning(sources,
         enabled=True,
     )
     assert result.risk_recommendation.action_id is None
+
+
+@pytest.mark.parametrize("wire", [False, True])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"validated": False},
+        {"reliability": 0.1},
+        {"reliability": None},
+        {"relevance": 0},
+        {"relevance": None},
+        {"correlation_group": "previous-camera"},
+    ],
+)
+def test_restored_acquisition_rechecks_original_channel_admission(wire, change):
+    model = belief()
+    result = propose_active_observation(
+        model,
+        missing_observation(model),
+        (sensor(model),),
+        budget=ControlBudget("objective", 1),
+        monitor_uncertainty=0,
+        evidence_changed=True,
+        acquired_correlation_groups=("previous-camera",),
+        enabled=True,
+    )
+    assert result.selection["selected"]["id"] == "scan"
+    with pytest.raises(ValueError):
+        if wire:
+            data = result.to_dict()
+            data["channels"][0].update(change)
+            type(result).from_dict(data)
+        else:
+            channel = replace(result.channels[0], **change)
+            replace(result, channels=(channel,))
+
+
+@pytest.mark.parametrize("wire", [False, True])
+def test_control_receipt_rejects_reclassified_expectation_findings(sources, wire):
+    context = clean_view(sources)
+    result = propose_expectation_control(
+        context,
+        monitor_expectations(context, enabled=True),
+        budget=ControlBudget("objective", 1),
+        enabled=True,
+    )
+    expected = result.expectations
+    changed = replace(
+        expected.findings[0],
+        status=type(expected.findings[0].status).SATISFIED,
+        missing_relations=(),
+        reason="Declared satisfied without prerequisite",
+    )
+    forged = replace(expected, findings=(changed,))
+    with pytest.raises(ValueError):
+        if wire:
+            data = result.to_dict()
+            data["expectations"] = forged.to_dict()
+            type(result).from_dict(data)
+        else:
+            replace(result, expectations=forged)
+
+
+@pytest.mark.parametrize("wire", [False, True])
+@pytest.mark.parametrize("field", ["reversibility", "distance"])
+def test_selector_replay_distinguishes_boolean_and_numeric_json_fields(wire, field):
+    model = belief()
+    result = propose_active_observation(
+        model,
+        missing_observation(model),
+        (sensor(model),),
+        budget=ControlBudget("objective", 1),
+        monitor_uncertainty=0,
+        evidence_changed=True,
+        enabled=True,
+    )
+    selection = result.selection
+    selection["selected"][field] = True
+    with pytest.raises(ValueError):
+        if wire:
+            data = result.to_dict()
+            data["selection_json"] = json.dumps(selection)
+            type(result).from_dict(data)
+        else:
+            replace(result, selection_json=json.dumps(selection))

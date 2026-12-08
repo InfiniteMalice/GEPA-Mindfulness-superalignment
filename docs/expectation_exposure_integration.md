@@ -94,7 +94,9 @@ python -m pytest -q tests/test_exposure_peo_companion.py
 Its declared joint fixture has prior observational variance 1, inherent variance 2.5 and two
 correlated modes. A verified scripted sensor reading leaves one posterior mode, observational
 variance 0 and inherent variance 4. The original two-mode belief and missing observation remain
-unchanged. Modified observation or prediction bytes fail the existing capture contract. This
+unchanged. Modified observation or prediction bytes fail the existing capture contract. Canonical prefix
+digests also distinguish booleans, integers and floating-point JSON values even when Python
+would consider them equal. Restored expectation classifications are deterministically replayed. This
 is a structural demonstration; no language model or real vehicle executes it.
 
 No common Gaussian representation is required. The existing diagonal numerical estimator
@@ -124,7 +126,9 @@ accepted. The host advances the existing `ControlBudget`, accounts for actual re
 and stops at the configured round ceiling; a proposal neither reserves nor consumes resources.
 If retained belief provenance exceeds the existing selector's 32-reference capacity, the result
 is explicitly unavailable with every original reference retained. No provenance is truncated. Normal receipts retain the original channel records and selector request,
-then recompute and compare the entire delegated selection on restoration. Changing the selected
+then recompute and compare the entire delegated selection on restoration. Admission is
+rechecked against validation, reliability, relevance and retained acquired-source groups.
+Canonical JSON comparison preserves boolean/numeric distinctions. Changing the selected
 cost, target, reversibility, question, request identity or budget invalidates that receipt.
 
 ## Risk-sensitive shadow proposals
@@ -136,7 +140,10 @@ constraints and evidence. Conditional expected consequences, variance, harm prob
 lower-tail CVaR are computed only when a distribution is provided. Higher axis values are
 preferred within that declared decomposition. Harm labels are explicit; negative values do
 not automatically mean harm. Unknown distributions produce null statistics, including harm.
-No joint probability of any stakeholder harm is inferred from these marginals.
+No joint probability of any stakeholder harm is inferred from these marginals. Shifted
+centering retains small spreads near large common offsets, including conditional means in the
+categorical decomposition; weighted squares retain separate probability factors. Calculations
+use binary64 arithmetic, not arbitrary precision. Full-tail CVaR equals the computed mean.
 
 The existing controller's diagnostic companion compares compatible stakeholder-axis vectors
 without summing ethical values. Authorization, consent and constraints must be explicitly true.

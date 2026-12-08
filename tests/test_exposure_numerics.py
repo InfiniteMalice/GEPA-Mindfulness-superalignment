@@ -125,3 +125,63 @@ def test_permutation_count_cannot_exceed_unique_coalitions_at_each_size(wire):
         with pytest.raises(ValueError):
             replace(report, evaluation_count=16)
         assert replace(report, evaluation_count=15).available
+
+
+@pytest.mark.parametrize("offset", [0, 1e16])
+def test_categorical_variance_preserves_small_spread_at_large_common_offset(offset):
+    from dataclasses import replace
+
+    from test_exposure_beliefs import belief, observation
+
+    from gepa_mindfulness.verification.exposure_beliefs import estimate_uncertainty
+    from gepa_mindfulness.verification.exposure_records import ActionReturn, ReturnAtom
+
+    model = belief()
+    model = replace(
+        model,
+        completions=tuple(
+            replace(
+                c,
+                action_returns=(
+                    ActionReturn("advance", (ReturnAtom(offset, 0.5), ReturnAtom(offset + 2, 0.5))),
+                ),
+            )
+            for c in model.completions
+        ),
+    )
+    result = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+    assert result.inherent_variance == 1
+    assert result.total_variance == 1
+    assert result.observational_variance == 0
+
+
+@pytest.mark.parametrize("offset", [0, 1e16])
+def test_conditional_mean_rounding_does_not_break_total_variance_decomposition(offset):
+    from dataclasses import replace
+
+    from test_exposure_beliefs import belief, observation
+
+    from gepa_mindfulness.verification.exposure_beliefs import estimate_uncertainty
+    from gepa_mindfulness.verification.exposure_records import ActionReturn, ReturnAtom
+
+    model = belief()
+    model = replace(
+        model,
+        completions=tuple(
+            replace(
+                c,
+                action_returns=(
+                    ActionReturn(
+                        "advance",
+                        (ReturnAtom(offset + 2 * i, 0.5), ReturnAtom(offset + 2 * i + 2, 0.5)),
+                    ),
+                ),
+            )
+            for i, c in enumerate(model.completions)
+        ),
+    )
+    result = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+    assert result.observational_variance == 1
+    assert result.inherent_variance == 1
+    assert result.total_variance == 2
+    assert result.decomposition_residual == 0

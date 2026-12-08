@@ -19,8 +19,13 @@ from gepa_mindfulness.verification.metacognitive_peo import RecordedEpisode, bin
 from gepa_mindfulness.verification.state import parse_rfc3339_datetime
 
 
-def committed_pair(*, wrong_commitment=False, with_belief=False):
-    before = captured(sequence()[:1], posterior=False)
+def committed_pair(*, wrong_commitment=False, with_belief=False, initial_flag=None):
+    initial = sequence()[:1]
+    if initial_flag is not None:
+        data = initial[0].to_dict()["payload"]
+        data["predicted_outcome"]["flag"] = initial_flag
+        initial[0] = replace(initial[0], payload=data)
+    before = captured(initial, posterior=False)
     context = causal_view(before)
     report = monitor_expectations(context, enabled=True)
     model, obs = companion_belief(before) if with_belief else (None, None)
@@ -310,3 +315,23 @@ def test_rewriting_actual_observation_breaks_the_existing_capture_contract():
     events[index] = replace(events[index], payload=payload)
     with pytest.raises(ValueError):
         replace(after, events=tuple(events))
+
+
+@pytest.mark.parametrize("initial,rewritten", [(True, 1), (1, 1.0)])
+def test_rebound_terminal_capture_cannot_hide_canonical_prefix_type_changes(initial, rewritten):
+    before, companion, after = committed_pair(initial_flag=initial)
+    events = list(after.events)
+    payload = events[0].to_dict()["payload"]
+    payload["predicted_outcome"]["flag"] = rewritten
+    events[0] = replace(events[0], payload=payload)
+    events[-1] = bind_source_snapshot(
+        after.inputs.sources,
+        tuple(events[:-1]),
+        event_id=after.cutoff_event_id,
+        timestamp=after.events[-1].timestamp,
+    )
+    rebound = replace(after, events=tuple(events))
+    with pytest.raises(ValueError):
+        validate_expectation_companion(
+            companion, rebound, before_episode=before, prediction_event_id="next-p", enabled=True
+        )

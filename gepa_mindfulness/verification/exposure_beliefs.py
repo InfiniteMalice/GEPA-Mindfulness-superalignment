@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from math import frexp, fsum, isfinite, ldexp, log
+from math import frexp, fsum, isfinite, ldexp, log, prod
 from typing import Protocol
 
 from .epistemic_state import _number
@@ -148,12 +148,30 @@ def _weighted_square(value: float, mean: float, *weights: float) -> float:
     return ldexp(mantissa, exponent)
 
 
+def _weighted_variance(rows: tuple[tuple[float, tuple[float, ...]], ...], mean: float) -> float:
+    """Shift before centering to retain small spreads near a large common offset.
+
+    Keep probability factors separate for overflow-safe second moments. If subtraction
+    across opposite extremes overflows, the original center and scaled square remain valid.
+    """
+    origin = rows[0][0]
+    deltas = tuple(value - origin for value, _ in rows)
+    if all(isfinite(value) for value in deltas):
+        center = fsum(prod((delta, *weights)) for delta, (_, weights) in zip(deltas, rows))
+        return fsum(
+            _weighted_square(delta, center, *weights) for delta, (_, weights) in zip(deltas, rows)
+        )
+    return fsum(_weighted_square(value, mean, *weights) for value, weights in rows)
+
+
 def _moments(atoms: tuple[ReturnAtom, ...]) -> tuple[float, float]:
     try:
         atoms = tuple(a for a in atoms if a.probability > 0)
         total = fsum(a.probability for a in atoms)
         mean = _number(fsum(a.value * (a.probability / total) for a in atoms), "return mean")
-        variance = fsum(_weighted_square(a.value, mean, a.probability / total) for a in atoms)
+        variance = _weighted_variance(
+            tuple((a.value, (a.probability / total,)) for a in atoms), mean
+        )
         return mean, _number(variance, "return variance")
     except (OverflowError, ValueError) as error:
         raise ValueError("return moments are not finite under the supplied distribution") from error
@@ -165,23 +183,34 @@ class _Prepared:
     observed: BeliefObservation
     action_id: str
     moments: tuple[tuple[float, float, tuple[ReturnAtom, ...]] | None, ...]
+    origin: float
 
 
 def _prepare(belief: object, observation: object, action_id: object) -> _Prepared:
     model, observed = _inputs(belief, observation)
     text(action_id, "action_id")
-    moments: list[tuple[float, float, tuple[ReturnAtom, ...]] | None] = []
+    rows: list[tuple[ReturnAtom, ...] | None] = []
     for completion in model.completions:
         if completion.probability == 0:
-            moments.append(None)  # Conditional return moments are undefined off support.
+            rows.append(None)  # Conditional return moments are undefined off support.
             continue
         action = next((a for a in completion.action_returns if a.action_id == action_id), None)
         if action is None:
             raise ValueError("action is not modeled/legal across this completion distribution")
         atoms = tuple(a for a in action.atoms if a.probability > 0)
-        mean, variance = _moments(atoms)
-        moments.append((mean, variance, atoms))
-    return _Prepared(model, observed, text(action_id, "action_id"), tuple(moments))
+        rows.append(atoms)
+    origin = next(row[0].value for row in rows if row is not None)
+    if any(not isfinite(a.value - origin) for row in rows if row is not None for a in row):
+        origin = 0.0
+    moments: list[tuple[float, float, tuple[ReturnAtom, ...]] | None] = []
+    for row in rows:
+        if row is None:
+            moments.append(None)
+        else:
+            shifted = tuple(ReturnAtom(a.value - origin, a.probability) for a in row)
+            mean, variance = _moments(shifted)
+            moments.append((mean, variance, row))
+    return _Prepared(model, observed, text(action_id, "action_id"), tuple(moments), origin)
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,16 +230,22 @@ def _statistics(prepared: _Prepared, coalition: tuple[str, ...]) -> _Statistics:
         c.values: row for c, row in zip(model.completions, prepared.moments) if row is not None
     }
     try:
-        mean = fsum(p * moments[c.values][0] for c, p in posterior)
-        observational = fsum(_weighted_square(moments[c.values][0], mean, p) for c, p in posterior)
+        shifted_mean = fsum(p * moments[c.values][0] for c, p in posterior)
+        mean = prepared.origin + shifted_mean
+        observational = _weighted_variance(
+            tuple((moments[c.values][0], (p,)) for c, p in posterior), shifted_mean
+        )
         inherent = fsum(p * moments[c.values][1] for c, p in posterior)
         # Bind each completion's mass before its atom loop; retain the independent mixture sum.
-        total = fsum(
-            _weighted_square(a.value, mean, p, a.probability / atom_mass)
-            for c, p in posterior
-            for atoms in (moments[c.values][2],)
-            for atom_mass in (fsum(a.probability for a in atoms),)
-            for a in atoms
+        total = _weighted_variance(
+            tuple(
+                (a.value, (p, a.probability / atom_mass))
+                for c, p in posterior
+                for atoms in (moments[c.values][2],)
+                for atom_mass in (fsum(a.probability for a in atoms),)
+                for a in atoms
+            ),
+            mean,
         )
         unobserved = [i for i, feature in enumerate(model.features) if feature not in chosen]
         completion_mass: dict[tuple[str, ...], list[float]] = defaultdict(list)

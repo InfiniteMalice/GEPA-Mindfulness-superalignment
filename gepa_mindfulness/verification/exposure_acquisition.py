@@ -291,11 +291,13 @@ class AcquisitionProposal(DiagnosticRecord):
     selection_json: str
     request_json: str | None = None
     channels: tuple[PredictiveObservationModel, ...] = ()
+    acquired_correlation_groups: tuple[str, ...] = ()
     schema_version = "exposure-acquisition-proposal-v1"
     restorers = {
         "budget": ControlBudget.from_dict,
         "estimates": lambda v: tuple(AcquisitionEstimate.from_dict(e) for e in array(v)),
         "channels": lambda v: tuple(PredictiveObservationModel.from_dict(c) for c in array(v)),
+        "acquired_correlation_groups": array,
     }
 
     def __post_init__(self) -> None:
@@ -303,6 +305,8 @@ class AcquisitionProposal(DiagnosticRecord):
         object.__setattr__(self, "estimates", records(self.estimates, AcquisitionEstimate, 32))
         channels = records(self.channels, PredictiveObservationModel, 32)
         object.__setattr__(self, "channels", channels)
+        acquired = strings(self.acquired_correlation_groups, "acquired_correlation_groups", 64)
+        object.__setattr__(self, "acquired_correlation_groups", acquired)
         if len(channels) != len(self.estimates) or len({c.candidate_id for c in channels}) != len(
             channels
         ):
@@ -313,6 +317,15 @@ class AcquisitionProposal(DiagnosticRecord):
                 estimate.model_version,
             ):
                 raise ValueError("acquisition estimate must bind its original channel identity")
+            if estimate.available and (
+                not channel.validated
+                or channel.reliability is None
+                or channel.reliability < 0.5
+                or channel.relevance is None
+                or channel.relevance == 0
+                or channel.correlation_group in acquired
+            ):
+                raise ValueError("available acquisition requires an admissible unacquired channel")
         text(self.selection_json, "selection_json", 262144)
         selection = json.loads(self.selection_json)
         if type(selection) is not dict or selection.get("authority_granted") is not False:
@@ -356,7 +369,7 @@ class AcquisitionProposal(DiagnosticRecord):
                 _inquiries(channels, self.estimates),
                 config=ExperimentalOverlayConfig(expected_information_gain_inquiry=True),
             )
-            if selection != expected:
+            if canonical_json(selection) != canonical_json(expected):
                 raise ValueError(
                     "acquisition receipt must match the complete original selector output"
                 )
@@ -484,4 +497,5 @@ def propose_active_observation(
         canonical_json(result),
         request_json=_request_json(request),
         channels=channels,
+        acquired_correlation_groups=acquired,
     )

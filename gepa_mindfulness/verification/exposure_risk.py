@@ -10,7 +10,7 @@ from gepa_mindfulness.core.evidence import EvidenceReference
 from .corrective_recovery import RECOVERY_SCOPES
 from .diagnostic_records import DiagnosticRecord, public_refs, restore_refs
 from .epistemic_state import EpistemicContext, _number
-from .exposure_beliefs import _enabled, _weighted_square
+from .exposure_beliefs import _enabled, _weighted_variance
 from .exposure_records import UncertaintyEstimate, _mass, _probability
 from .metacognitive_records import array, records, snapshot, strings, text, unit
 from .perspective_records import Stakeholder
@@ -95,7 +95,9 @@ def _statistics(source: StakeholderConsequence, alpha: float) -> tuple[float | N
     mass = fsum(a.probability for a in atoms)
     try:
         mean = fsum(a.value * (a.probability / mass) for a in atoms)
-        variance = fsum(_weighted_square(a.value, mean, a.probability / mass) for a in atoms)
+        variance = _weighted_variance(
+            tuple((a.value, (a.probability / mass,)) for a in atoms), mean
+        )
         harm = fsum(a.probability / mass for a in atoms if a.harmful)
         remaining, terms = alpha, []
         for atom in sorted(atoms, key=lambda a: a.value):
@@ -104,7 +106,7 @@ def _statistics(source: StakeholderConsequence, alpha: float) -> tuple[float | N
             remaining -= taken
             if remaining <= 0:
                 break
-        cvar = fsum(terms)
+        cvar = mean if alpha == 1 else fsum(terms)
         return tuple(_number(v, "consequence statistic") for v in (mean, variance, harm, cvar))
     except (OverflowError, ValueError) as error:
         raise ValueError("consequence statistics must remain finite") from error
