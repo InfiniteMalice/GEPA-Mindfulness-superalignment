@@ -38,7 +38,7 @@ def test_intersection_derives_missing_prerequisite_without_answer_claim(sources)
         ("right_of_way", "established", "observed", "satisfied"),
         ("right_of_way", None, "unavailable", "observation_unavailable"),
         ("right_of_way", None, "not_detected", "observation_unavailable"),
-        ("right_of_way", "not_established", "observed", "conflicting_observation"),
+        ("right_of_way", "not_established", "observed", "observation_unavailable"),
     ],
 )
 def test_observation_outcomes_remain_distinct(sources, relation, value, status, want):
@@ -164,3 +164,48 @@ def test_expired_replacement_does_not_erase_active_expectation(sources):
     )
     result = monitor_expectations(current, expectations=(original, expired), enabled=True)
     assert result.findings[0].status.value == "observation_unavailable"
+
+
+def test_ruled_out_alternative_does_not_create_conflict_or_missing_requirements(sources):
+    current = view(sources, observation(sources, "control_arrangement", "controlled"))
+    finding = monitor_expectations(current, enabled=True).findings[0]
+    assert finding.status.value == "observation_unavailable"
+    assert finding.missing_relations == ("right_of_way",)
+
+
+def test_ambiguity_in_ruled_out_alternative_cannot_override_satisfied_prerequisite(sources):
+    current = view(
+        sources,
+        observation(sources, "right_of_way", "established"),
+        observation(sources, "control_arrangement", "controlled"),
+        observation(sources, "local_priority_rule", "established"),
+        observation(sources, "local_priority_rule", "not_established"),
+    )
+    assert monitor_expectations(current, enabled=True).findings[0].status.value == "satisfied"
+
+
+def test_all_satisfying_alternatives_conflict_with_retained_observations(sources):
+    current = view(
+        sources,
+        observation(sources, "right_of_way", "not_established"),
+        observation(sources, "control_arrangement", "controlled"),
+    )
+    finding = monitor_expectations(current, enabled=True).findings[0]
+    assert finding.status is ExpectationStatus.CONFLICTING_OBSERVATION
+    assert finding.missing_relations == ()
+
+
+def test_many_correlation_groups_fit_the_valid_context_bound(sources):
+    current = view(
+        sources,
+        *(
+            observation(sources, "sign", "speed_limit", correlation_group=f"sensor-{i}")
+            for i in range(65)
+        ),
+    )
+    expected = derive_expectations(current, enabled=True)[0]
+    assert len(expected.correlation_groups) == 65
+    assert (
+        monitor_expectations(current, enabled=True).findings[0].status.value
+        == "observation_unavailable"
+    )

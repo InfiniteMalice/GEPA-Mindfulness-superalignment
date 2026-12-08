@@ -12,7 +12,7 @@ def observation(sources, relation, value, **changes):
         status=changes.pop("status", "observed"),
         event_id="event-1",
         recorded_at=NOW,
-        evidence_refs=sources.evidence_refs,
+        evidence_refs=changes.pop("evidence_refs", sources.evidence_refs),
         coverage=changes.pop("coverage", 1.0),
         reliability=changes.pop("reliability", 0.95),
         **changes,

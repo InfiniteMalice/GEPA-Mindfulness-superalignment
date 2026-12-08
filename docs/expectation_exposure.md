@@ -25,7 +25,8 @@ already exist as an answer claim in MonitoringInput. It does not predict that a 
 must exist. A speed-limit sign or another vehicle proceeding cannot satisfy this prerequisite.
 An explicitly established uncontrolled arrangement plus its applicable priority rule can.
 
-Both functions return None before inspecting inputs unless enabled is literally True:
+Both functions return None before inspecting inputs when enabled is literally False.
+Literal True enables processing; any non-boolean enabled value raises ValueError:
 
 ```python
 from gepa_mindfulness.verification.expectation_monitoring import (
@@ -61,7 +62,8 @@ rule versions or changed prerequisite semantics are unsupported. Source support 
 do not validate a learned predictor, world model or actor-injected expectation.
 
 Bounds: 512 observations, 64 expectations, 16 applicability conditions, 16 alternative groups
-of at most 16 conditions, 64 values/references per local record, and bounded public text.
+of at most 16 conditions, 64 values/references per local observation, 512 retained correlation
+groups, 4096 aggregated provenance references, and bounded public text.
 Oversize inputs fail explicitly; they are not silently truncated.
 
 ## Planned companion capabilities

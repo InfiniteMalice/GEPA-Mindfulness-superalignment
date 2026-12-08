@@ -6,6 +6,8 @@ from dataclasses import replace
 from hashlib import sha256
 from typing import Protocol
 
+from gepa_mindfulness.core.evidence import EvidenceReference
+
 from .expectation_records import (
     ContextObservation,
     ContextualExpectation,
@@ -163,29 +165,33 @@ def _classify(
     if any(v != "satisfied" for v in applicability):
         return s.UNSUPPORTED_EXPECTATION, "Contextual applicability is not established.", ()
     states = tuple(tuple(_state(view, c) for c in group) for group in expected.alternatives)
-    # A second coherent contextual explanation is retained even when one alternative fits.
-    if any("ambiguous" in group for group in states):
-        return s.AMBIGUOUS_EXPLANATIONS, "Multiple contextual explanations remain plausible.", ()
-    if any(all(value == "satisfied" for value in group) for group in states):
+    viable = tuple(
+        (group, values)
+        for group, values in zip(expected.alternatives, states)
+        if "conflicting" not in values
+    )
+    if not viable:
+        return (
+            s.CONFLICTING_OBSERVATION,
+            "All satisfying alternatives conflict with observations.",
+            (),
+        )
+    if any(all(value == "satisfied" for value in values) for _, values in viable):
         return (
             s.SATISFIED,
             "Declared prerequisite relationships are established diagnostically.",
             (),
         )
+    if any("ambiguous" in values for _, values in viable):
+        return s.AMBIGUOUS_EXPLANATIONS, "Multiple contextual explanations remain plausible.", ()
     missing = tuple(
         dict.fromkeys(
             c.relation
-            for group, values in zip(expected.alternatives, states)
+            for group, values in viable
             for c, value in zip(group, values)
             if value == "unavailable"
         )
     )
-    if any("conflicting" in group for group in states):
-        return (
-            s.CONFLICTING_OBSERVATION,
-            "Retained observations conflict with the prerequisite.",
-            (missing),
-        )
     if any(v is not None and v < _QUALITY for v in (expected.opportunity, expected.coverage)):
         return (
             s.INADEQUATE_OPPORTUNITY,
@@ -193,6 +199,25 @@ def _classify(
             (missing),
         )
     return s.OBSERVATION_UNAVAILABLE, "Decision-relevant observation is unavailable.", missing
+
+
+def _finding_refs(
+    view: ContextView, expected: ContextualExpectation
+) -> tuple[EvidenceReference, ...]:
+    """Retain rule provenance and observations consulted for this diagnostic."""
+    relations = {c.relation for c in expected.applicability}
+    if all(_state(view, c) == "satisfied" for c in expected.applicability):
+        for group in expected.alternatives:
+            blocked = [c for c in group if _state(view, c) == "conflicting"]
+            relations.update(c.relation for c in (blocked or group))
+    return tuple(
+        dict.fromkeys(
+            (
+                *expected.evidence_refs,
+                *(r for o in view.observations if o.relation in relations for r in o.evidence_refs),
+            )
+        )
+    )
 
 
 def monitor_expectations(
@@ -224,6 +249,6 @@ def monitor_expectations(
     for expected in checked:
         status, reason, missing = _classify(current, expected, superseded)
         findings.append(
-            ExpectationFinding(expected, status, reason, missing, expected.evidence_refs)
+            ExpectationFinding(expected, status, reason, missing, _finding_refs(current, expected))
         )
     return replace(ExpectationReport(current, tuple(findings)))

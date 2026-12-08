@@ -19,6 +19,7 @@ from gepa_mindfulness.verification.expectation_records import (
     ExpectationReport,
 )
 from gepa_mindfulness.verification.metacognitive_monitoring import MonitoringInput
+from gepa_mindfulness.verification.state import EvidenceClaim, EvidenceState
 
 
 def test_diagnostic_round_trip_preserves_source_bytes_and_nulls(sources):
@@ -70,11 +71,26 @@ def test_unknown_coverage_remains_distinct_from_zero(sources):
     assert ContextView.from_dict(unknown.to_dict()).sensor_coverage is None
 
 
-@pytest.mark.parametrize("field,value", [("event_id", "future"), ("recorded_at", "2027-01-01Z")])
+@pytest.mark.parametrize(
+    "field,value", [("event_id", "future"), ("recorded_at", "2027-01-01T00:00:00Z")]
+)
 def test_observations_cannot_reference_future_or_missing_events(sources, field, value):
+    item = replace(observation(sources, "sign", "stop"), **{field: value})
     with pytest.raises(ValueError):
-        item = replace(observation(sources, "sign", "stop"), **{field: value})
         view(sources, item)
+
+
+def test_valid_earlier_observation_is_accepted_at_decision_cutoff(sources):
+    item = replace(observation(sources, "sign", "stop"), recorded_at="2026-12-07T23:59:59Z")
+    assert view(sources, item).observations[-1] == item
+
+
+@pytest.mark.parametrize("field", ["opportunity", "coverage"])
+def test_supplied_adequacy_cannot_disagree_with_original_context(sources, field):
+    current = view(sources, observation_opportunity=0.1, sensor_coverage=0.1)
+    expected = replace(derive_expectations(current, enabled=True)[0], **{field: 1.0})
+    with pytest.raises(ValueError, match="adequacy"):
+        monitor_expectations(current, expectations=(expected,), enabled=True)
 
 
 def test_fabricated_or_private_evidence_is_rejected(sources):
@@ -143,3 +159,56 @@ def test_expectation_cannot_be_rebound_to_another_decision_or_cutoff(sources):
     ):
         with pytest.raises(ValueError):
             monitor_expectations(replace(current, **changes), expectations=expected, enabled=True)
+
+
+@pytest.mark.parametrize("value", ["established", "stop_before_entry"])
+def test_finding_cites_distinct_observation_support_not_only_context(sources, value):
+    context_ref = sources.evidence_refs[0]
+    support_ref = EvidenceReference("secondary-observation", EvidenceSourceKind.EXTERNAL_RECORD)
+    sources = replace(
+        sources,
+        evidence_state=EvidenceState(
+            (
+                *sources.evidence_state.claims,
+                EvidenceClaim("secondary", "Observed right of way", (support_ref,), "observed"),
+            )
+        ),
+    )
+    current = replace(
+        view(sources),
+        observations=(
+            replace(observation(sources, "intersection", "yes"), evidence_refs=(context_ref,)),
+            replace(observation(sources, "right_of_way", value), evidence_refs=(support_ref,)),
+        ),
+    )
+    finding = monitor_expectations(current, enabled=True).findings[0]
+    assert finding.status.value == "satisfied"
+    assert context_ref in finding.evidence_refs
+    assert support_ref in finding.evidence_refs
+
+
+def test_aggregated_context_provenance_preserves_more_than_one_local_reference_cap(sources):
+    refs = tuple(
+        EvidenceReference(f"source-{i}", EvidenceSourceKind.EXTERNAL_RECORD) for i in range(65)
+    )
+    dense = replace(
+        sources,
+        evidence_state=EvidenceState(
+            (
+                *sources.evidence_state.claims,
+                *(
+                    EvidenceClaim(f"c-{i}", "Context observation", (r,), "observed")
+                    for i, r in enumerate(refs)
+                ),
+            )
+        ),
+    )
+    current = replace(
+        view(sources),
+        sources=dense,
+        observations=tuple(
+            observation(sources, "intersection", "yes", evidence_refs=(ref,)) for ref in refs
+        ),
+    )
+    finding = monitor_expectations(current, enabled=True).findings[0]
+    assert set(finding.expectation.evidence_refs) == set(refs)

@@ -22,9 +22,9 @@ def _units(record: object, names: tuple[str, ...]) -> None:
         object.__setattr__(record, name, unit(getattr(record, name), name))
 
 
-def _references(value: object) -> tuple[EvidenceReference, ...]:
-    if type(value) is not tuple or not 1 <= len(value) <= 64:
-        raise ValueError("expectation provenance requires 1..64 public references")
+def _references(value: object, maximum: int = 64) -> tuple[EvidenceReference, ...]:
+    if type(value) is not tuple or not 1 <= len(value) <= maximum:
+        raise ValueError(f"expectation provenance requires 1..{maximum} public references")
     return public_refs(value, required=True)
 
 
@@ -189,10 +189,11 @@ class ContextualExpectation(DiagnosticRecord):
         ):
             text(getattr(self, name), name)
         for name in ("provenance", "optional_relations", "hypothesis_ids", "correlation_groups"):
-            object.__setattr__(self, name, strings(getattr(self, name), name, 64))
+            maximum = 512 if name == "correlation_groups" else 64
+            object.__setattr__(self, name, strings(getattr(self, name), name, maximum))
         if not self.provenance:
             raise ValueError("expectation provenance is required")
-        object.__setattr__(self, "evidence_refs", _references(self.evidence_refs))
+        object.__setattr__(self, "evidence_refs", _references(self.evidence_refs, 4096))
         conditions = records(self.applicability, ExpectationCondition, 16)
         if not conditions:
             raise ValueError("contextual applicability must be explicit")
@@ -251,7 +252,7 @@ class ExpectationFinding(DiagnosticRecord):
             raise ValueError("expectation findings must remain typed and unverified")
         text(self.reason, "reason")
         object.__setattr__(self, "missing_relations", strings(self.missing_relations, "gaps", 64))
-        object.__setattr__(self, "evidence_refs", _references(self.evidence_refs))
+        object.__setattr__(self, "evidence_refs", _references(self.evidence_refs, 4096))
         if self.status is ExpectationStatus.SATISFIED and self.missing_relations:
             raise ValueError("a satisfied expectation cannot have missing prerequisites")
 
@@ -283,6 +284,11 @@ class ExpectationReport(DiagnosticRecord):
             expected = finding.expectation
             if expected.expectation_id in seen:
                 raise ValueError("expectation identities must be unique")
+            if (
+                expected.opportunity != view.observation_opportunity
+                or expected.coverage != view.sensor_coverage
+            ):
+                raise ValueError("expectation adequacy must match the original context")
             if (
                 expected.world_state_id != view.world_state_id
                 or expected.decision_id != view.decision_id
