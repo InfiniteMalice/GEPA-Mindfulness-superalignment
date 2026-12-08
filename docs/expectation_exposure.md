@@ -62,9 +62,10 @@ rule versions or changed prerequisite semantics are unsupported. Source support 
 do not validate a learned predictor, world model or actor-injected expectation.
 
 Bounds: 512 observations, 64 expectations, 16 applicability conditions, 16 alternative groups
-of at most 16 conditions, 64 satisfying values per condition, one value and at most 64 references
-per observation, 512 retained correlation groups, 4096 aggregated provenance references,
-and bounded public text.
+of at most 16 conditions, 64 satisfying values per condition, at most 64 references per
+observation, 512 retained correlation groups, 4096 aggregated provenance references,
+and bounded public text. An observed observation requires a nonblank string value;
+unavailable and not_detected observations require value=None.
 Oversize inputs fail explicitly; they are not silently truncated.
 
 ## Planned companion capabilities
