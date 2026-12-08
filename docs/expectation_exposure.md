@@ -68,18 +68,73 @@ and bounded public text. An observed observation requires a nonblank string valu
 unavailable and not_detected observations require value=None.
 Oversize inputs fail explicitly; they are not silently truncated.
 
-## Planned companion capabilities
+## Current implementation: categorical uncertainty and attribution
 
-The approved design includes exact categorical conditional return uncertainty, signed Shapley
-attribution, bounded predictive information gain, existing controller/semantic exploration
-integration, risk/stakeholder diagnostics, PEO companion capture, matched offline intersection
-and cross-domain simulations, and isolated optional learned components. These are later PR
-stages; this initial contract/monitor PR does not claim to implement them.
+`exposure_records` defines frozen, versioned joint categorical belief, action-return distribution,
+public observation, conditional estimate, budget and attribution contracts. `exposure_beliefs`
+implements `estimate_uncertainty` and the independent `CategoricalBackend` adapter;
+`exposure_attribution` implements `attribute_uncertainty`. All computing entrypoints require
+literal enabled=True. Disabled calls return None before inspecting inputs; non-boolean flags fail.
+These modules import no optional numerical or ML dependency and do not require DiagonalState.
 
-Return variance, observation entropy, model uncertainty and monitor uncertainty have different
-estimands and units. A future categorical belief must preserve the joint conditioning distribution;
-it must not silently assume feature independence or encode semantic categories as Gaussians.
-Attribution indicates model dependence, not causality, truth, deceptive intent or permission.
+For a fixed action and policy, the backend filters and renormalizes a declared **joint** law of
+complete observations. Each completion contains a distribution of action-conditioned returns.
+It computes observational variance as Var(E[G | O,a] | o_C), inherent variance as
+E[Var(G | O,a) | o_C], and total variance directly from the conditional return mixture. The
+decomposition residual records total minus observational minus inherent variance. Several return
+atoms for one observation remain inherent variation, rather than becoming extra hidden features.
+Impossible conditioning, nonunit/nonfinite mass, duplicate complete observations, incompatible
+feature/context/action identities and nonfinite computed moments fail explicitly. Zero-mass return
+atoms and completion rows do not affect moments. The completion law is a model assumption;
+validation does not establish
+its empirical correctness, calibration or occupancy coverage.
+
+Expected return uses the declared return unit; both variances use its square. Belief entropy is
+the Shannon entropy in nats of completed **unobserved information**, never a Gaussian latent-entropy
+surrogate. Optional model and monitor uncertainty fields are separately labeled normalized
+diagnostics and remain None in this exact backend. They are extensions beyond EXPOSURE, never
+covariance entries or quantities added to return variance. None means unavailable; zero is measured
+zero under the supplied model. Metadata preserves policy, model version, representation, context,
+conditioning assumptions and public provenance. Source declarations do not authenticate event bytes.
+
+An attribution coalition artificially masks already observed features. Genuine missing observations
+and unsupported expectations retain their separate availability states and cannot be revealed by
+masking. Correlated completions are never replaced by a product of feature marginals. Conditioning
+on an observed feature can predict another under the declared correlation without claiming that
+the second feature was observed or independently verified.
+
+Four signed Shapley games explain expected-return **change** and observational variance, inherent
+variance and entropy **reduction**. Negative uncertainty attribution means an observation increases
+that uncertainty. Exact enumeration supports at most ten actually observed features. Seeded
+permutation sampling supports larger inventories with complete-path admission, a shared cache and
+explicit ceilings: at most 100,000 unique coalition evaluations and 10,000 complete paths. The caller
+must supply an AttributionBudget; the default permutation count is 256. A zero-feature inventory
+uses one evaluation and valid empty attributions. Insufficient budget reports unavailable estimates,
+not zero or partial-path scores. Exact attribution ignores the sampling seed; permutation attribution
+retains it (default 0).
+
+Reports retain actual unique evaluation count, completed paths, budget, seed and per-game efficiency
+residuals. Records reject structurally impossible available-report computation counts; this is
+consistency checking, not authentication of a caller's work. Exact Monte Carlo error is zero;
+approximate per-feature standard errors use complete
+permutation samples, and are unavailable for fewer than two paths. These errors describe sampling
+variation conditional on the supplied model and budget stopping rule; they are not calibrated
+coverage intervals or bounds on model, conditioning or floating-point error. Attribution indicates
+model dependence under this law, not causality, truthfulness, deceptive intent, expected information
+gain or permission. A high attribution magnitude does not establish that an observation is worth
+acquiring.
+
+BeliefBackend and optional GaussianMixtureBeliefBackend, EmpiricalBeliefBackend,
+ParticleBeliefBackend and LearnedMaskAwareBeliefBackend are Protocol interfaces. Only the exact
+categorical adapter is implemented here. Numerical adapters must retain original multimodal laws,
+units and conditioning; no moment matching or evidence fusion occurs in this stage.
+
+## Planned integration and learned capabilities
+
+Bounded predictive information gain, existing controller/semantic exploration integration,
+risk/stakeholder diagnostics, PEO companion capture, matched offline intersection and cross-domain
+simulations, and isolated optional learned components follow in later PR stages. This implementation
+is EXPOSURE-inspired finite-model computation, not a reproduction of the learned EXPOSURE agent.
 
 ## Validation and scientific limits
 
@@ -87,6 +142,7 @@ Run the CPU expectation contract tests with the repository development environme
 
 ```bash
 python -m pytest -q tests/test_expectation_records.py tests/test_expectation_monitoring.py
+python -m pytest -q tests/test_exposure_beliefs.py tests/test_exposure_attribution.py
 ```
 
 The tests include absent claim prerequisites, all seven statuses, healthy alternatives,
