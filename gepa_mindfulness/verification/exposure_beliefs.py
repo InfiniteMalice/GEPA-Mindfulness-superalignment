@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from decimal import Decimal, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from math import fsum, log
 from typing import Protocol
 
@@ -131,6 +139,20 @@ def _conditional(
 _MOMENT_PRECISION = 1024
 
 
+def _moment_context() -> Context:
+    """Fresh deterministic arithmetic, independent of caller and DefaultContext settings."""
+    return Context(
+        prec=_MOMENT_PRECISION,
+        rounding=ROUND_HALF_EVEN,
+        Emin=-999999,
+        Emax=999999,
+        capitals=1,
+        clamp=0,
+        flags=[],
+        traps=[InvalidOperation, DivisionByZero, Overflow],
+    )
+
+
 def _decimal(value: float) -> Decimal:
     return Decimal.from_float(value)
 
@@ -145,8 +167,7 @@ class _Moments:
 def _moments(atoms: tuple[ReturnAtom, ...]) -> _Moments:
     """Cache each original conditional law independently, before any coalition is applied."""
     try:
-        with localcontext() as context:
-            context.prec = _MOMENT_PRECISION
+        with localcontext(_moment_context()):
             weighted = tuple(
                 (_decimal(a.value), _decimal(a.probability)) for a in atoms if a.probability > 0
             )
@@ -199,8 +220,7 @@ def _statistics(prepared: _Prepared, coalition: tuple[str, ...]) -> _Statistics:
         c.values: row for c, row in zip(model.completions, prepared.moments) if row is not None
     }
     try:
-        with localcontext() as context:
-            context.prec = _MOMENT_PRECISION
+        with localcontext(_moment_context()):
             mass = sum((_decimal(c.probability) for c, _ in posterior), Decimal(0))
             weighted = tuple(
                 (moments[c.values], _decimal(c.probability) / mass) for c, _ in posterior

@@ -11,7 +11,7 @@ from gepa_mindfulness.core.evidence import EvidenceReference
 from .corrective_recovery import RECOVERY_SCOPES
 from .diagnostic_records import DiagnosticRecord, public_refs, restore_refs
 from .epistemic_state import EpistemicContext, _number
-from .exposure_beliefs import _MOMENT_PRECISION, _enabled, _moments
+from .exposure_beliefs import _enabled, _moment_context, _moments
 from .exposure_records import ReturnAtom, UncertaintyEstimate, _mass, _probability
 from .metacognitive_records import array, records, snapshot, strings, text, unit
 from .perspective_records import Stakeholder
@@ -94,8 +94,7 @@ def _statistics(source: StakeholderConsequence, alpha: float) -> tuple[float | N
         return (None,) * 4
     atoms = tuple(a for a in source.distribution if a.probability > 0)
     try:
-        with localcontext() as context:
-            context.prec = _MOMENT_PRECISION
+        with localcontext(_moment_context()):
             moments = _moments(tuple(ReturnAtom(a.value, a.probability) for a in atoms))
             mass = sum((Decimal.from_float(a.probability) for a in atoms), Decimal(0))
             harm = sum(

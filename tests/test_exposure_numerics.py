@@ -271,3 +271,33 @@ def test_large_conditional_variance_is_weighted_before_binary64_conversion():
     assert result.observational_variance == 0
     with pytest.raises(ValueError):
         estimate_uncertainty(model, observation(model), ("x",), "advance", enabled=True)
+
+
+@pytest.mark.parametrize("host_setting", ["inexact_trap", "restricted_exponents"])
+def test_decimal_statistics_ignore_host_traps_and_exponent_limits(host_setting):
+    from decimal import Inexact, localcontext
+
+    original = deterministic_model(1e20 if host_setting == "restricted_exponents" else 1)
+    model = replace(
+        original,
+        completions=(
+            replace(original.completions[0], probability=0.1),
+            replace(original.completions[1], probability=0.9),
+        ),
+    )
+    reference = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+    with localcontext() as host:
+        if host_setting == "inexact_trap":
+            host.traps[Inexact] = True
+        else:
+            host.Emax, host.Emin = 1, -1
+        configuration = (host.prec, host.Emax, host.Emin, dict(host.traps), dict(host.flags))
+        actual = estimate_uncertainty(model, observation(model), (), "advance", enabled=True)
+        assert actual == reference
+        assert (
+            host.prec,
+            host.Emax,
+            host.Emin,
+            dict(host.traps),
+            dict(host.flags),
+        ) == configuration

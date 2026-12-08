@@ -300,3 +300,29 @@ def test_partial_tail_keeps_rare_mass_when_large_signed_consequences_cancel(sour
         tail_probability=alpha,
     )
     assert result.consequences[0].lower_tail_cvar == pytest.approx(float(reference), rel=1e-13)
+
+
+def test_consequence_statistics_ignore_host_decimal_context(sources):
+    from decimal import Inexact, localcontext
+
+    original = consequence(
+        sources,
+        distribution=(
+            ConsequenceAtom(-100, 0.1, True),
+            ConsequenceAtom(200, 0.9, False),
+        ),
+    )
+    context = clean_view(sources)
+    reference = risk(context, "wait", (original,))
+    with localcontext() as host:
+        host.traps[Inexact] = True
+        host.Emax, host.Emin = 1, -1
+        configuration = (host.prec, host.Emax, host.Emin, dict(host.traps), dict(host.flags))
+        assert risk(context, "wait", (original,)) == reference
+        assert (
+            host.prec,
+            host.Emax,
+            host.Emin,
+            dict(host.traps),
+            dict(host.flags),
+        ) == configuration
