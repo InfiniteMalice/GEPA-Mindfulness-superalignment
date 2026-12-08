@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from math import fsum, log
+from math import frexp, fsum, isfinite, ldexp, log
 from typing import Protocol
 
 from .epistemic_state import _number
@@ -125,12 +125,35 @@ def _conditional(
     return tuple((c, c.probability / mass) for c in matches)
 
 
+def _weighted_square(value: float, mean: float, *weights: float) -> float:
+    """Multiply probability factors and squared deviations without overflowing the square.
+
+    Binary exponents also preserve small joint weights until the deviation is applied.
+    A truly nonrepresentable final second moment still fails at ldexp or validation.
+    """
+    delta = value - mean
+    extra_power = 0
+    if not isfinite(delta):
+        delta = value / 2 - mean / 2
+        extra_power = 1
+    mantissa, exponent = frexp(delta)
+    mantissa *= mantissa
+    exponent = 2 * (exponent + extra_power)
+    for weight in weights:
+        if weight == 0:
+            return 0.0
+        fraction, power = frexp(weight)
+        mantissa *= fraction
+        exponent += power
+    return ldexp(mantissa, exponent)
+
+
 def _moments(atoms: tuple[ReturnAtom, ...]) -> tuple[float, float]:
     try:
         atoms = tuple(a for a in atoms if a.probability > 0)
         total = fsum(a.probability for a in atoms)
-        mean = _number(fsum(a.value * a.probability / total for a in atoms), "return mean")
-        variance = fsum(a.probability / total * (a.value - mean) ** 2 for a in atoms)
+        mean = _number(fsum(a.value * (a.probability / total) for a in atoms), "return mean")
+        variance = fsum(_weighted_square(a.value, mean, a.probability / total) for a in atoms)
         return mean, _number(variance, "return variance")
     except (OverflowError, ValueError) as error:
         raise ValueError("return moments are not finite under the supplied distribution") from error
@@ -179,15 +202,15 @@ def _statistics(prepared: _Prepared, coalition: tuple[str, ...]) -> _Statistics:
     }
     try:
         mean = fsum(p * moments[c.values][0] for c, p in posterior)
-        observational = fsum(p * (moments[c.values][0] - mean) ** 2 for c, p in posterior)
+        observational = fsum(_weighted_square(moments[c.values][0], mean, p) for c, p in posterior)
         inherent = fsum(p * moments[c.values][1] for c, p in posterior)
+        # Bind each completion's mass before its atom loop; retain the independent mixture sum.
         total = fsum(
-            p
-            * a.probability
-            / fsum(x.probability for x in moments[c.values][2])
-            * (a.value - mean) ** 2
+            _weighted_square(a.value, mean, p, a.probability / atom_mass)
             for c, p in posterior
-            for a in moments[c.values][2]
+            for atoms in (moments[c.values][2],)
+            for atom_mass in (fsum(a.probability for a in atoms),)
+            for a in atoms
         )
         unobserved = [i for i, feature in enumerate(model.features) if feature not in chosen]
         completion_mass: dict[tuple[str, ...], list[float]] = defaultdict(list)

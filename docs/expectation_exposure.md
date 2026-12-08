@@ -88,6 +88,10 @@ feature/context/action identities and nonfinite computed moments fail explicitly
 atoms and completion rows do not affect moments. The completion law is a model assumption;
 validation does not establish
 its empirical correctness, calibration or occupancy coverage.
+Weighted second moments combine binary exponents before materializing large squares; genuinely
+nonrepresentable final moments still fail. Approximate attribution uses scaled online moments
+and restores each standard error's native units after taking its square root. These protections
+avoid intermediate overflow; ordinary floating-point rounding remains a numerical limitation.
 
 Expected return uses the declared return unit; both variances use its square. Belief entropy is
 the Shannon entropy in nats of completed **unobserved information**, never a Gaussian latent-entropy

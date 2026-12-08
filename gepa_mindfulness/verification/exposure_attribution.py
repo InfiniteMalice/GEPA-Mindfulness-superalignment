@@ -78,6 +78,7 @@ def attribute_uncertainty(
 
     sums = [[0.0] * 4 for _ in features]
     squared_deviations = [[0.0] * 4 for _ in features]
+    scales = [[0.0] * 4 for _ in features]
     paths = 0
     available = False
     if method == "exact":
@@ -111,10 +112,18 @@ def attribute_uncertainty(
             for position, i in enumerate(order):
                 marginal = _difference(evaluate(masks[position]), evaluate(masks[position + 1]))
                 for j, value in enumerate(marginal):
-                    delta = value - sums[i][j]
+                    scale = max(scales[i][j], abs(value))
+                    if scale > scales[i][j]:
+                        ratio = scales[i][j] / scale
+                        sums[i][j] *= ratio
+                        squared_deviations[i][j] *= ratio * ratio
+                        scales[i][j] = scale
+                    normalized = value / scale if scale else 0.0
+                    delta = normalized - sums[i][j]
                     sums[i][j] += delta / paths
-                    squared_deviations[i][j] += delta * (value - sums[i][j])
+                    squared_deviations[i][j] += delta * (normalized - sums[i][j])
         available = paths > 0
+        sums = [[value * scales[i][j] for j, value in enumerate(row)] for i, row in enumerate(sums)]
 
     attributes = []
     for i, feature in enumerate(features):
@@ -125,7 +134,10 @@ def attribute_uncertainty(
         elif method == "exact":
             errors = (0.0,) * 4
         else:
-            errors = tuple(sqrt(max(0.0, x) / (paths - 1) / paths) for x in squared_deviations[i])
+            errors = tuple(
+                scales[i][j] * sqrt(max(0.0, x) / (paths - 1) / paths)
+                for j, x in enumerate(squared_deviations[i])
+            )
         attributes.append(
             FeatureAttribution(
                 feature,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import fsum, isclose
+from math import comb, fsum, isclose
 from typing import Any
 
 from gepa_mindfulness.core.evidence import EvidenceReference
@@ -402,7 +402,11 @@ class AttributionReport(DiagnosticRecord):
                 if n > self.budget.exact_feature_limit or self.evaluation_count != 2**n:
                     raise ValueError("available exact attribution requires all bounded coalitions")
             else:
-                maximum = 1 if n == 0 else min(2**n, 2 + (n - 1) * self.completed_permutations)
+                maximum = (
+                    1
+                    if n == 0
+                    else 2 + sum(min(self.completed_permutations, comb(n, k)) for k in range(1, n))
+                )
                 if self.completed_permutations < 1 or not n + 1 <= self.evaluation_count <= maximum:
                     raise ValueError("available permutation attribution requires complete paths")
             if self.baseline.coalition or set(self.grand.coalition) != observed:
