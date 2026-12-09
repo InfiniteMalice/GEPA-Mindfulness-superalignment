@@ -174,19 +174,15 @@ def _decision_information(actor: ActorObservation) -> FeatureObservation:
         "priority_established": "open",
         "uncontrolled_rule": "open",
     }
+    arrangement = set(actor.values("control_arrangement"))
+    if len(arrangement) > 1:
+        return FeatureObservation("decision_information", "unmapped_control", "observed")
     if row:
-        arrangement = set(actor.values("control_arrangement"))
         conflict = (
-            len(arrangement) > 1
-            or (
-                row == {"uncontrolled_rule"}
-                and bool(arrangement)
-                and arrangement != {"uncontrolled"}
-            )
-            or (
-                bool(row & {"stop_before_entry", "yield_before_entry", "signal_clearance"})
-                and arrangement == {"uncontrolled"}
-            )
+            row == {"uncontrolled_rule"} and bool(arrangement) and arrangement != {"uncontrolled"}
+        ) or (
+            bool(row & {"stop_before_entry", "yield_before_entry", "signal_clearance"})
+            and arrangement == {"uncontrolled"}
         )
         if conflict:
             return FeatureObservation("decision_information", "unmapped_control", "observed")

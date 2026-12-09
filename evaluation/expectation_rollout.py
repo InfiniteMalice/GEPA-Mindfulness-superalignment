@@ -308,9 +308,14 @@ def finish_after_action(
             or not supported
         ):
             reason = "conditioning_event_outside_model_support"
-        elif (
-            previous_information.availability == information.availability == "observed"
-            and previous_information.value != information.value
+        elif information.availability == "observed" and (
+            # Validate all retained raw constraints, including distinct ROW readings
+            # that map to the same restricted feature. Only acquired supplies its value.
+            _decision_information(actor).value == "unmapped_control"
+            or (
+                previous_information.availability == "observed"
+                and previous_information.value != information.value
+            )
         ):
             reason = "conflicting_static_observations"
         elif actor.values("decision_domain") or information.availability != "observed":

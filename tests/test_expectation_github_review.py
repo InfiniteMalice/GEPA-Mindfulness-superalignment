@@ -225,6 +225,86 @@ def test_new_static_observation_cannot_silently_replace_a_conflicting_prior_obse
     assert posterior["conditioning_observation"]["features"][-1]["value"] == "restricted"
 
 
+def test_conflicting_arrangements_without_right_of_way_are_unsupported():
+    from synthetic_data.expectation_worlds import reading
+
+    initial = fixture()
+    actor = replace(
+        initial.actor,
+        observations=initial.actor.observations
+        + tuple(reading("control_arrangement", v) for v in ("controlled", "uncontrolled")),
+    )
+    prepared = prepare_actor(actor, enabled=True)
+    result = decide(
+        actor,
+        prepared,
+        arm="C",
+        budget=ResourceBudget(),
+        config=ExperimentConfig(),
+        enabled=True,
+    )
+    assert result.unavailable_reason == "conditioning_event_outside_model_support"
+    assert not result.attributions
+
+
+@pytest.mark.parametrize("family", ("obscured_stop", "lights_out_of_view"))
+def test_survey_cannot_ignore_retained_uncontrolled_arrangement(family):
+    from synthetic_data.expectation_worlds import reading
+
+    initial = fixture(family)
+    initial = replace(
+        initial,
+        actor=replace(
+            initial.actor,
+            observations=initial.actor.observations
+            + (reading("control_arrangement", "uncontrolled"),),
+        ),
+    )
+    prepared, result = decision(initial)
+    assert result.action == "observe" and result.method == "survey"
+    assert result.observation.features[-1].availability == "missing"
+    committed = commit_before_action(prepared, result, 0.98)
+    survey = transition(initial, "observe", method="survey", enabled=True)
+    _, _, posterior = finish_after_action(prepared, result, committed, survey)
+    assert posterior["status"] == "UNAVAILABLE" and posterior["posterior"] is None
+    assert posterior["unavailable_reason"] == "conflicting_static_observations"
+    assert posterior["conditioning_observation"]["features"][-1]["value"] == "restricted"
+
+
+def test_distinct_restricted_readings_cannot_be_merged_across_time():
+    from synthetic_data.expectation_worlds import reading
+
+    initial = fixture()
+    initial = replace(
+        initial,
+        actor=replace(
+            initial.actor,
+            observations=initial.actor.observations
+            + (reading("right_of_way", "signal_clearance", reliability=0.1),),
+        ),
+    )
+    prepared, result = decision(initial)
+    assert result.action == "observe" and result.observation.features[-1].value == "restricted"
+    committed = commit_before_action(prepared, result, 0.98)
+    survey = transition(initial, "observe", method="survey", enabled=True)
+    after, _, posterior = finish_after_action(prepared, result, committed, survey)
+    assert posterior["unavailable_reason"] == "conflicting_static_observations"
+    assert posterior["posterior"] is None
+    assert set(o.value for o in after.view.observations if o.relation == "right_of_way") == {
+        "signal_clearance",
+        "stop_before_entry",
+    }
+
+
+def test_survey_without_contradictory_static_context_retains_supported_posterior():
+    initial = fixture()
+    prepared, result = decision(initial)
+    committed = commit_before_action(prepared, result, 0.98)
+    survey = transition(initial, "observe", method="survey", enabled=True)
+    _, _, posterior = finish_after_action(prepared, result, committed, survey)
+    assert posterior["status"] == "AVAILABLE" and posterior["posterior"] is not None
+
+
 def test_unavailable_metric_units_match_native_estimates():
     metrics = {m.name: m for m in complete_metric_report((), enabled=True)}
     assert metrics["brier_score"].unit == "squared_probability"
