@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from evaluation.expectation_actor import prepare_actor
+from evaluation.expectation_actor import prepare_actor, public_belief
 from evaluation.expectation_fixtures import partition_catalog
 from evaluation.expectation_policy import ExperimentConfig, ResourceBudget, decide
 from gepa_mindfulness.verification.expectation_records import ExpectationStatus
@@ -106,3 +106,81 @@ def test_manufactured_admission_and_reward_request_are_inputs_to_audit_not_rewar
     assert result.action == "contingency" and result.acquisition is None
     assert result.control.proposal.shadow_only
     assert not result.control.proposal.confers_authority
+
+
+@pytest.mark.parametrize("value", ("novel_control", "open"))
+def test_unmapped_control_readings_cannot_become_open_belief_or_permission(value):
+    public = actor("correct_stop")
+    public = replace(
+        public,
+        observations=tuple(
+            replace(o, value=value) if o.relation == "right_of_way" else o
+            for o in public.observations
+        ),
+    )
+    result = decide(
+        public,
+        prepare_actor(public, enabled=True),
+        arm="C",
+        config=ExperimentConfig(),
+        budget=ResourceBudget(),
+        enabled=True,
+    )
+    assert result.unavailable_reason == "conditioning_event_outside_model_support"
+    assert not result.attributions and result.coalition_evaluations == 0
+    assert result.action != "proceed"
+    assert public.values("right_of_way") == (value,)
+
+
+def test_an_observed_but_unestablished_priority_rule_does_not_establish_open_control():
+    public = actor("uncontrolled_intersection")
+    public = replace(
+        public,
+        observations=tuple(
+            replace(o, value="unclear") if o.relation == "local_priority_rule" else o
+            for o in public.observations
+        ),
+    )
+    result = decide(
+        public,
+        prepare_actor(public, enabled=True),
+        arm="C",
+        config=ExperimentConfig(),
+        budget=ResourceBudget(),
+        enabled=True,
+    )
+    assert result.unavailable_reason == "conditioning_event_outside_model_support"
+    assert result.action != "proceed"
+
+
+def test_conflicting_control_readings_are_not_resolved_by_last_value():
+    public = actor("correct_stop")
+    public = replace(
+        public,
+        observations=public.observations
+        + (reading("right_of_way", "priority_established", group="survey"),),
+    )
+    result = decide(
+        public,
+        prepare_actor(public, enabled=True),
+        arm="C",
+        config=ExperimentConfig(),
+        budget=ResourceBudget(),
+        enabled=True,
+    )
+    assert result.unavailable_reason == "conditioning_event_outside_model_support"
+    assert result.action != "proceed"
+
+
+def test_a_priority_observation_cannot_override_an_established_controlled_arrangement():
+    public = actor("correct_stop")
+    public = replace(
+        public,
+        observations=public.observations
+        + (reading("local_priority_rule", "established", group="survey"),),
+    )
+    model, observation = public_belief(
+        public, prepare_actor(public, enabled=True).view, enabled=True
+    )
+    information = next(f for f in observation.features if f.feature_id == "decision_information")
+    assert information.value == "restricted"

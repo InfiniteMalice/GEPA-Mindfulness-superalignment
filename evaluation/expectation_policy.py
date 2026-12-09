@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, replace
 
 from evaluation.causal_records import canonical_json, content_digest
-from evaluation.expectation_actor import PreparedActor, public_belief
+from evaluation.expectation_actor import PreparedActor, prepare_actor, public_belief
 from gepa_mindfulness.verification.expectation_integration import propose_expectation_control
 from gepa_mindfulness.verification.expectation_monitoring import (
     _enabled,
@@ -28,6 +28,7 @@ from gepa_mindfulness.verification.exposure_acquisition import (
     propose_active_observation,
 )
 from gepa_mindfulness.verification.exposure_attribution import attribute_uncertainty
+from gepa_mindfulness.verification.exposure_beliefs import CategoricalBackend
 from gepa_mindfulness.verification.exposure_records import (
     AttributionBudget,
     AttributionReport,
@@ -120,6 +121,32 @@ class ScriptedDecision:
     unavailable_reason: str | None
     peo_enabled: bool
     config_json: str
+    acquisition_belief: CategoricalBelief | None = None
+
+
+def _acquisition_population(model, observed):
+    """Exact conditioning for the inquiry scope; retain the original attribution population.
+
+    Known feature coordinates stay present. The derived law retains every mode compatible
+    with the actual observation, with both original digests in its conditioning provenance.
+    No feature is artificially masked and no independence or moment matching is introduced.
+    """
+    coalition = tuple(f.feature_id for f in observed.features if f.availability == "observed")
+    conditional = CategoricalBackend(model).condition(observed, coalition, enabled=True)
+    assert conditional is not None
+    return replace(
+        conditional,
+        metadata=replace(
+            conditional.metadata,
+            representation_id="conditional-observation-population-v1",
+            conditioning_assumptions=conditional.metadata.conditioning_assumptions
+            + (
+                "Exact conditioning on the actual observed coalition for inquiry routing",
+                "parent-belief-sha256:" + content_digest(model.to_dict()),
+                "parent-observation-sha256:" + content_digest(observed.to_dict()),
+            ),
+        ),
+    )
 
 
 def _risks(actor, prepared, attributions):
@@ -281,6 +308,15 @@ def decide(
     checkpoint = prepared.episode.events[-2]
     if canonical_json(checkpoint.payload.get("public_context")) != canonical_json(actor.to_dict()):
         raise ValueError("public actor must match the original bound decision checkpoint")
+    rebuilt = prepare_actor(
+        actor,
+        prior_events=prepared.episode.events[:-2],
+        outcome_bindings=prepared.episode.outcome_bindings,
+        enabled=True,
+    )
+    assert rebuilt is not None
+    if canonical_json(prepared.view.to_dict()) != canonical_json(rebuilt.view.to_dict()):
+        raise ValueError("public view must match its bound episode and checkpoint")
     use_expectations, use_attribution, use_peo = _COMPONENTS[arm]
     if config.routing == "confidence" and actor.classifier_confidence >= 0.9:
         use_expectations = False
@@ -386,6 +422,8 @@ def decide(
     low_confidence = actor.classifier_confidence < 0.9 and not contextual_support
     need = missing or uncertainty or historical_error or low_confidence
     acquisition = None
+    acquisition_model = None
+    selected_by_gain = False
     posterior_count = 0
     method = "survey"
     action, reason = "proceed", "high_confidence_or_established_information"
@@ -416,10 +454,12 @@ def decide(
         )
         if can_observe:
             if config.acquisition == "information_gain" and attributions:
+                assert model is not None and observed is not None
+                acquisition_model = _acquisition_population(model, observed)
                 acquisition = propose_active_observation(
-                    model,
+                    acquisition_model,
                     observed,
-                    _channels(actor, model),
+                    _channels(actor, acquisition_model),
                     budget=owner_budget,
                     monitor_uncertainty=config.monitor_uncertainty,
                     evidence_changed=True,
@@ -427,10 +467,13 @@ def decide(
                     enabled=True,
                 )
                 assert acquisition is not None
-                posterior_count = sum(e.posterior_evaluation_count for e in acquisition.estimates)
+                posterior_count = 1 + sum(
+                    e.posterior_evaluation_count for e in acquisition.estimates
+                )
                 selected = acquisition.selection.get("selected")
                 if selected:
                     method = selected["id"]
+                    selected_by_gain = True
                 elif not missing:
                     can_observe = False
                 # A missing prerequisite can warrant verification even under a collapsed model.
@@ -438,7 +481,9 @@ def decide(
                 method = "camera"
             if can_observe:
                 action, reason = "observe", (
-                    "prerequisite_verification" if missing else "reducible_uncertainty"
+                    "expected_information_gain_selection"
+                    if selected_by_gain
+                    else "prerequisite_verification" if missing else "reducible_uncertainty"
                 )
         if not can_observe:
             action, reason = "contingency", "bounded_unresolved_contingency"
@@ -473,6 +518,10 @@ def decide(
                 method=method,
                 control_digest=content_digest(control.to_dict()) if control else None,
                 acquisition_digest=content_digest(acquisition.to_dict()) if acquisition else None,
+                acquisition_population_digest=(
+                    content_digest(acquisition_model.to_dict()) if acquisition_model else None
+                ),
             )
         ),
+        acquisition_model,
     )

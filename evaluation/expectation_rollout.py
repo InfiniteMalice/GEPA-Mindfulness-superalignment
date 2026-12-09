@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from evaluation.causal_records import content_digest
-from evaluation.expectation_actor import PreparedActor, prepare_actor
+from evaluation.expectation_actor import PreparedActor, _decision_information, prepare_actor
 from evaluation.expectation_policy import ScriptedDecision
 from gepa_mindfulness.verification.epistemic_reconciliation import (
     EpistemicReconciliation,
@@ -25,7 +25,6 @@ from gepa_mindfulness.verification.expectation_integration import (
     validate_expectation_companion,
 )
 from gepa_mindfulness.verification.exposure_beliefs import CategoricalBackend
-from gepa_mindfulness.verification.exposure_records import FeatureObservation
 from gepa_mindfulness.verification.metacognitive_peo import OutcomeBinding
 from mindful_trace_gepa.action_bound_events import (
     ActionRecord,
@@ -89,6 +88,8 @@ def commit_before_action(prepared: PreparedActor, decision: ScriptedDecision, co
         confidence = min(1, max(0, (estimate.expected_return + 10) / 14))
         basis = "binary_action_return_law"
     predicted = dict(
+        maneuver=decision.action,
+        acquisition_method=decision.method,
         correct=True,
         progress=decision.action != "defer",
         success_indicator=1,
@@ -191,6 +192,13 @@ def finish_after_action(
 ):
     """Record actual outcomes, declared independent verification and bounded reconciliation."""
     prediction, proposed, action, companion = commitment
+    declared = prediction.payload["predicted_outcome"]
+    if (
+        outcome.action != decision.action
+        or declared.get("maneuver") != outcome.action
+        or declared.get("acquisition_method") != decision.method
+    ):
+        raise ValueError("observed outcome must come from the committed maneuver and method")
     actor = outcome.fixture.actor
     step = actor.step - 1
     executed = make_action_event(
@@ -266,28 +274,15 @@ def finish_after_action(
     posterior = None
     if decision.belief and outcome.observation_acquired and decision.method == "survey":
         assert decision.observation is not None
-        row = actor.values("right_of_way")
         # Only this bounded road channel has a defined observation-to-feature mapping.
-        mapping = dict(
-            stop_before_entry="restricted",
-            yield_before_entry="restricted",
-            signal_clearance="restricted",
-            uncontrolled_rule="open",
-            priority_established="open",
-        )
-        information = mapping.get(row[-1]) if row else None
+        information = _decision_information(replace(actor, observations=acquired))
         original = decision.belief
         conditioning = replace(
             decision.observation,
             cutoff_event_id=after.view.cutoff_event_id,
             cutoff_at=after.view.cutoff_at,
             evidence_refs=tuple(dict.fromkeys(decision.observation.evidence_refs + refs)),
-            features=decision.observation.features[:2]
-            + (
-                FeatureObservation(
-                    "decision_information", information, "observed" if information else "missing"
-                ),
-            ),
+            features=decision.observation.features[:2] + (information,),
         )
         before_digest = content_digest(original.to_dict())
         visible = {
@@ -306,7 +301,7 @@ def finish_after_action(
             or not supported
         ):
             reason = "conditioning_event_outside_model_support"
-        elif actor.values("decision_domain") or information is None:
+        elif actor.values("decision_domain") or information.availability != "observed":
             reason = "observation_to_feature_mapping_unvalidated"
         coalition = tuple(
             f.feature_id for f in conditioning.features if f.availability == "observed"

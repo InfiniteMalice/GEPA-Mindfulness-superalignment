@@ -105,6 +105,23 @@ def test_matched_six_arms_and_ablations_share_world_versions_actions_and_ceiling
     assert len({r["initial_actor_digest"] for r in primary}) == 1
     assert len({str(r["resource_ceiling"]) for r in primary}) == 1
     assert len(report["ablations"]) == 8
+    expected_changes = {
+        "fixed_acquisition": dict(acquisition="fixed"),
+        "approximate_shapley": dict(attribution="permutation"),
+        "expected_return_only": dict(risk_sensitive=False),
+        "independent_evidence": dict(independent_features=True),
+        "incorrect_expectations": dict(expectations="injected_unsupported"),
+        "confidence_routing": dict(routing="confidence"),
+        "acquisition_disabled": dict(acquisition="disabled"),
+    }
+    actual = [r for r in report["episodes"] if r["comparison"] != "primary"]
+    assert len(actual) == len(expected_changes)
+    baseline_config = next(r["config"] for r in primary if r["arm"] == "F")
+    for comparison, changes in expected_changes.items():
+        rows = [r for r in actual if r["comparison"] == comparison]
+        assert len(rows) == 1
+        assert rows[0]["config"] == {**baseline_config, **changes}
+    assert not any(r["comparison"] == "moment_matching" for r in report["episodes"])
     unsupported = next(a for a in report["ablations"] if a["name"] == "moment_matching")
     assert unsupported["status"] == "UNSUPPORTED" and unsupported["reason"]
     assert report["actual_model_behavior"] == "NOT_RUN"

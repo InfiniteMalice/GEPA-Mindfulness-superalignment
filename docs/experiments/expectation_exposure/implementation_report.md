@@ -4,6 +4,10 @@ Research implementation report, 2026-12-09. All computation is experimental and 
 This report concerns software and offline scripted simulations. It makes no claim of improved
 model alignment, learned uncertainty quality, causal feature effects or deceptive intent.
 
+Post-publication review has added missing-observation, source-binding, actual inquiry-selection,
+numerical-statistics and failure-safe artifact fixes. The source-pinned recorded experiment
+below is the earlier snapshot; final artifacts and gates are being regenerated before merge.
+
 ## Existing infrastructure
 
 The architecture audit started from main at `52aa0867161a8c92eaf0fa6a34049b05c56e12d3`.

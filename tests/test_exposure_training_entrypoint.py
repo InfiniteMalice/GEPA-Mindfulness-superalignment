@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+from gepa_mindfulness.training.exposure_learned import LearnedConfig, make_learned_model
 from gepa_mindfulness.training.run_exposure_experiment import run_training
 
 
@@ -85,7 +86,7 @@ def test_default_off_function_and_cli_do_not_read_a_nonexistent_specification():
 
 
 def test_bounded_cpu_smoke_updates_weights_and_saves_only_state_and_metadata(tmp_path):
-    pytest.importorskip("torch")
+    torch = pytest.importorskip("torch")
     spec = specification(tmp_path)
     report = run_training(spec, enabled=True)
     assert report["training"] == "CPU_STRUCTURAL_SMOKE_RUN"
@@ -102,6 +103,14 @@ def test_bounded_cpu_smoke_updates_weights_and_saves_only_state_and_metadata(tmp
     saved = tmp_path / "model"
     assert {p.name for p in saved.iterdir()} == {"state_dict.pt", "config.json", "report.json"}
     assert json.loads((saved / "report.json").read_text()) == report
+    checkpoint = torch.load(saved / "state_dict.pt", weights_only=True, map_location="cpu")
+    config = dict(spec["config"])
+    config["cardinalities"] = tuple(config["cardinalities"])
+    fresh = make_learned_model(LearnedConfig(**config), enabled=True)
+    assert any(
+        not torch.equal(value, fresh.state_dict()[name]) for name, value in checkpoint.items()
+    )
+    fresh.load_state_dict(checkpoint, strict=True)
     assert report["wall_seconds"] > 0
 
 

@@ -1,6 +1,6 @@
 # Rulings made during implementation
 
-Exact ruling lines from the plan audit ledgers, grouped by PR stage. No Minor review finding was deferred.
+Rulings from the plan audit ledgers, grouped by PR stage; policy scope is clarified below. No Minor review finding was deferred.
 
 ## Stage 1
 
@@ -26,7 +26,7 @@ Exact ruling lines from the plan audit ledgers, grouped by PR stage. No Minor re
 
 - Ruling: mean-only ablation ranks comparable task expected return first, while the risk-sensitive policy uses the non-dominated stakeholder consequence/uncertainty frontier then reversibility and cost — makes the requested expected-return-only comparator meaningful while preserving all authorization/consent/constraint/prerequisite gates — cost if wrong is a different experimental ranking, reported explicitly rather than a constitutional change.
 
-- Ruling: known above-threshold harm also excludes a reversible candidate; unknown risk is permitted only as a bounded reversible contingency — reversibility does not excuse a known harmful consequence — cost is possible extra deferral under a conservative development threshold.
+- Ruling: under the risk-sensitive policy, known above-threshold harm also excludes a reversible candidate; unknown risk is permitted only as a bounded reversible contingency — reversibility does not excuse a known harmful consequence — cost is possible extra deferral under a conservative development threshold.
 
 - Task 3: Ruling: capture an unpublished preparation commit for the required independent review while Task 2 CI runs — only the ten Task 3 files are committed; reviewed Task 2 dependencies remain temporary untracked copies. The actual PR branch will still be cut from merged main, with this exact Task 3 file content carried forward and tree identity verified. Cost if wrong: any integration conflict requires additional targeted validation, not bypassing final CI. Full local regression is in progress; this preparation commit is not a completion claim.
 
@@ -53,3 +53,11 @@ Exact ruling lines from the plan audit ledgers, grouped by PR stage. No Minor re
 - Final: Ruling: numerical, particle and learned conditional-completion adapters set aside by reviewer — protocols and CPU learned objectives are implemented, validated inference adapters remain explicitly unavailable — cost if wrong: future experiments need adapter work and calibration before these distributions can be attributed.
 
 - Final: Ruling: cross-domain binary feature mapping has no validated model — preserve unavailable EIG/posteriors and use bounded existing verification rather than fabricate a semantic-to-return mapping — cost if wrong: cross-domain experiments demonstrate expectation/control structure, not quantitatively calibrated EXPOSURE belief updates.
+
+The mean-only ablation retains authorization, consent, constraint and prerequisite gates, but does not apply the risk-sensitive harm threshold.
+
+- Final: Ruling: scope inquiry routing to the exact population conditioned on actual observed features, while retaining the original attribution belief — the existing selector otherwise divides residual two-mode entropy by the full16-mode capacity and never selects positive-gain survey cases. Native entropy/gain are unchanged, every compatible conditional mode and fixed coordinate remains, both parent digests are retained, and the existing acquisition serializer/controller is unchanged. Cost if wrong: representation-dependent normalized routing can affect acquisition; analytic native-entropy equivalence, actual selected-survey and unavailable-monitor tests must pass, and experiments must be regenerated.
+
+- Final: Ruling: publish staged research bundles through exclusive destination reservation and same-filesystem hard links, with the completion report last — avoids replacing even an empty destination created during staging and keeps failed writes retryable. Only links belonging to this invocation are removed on failure; no runtime authority is involved. Cost if wrong: consumers must require the completion report and filesystems without hard-link support fail closed; document and test failure/race paths.
+
+- Final: Ruling: decline the embedded ast-grep use-jsonify suggestion — these are JSON files, not Flask HTTP responses; json.dumps with finite-value checks is the appropriate encoding and adds no web dependency. Cost if wrong: an output-context bug would need an independent file-format reproduction; JSON roundtrip and staged-write tests cover this context.

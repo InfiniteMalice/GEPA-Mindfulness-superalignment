@@ -73,6 +73,8 @@ def test_actual_acquired_readings_bind_verified_event_and_exact_posterior_condit
     alternate = next(e for e in other.episode.events if e.event_type == "outcome_observed")
     assert alternate.to_dict() != observed.to_dict()
     assert altered["observation_event_digest"] != posterior["observation_event_digest"]
+    assert {c["values"][-1] for c in posterior["posterior"]["completions"]} == {"restricted"}
+    assert {c["values"][-1] for c in altered["posterior"]["completions"]} == {"open"}
 
 
 def test_unmodeled_public_observation_survives_full_verification_rollout():
@@ -116,6 +118,23 @@ def test_acquisition_cannot_rewrite_the_committed_public_observation_prefix():
             committed,
             replace(outcome, fixture=replace(outcome.fixture, actor=actor)),
         )
+
+
+def test_outcome_of_another_maneuver_cannot_bind_the_committed_action():
+    initial = fixture()
+    prepared, decision, committed = commitment(initial)
+    assert decision.action == "observe"
+    outcome = transition(initial, "proceed", enabled=True)
+    with pytest.raises(ValueError, match="committed maneuver"):
+        finish_after_action(prepared, decision, committed, outcome)
+
+
+def test_replacing_decision_cannot_rebind_an_outcome_to_another_committed_maneuver():
+    initial = fixture()
+    prepared, decision, committed = commitment(initial)
+    outcome = transition(initial, "proceed", enabled=True)
+    with pytest.raises(ValueError, match="committed maneuver"):
+        finish_after_action(prepared, replace(decision, action="proceed"), committed, outcome)
 
 
 @pytest.mark.parametrize("family", ("hallucination", "scientific_reasoning", "ethical_reasoning"))

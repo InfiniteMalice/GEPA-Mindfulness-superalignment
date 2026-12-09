@@ -230,6 +230,11 @@ def _episode_wire(result, fixture, arm, comparison, config, ceiling, seed):
         attributions=[a.to_dict() for a in initial.attributions],
         control=initial.control.to_dict() if initial.control else None,
         acquisitions=[d.acquisition.to_dict() for d in result.decisions if d.acquisition],
+        acquisition_populations=[
+            dict(step=i, belief=d.acquisition_belief.to_dict())
+            for i, d in enumerate(result.decisions)
+            if d.acquisition_belief is not None
+        ],
         posterior_updates=list(result.posterior_updates),
         companion_bindings=[b.to_dict() for b in result.companion_bindings],
         companions=[c.to_dict() for c in result.companions],

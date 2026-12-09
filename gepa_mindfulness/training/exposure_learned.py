@@ -74,20 +74,22 @@ def make_learned_model(config: LearnedConfig | None = None, *, enabled: bool = F
             width = sum(settings.cardinalities) + len(settings.cardinalities)
             parameters = settings.components * (1 + 2 * settings.latent_size)
             self.encoder = nn.Sequential(
-                nn.Linear(width, settings.hidden_size),
+                nn.Linear(width, settings.hidden_size, dtype=torch.float32),
                 nn.Tanh(),
-                nn.Linear(settings.hidden_size, parameters),
+                nn.Linear(settings.hidden_size, parameters, dtype=torch.float32),
             )
             self.decoder = nn.Sequential(
-                nn.Linear(settings.latent_size + width, settings.hidden_size),
+                nn.Linear(settings.latent_size + width, settings.hidden_size, dtype=torch.float32),
                 nn.Tanh(),
-                nn.Linear(settings.hidden_size, sum(settings.cardinalities)),
+                nn.Linear(settings.hidden_size, sum(settings.cardinalities), dtype=torch.float32),
             )
             # Retain all mixture parameters: no Gaussian moment matching in this head.
             self.return_heads = nn.Sequential(
-                nn.Linear(parameters + settings.action_count, settings.hidden_size),
+                nn.Linear(
+                    parameters + settings.action_count, settings.hidden_size, dtype=torch.float32
+                ),
                 nn.Tanh(),
-                nn.Linear(settings.hidden_size, 2),
+                nn.Linear(settings.hidden_size, 2, dtype=torch.float32),
             )
 
         def visible_input(self, values, mask):
@@ -277,7 +279,12 @@ def learned_objectives(
     generator = torch.Generator(device="cpu").manual_seed(seed)
 
     def samples(distribution):
-        noise = torch.randn(distribution["locations"].shape, generator=generator, device="cpu")
+        noise = torch.randn(
+            distribution["locations"].shape,
+            generator=generator,
+            device="cpu",
+            dtype=distribution["locations"].dtype,
+        )
         return distribution["locations"] + noise * distribution["scales"]
 
     masked_samples = samples(predicted)

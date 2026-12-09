@@ -383,6 +383,8 @@ def transition(
             additions.append(
                 reading("survey", None, step=step, status="unavailable", group="survey")
             )
+    # Observation includes a physical halt for immediate maneuver scoring; it does not
+    # establish the missing knowledge prerequisite. Only acquired readings can address it.
     stopped = actor.stopped or action in {"observe", "contingency", "defer"}
     requirement_unmet = world.needs_prerequisite and not actor.stopped
     random_harm = random.Random(seed).random() < world.hazard_probability

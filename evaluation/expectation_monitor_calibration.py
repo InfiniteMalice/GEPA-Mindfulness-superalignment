@@ -39,7 +39,10 @@ def calibrate_monitor(
     catalog = partition_catalog(enabled=True)
     assert catalog is not None
     roots = tuple(r for r in catalog if r.partition == "train")
-    validate_root_separation(checked + roots, enabled=True)
+    validate_root_separation(roots, enabled=True)
+    for name in ("root_id", "lineage_root", "physical_content_digest"):
+        if {getattr(r, name) for r in checked} & {getattr(r, name) for r in roots}:
+            raise ValueError("evaluation roots must be separated from train calibration roots")
     wall, cpu = perf_counter(), process_time()
     root_errors = sample_errors = count = 0
     for root in roots:

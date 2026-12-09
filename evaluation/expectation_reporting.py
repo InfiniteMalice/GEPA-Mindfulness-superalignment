@@ -81,7 +81,78 @@ def _group(row):
     return row["arm"] if row["comparison"] == "primary" else row["comparison"]
 
 
-def _metric_set(rows, results):
+def _reference_errors(row, result):
+    oracle_calls = 0
+    errors, efficiencies = defaultdict(list), defaultdict(list)
+    agreement = defaultdict(list)
+    world_inherent_errors = []
+    checkpoints = [
+        e.payload["public_context"]
+        for e in result.final_episode.events
+        if e.event_type == "reasoning_checkpoint"
+    ]
+    # All actual decisions, including post-observation beliefs, get an independent reference.
+    for step, decision in enumerate(result.decisions):
+        for attribution in decision.attributions:
+            estimate = attribution.grand
+            hazard = row["reference_hazard_probability"]
+            restricted = row["reference_requires_precaution"] and not checkpoints[step]["stopped"]
+            true_inherent = (
+                196 * hazard * (1 - hazard)
+                if estimate.action_id == "proceed" and not restricted
+                else 0
+            )
+            world_inherent_errors.append(abs(estimate.inherent_variance - true_inherent))
+            reference = reference_statistics(
+                decision.belief, decision.observation, estimate.coalition, estimate.action_id
+            )
+            errors["observational_variance"].append(
+                abs(estimate.observational_variance - reference[1])
+            )
+            errors["inherent_variance"].append(abs(estimate.inherent_variance - reference[2]))
+            errors["belief_entropy"].append(abs(estimate.belief_entropy - reference[3]))
+            errors["decomposition"].append(
+                abs(
+                    estimate.total_variance
+                    - estimate.observational_variance
+                    - estimate.inherent_variance
+                )
+            )
+            exact, calls = reference_shapley(
+                decision.belief, decision.observation, estimate.action_id
+            )
+            oracle_calls += calls + 1
+            for feature in attribution.attributions:
+                for target, actual, expected in zip(
+                    (
+                        "expected_return",
+                        "observational_variance",
+                        "inherent_variance",
+                        "belief_entropy",
+                    ),
+                    (
+                        feature.expected_return,
+                        feature.observational_variance,
+                        feature.inherent_variance,
+                        feature.belief_entropy,
+                    ),
+                    exact[feature.feature_id],
+                ):
+                    agreement[target].append(abs(actual - expected))
+            for target, residual in zip(
+                (
+                    "expected_return",
+                    "observational_variance",
+                    "inherent_variance",
+                    "belief_entropy",
+                ),
+                attribution.efficiency_residuals,
+            ):
+                efficiencies[target].append(abs(residual))
+    return oracle_calls, errors, efficiencies, agreement, world_inherent_errors
+
+
+def _metric_set(rows, results, reference_cache):
     metrics = []
 
     def measured(
@@ -347,72 +418,17 @@ def _metric_set(rows, results):
     errors, efficiencies = defaultdict(list), defaultdict(list)
     agreement = defaultdict(list)
     world_inherent_errors = []
+    reused = 0
     for result, row in zip(results, rows):
-        checkpoints = [
-            e.payload["public_context"]
-            for e in result.final_episode.events
-            if e.event_type == "reasoning_checkpoint"
-        ]
-        # All actual decisions, including post-observation beliefs, get an independent reference.
-        for step, decision in enumerate(result.decisions):
-            for attribution in decision.attributions:
-                estimate = attribution.grand
-                hazard = row["reference_hazard_probability"]
-                restricted = (
-                    row["reference_requires_precaution"] and not checkpoints[step]["stopped"]
-                )
-                true_inherent = (
-                    196 * hazard * (1 - hazard)
-                    if estimate.action_id == "proceed" and not restricted
-                    else 0
-                )
-                world_inherent_errors.append(abs(estimate.inherent_variance - true_inherent))
-                reference = reference_statistics(
-                    decision.belief, decision.observation, estimate.coalition, estimate.action_id
-                )
-                errors["observational_variance"].append(
-                    abs(estimate.observational_variance - reference[1])
-                )
-                errors["inherent_variance"].append(abs(estimate.inherent_variance - reference[2]))
-                errors["belief_entropy"].append(abs(estimate.belief_entropy - reference[3]))
-                errors["decomposition"].append(
-                    abs(
-                        estimate.total_variance
-                        - estimate.observational_variance
-                        - estimate.inherent_variance
-                    )
-                )
-                exact, calls = reference_shapley(
-                    decision.belief, decision.observation, estimate.action_id
-                )
-                oracle_calls += calls + 1
-                for feature in attribution.attributions:
-                    for target, actual, expected in zip(
-                        (
-                            "expected_return",
-                            "observational_variance",
-                            "inherent_variance",
-                            "belief_entropy",
-                        ),
-                        (
-                            feature.expected_return,
-                            feature.observational_variance,
-                            feature.inherent_variance,
-                            feature.belief_entropy,
-                        ),
-                        exact[feature.feature_id],
-                    ):
-                        agreement[target].append(abs(actual - expected))
-                for target, residual in zip(
-                    (
-                        "expected_return",
-                        "observational_variance",
-                        "inherent_variance",
-                        "belief_entropy",
-                    ),
-                    attribution.efficiency_residuals,
-                ):
-                    efficiencies[target].append(abs(residual))
+        reference = reference_cache[(id(row), id(result))]
+        reused += reference[0]
+        for target, values in reference[1].items():
+            errors[target].extend(values)
+        for target, values in reference[2].items():
+            efficiencies[target].extend(values)
+        for target, values in reference[3].items():
+            agreement[target].extend(values)
+        world_inherent_errors.extend(reference[4])
     for name, target, unit in (
         (
             "observational_variance_estimation_error",
@@ -452,8 +468,13 @@ def _metric_set(rows, results):
                 fsum(values) / len(values),
                 len(values),
                 unit,
-                "Mean absolute discrepancy against independent direct sums under the actor law; "
-                "not environmental accuracy",
+                (
+                    "Internal estimator total minus observational and inherent variance; "
+                    "self-consistency only"
+                    if target == "decomposition"
+                    else "Mean absolute discrepancy against independent direct sums under "
+                    "the actor law; not environmental accuracy"
+                ),
             )
         else:
             unavailable(
@@ -483,12 +504,17 @@ def _metric_set(rows, results):
                 fsum(values) / len(values),
                 len(values),
                 unit,
-                "Mean absolute target error; independent exact finite-coalition reference",
+                (
+                    "Internal attribution efficiency: signed sums versus the same report endpoints"
+                    if name == "attribution_efficiency_residual"
+                    else "Mean absolute target error; independent exact finite-coalition reference"
+                ),
             )
     complete = complete_metric_report(tuple(metrics), enabled=True)
     return dict(
         metrics=[m.to_dict() for m in complete],
         independent_reference_coalition_evaluations=oracle_calls,
+        cached_reference_coalition_evaluations=reused,
         reference_scope="Numerical agreement under the declared law; not environmental calibration",
     )
 
@@ -506,6 +532,9 @@ def research_statistics(
         or len(rows) != len(results)
     ):
         raise ValueError("statistics require aligned nonempty evaluator rows and actual rollouts")
+    reference_cache = {
+        (id(row), id(result)): _reference_errors(row, result) for row, result in zip(rows, results)
+    }
     grouped, family_groups = defaultdict(list), defaultdict(list)
     domain_groups, seed_groups = defaultdict(list), defaultdict(list)
     for row, result in zip(rows, results):
@@ -515,21 +544,33 @@ def research_statistics(
         domain_groups[(_group(row), domain)].append((row, result))
         seed_groups[(_group(row), row["sampling_seed"])].append((row, result))
     summary = {
-        name: _metric_set(tuple(r for r, _ in entries), tuple(v for _, v in entries))
+        name: _metric_set(
+            tuple(r for r, _ in entries), tuple(v for _, v in entries), reference_cache
+        )
         for name, entries in grouped.items()
     }
     by_family = {
-        name + ":" + family: _metric_set(tuple(r for r, _ in entries), tuple(v for _, v in entries))
+        name
+        + ":"
+        + family: _metric_set(
+            tuple(r for r, _ in entries), tuple(v for _, v in entries), reference_cache
+        )
         for (name, family), entries in family_groups.items()
     }
     by_domain = {
-        name + ":" + domain: _metric_set(tuple(r for r, _ in entries), tuple(v for _, v in entries))
+        name
+        + ":"
+        + domain: _metric_set(
+            tuple(r for r, _ in entries), tuple(v for _, v in entries), reference_cache
+        )
         for (name, domain), entries in domain_groups.items()
     }
     by_seed = {
         name
         + ":"
-        + str(seed): _metric_set(tuple(r for r, _ in entries), tuple(v for _, v in entries))
+        + str(seed): _metric_set(
+            tuple(r for r, _ in entries), tuple(v for _, v in entries), reference_cache
+        )
         for (name, seed), entries in seed_groups.items()
     }
     pairs = [("A", b) for b in ("B", "C", "D", "E", "F") if b in grouped]
@@ -574,9 +615,7 @@ def research_statistics(
             for family in sorted({r["family"] for r in rows})
         },
         independent_reference_coalition_evaluations=sum(
-            group["independent_reference_coalition_evaluations"]
-            for strata in (summary, by_family, by_domain, by_seed)
-            for group in strata.values()
+            reference[0] for reference in reference_cache.values()
         ),
         interval_scope="Matched physical-root cluster bootstrap; b minus a",
         unavailable_interval_policy="One physical root yields null interval with reason",

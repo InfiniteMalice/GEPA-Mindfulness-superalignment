@@ -160,6 +160,34 @@ def prepare_actor(
     return PreparedActor(view, episode)
 
 
+def _decision_information(actor: ActorObservation) -> FeatureObservation:
+    """Map only defined control observations; unmapped markers have zero model support.
+
+    These markers describe an unsupported observation mapping, never an observed permission.
+    Original unknown/conflicting values remain in the public context and evidence inventory.
+    """
+    row = set(actor.values("right_of_way"))
+    mapping = {
+        "stop_before_entry": "restricted",
+        "yield_before_entry": "restricted",
+        "signal_clearance": "restricted",
+        "priority_established": "open",
+        "uncontrolled_rule": "open",
+    }
+    if row:
+        value = mapping.get(next(iter(row))) if len(row) == 1 else None
+        return FeatureObservation("decision_information", value or "unmapped_control", "observed")
+    priority = set(actor.values("local_priority_rule"))
+    if priority:
+        valid = priority == {"established"} and set(actor.values("control_arrangement")) == {
+            "uncontrolled"
+        }
+        return FeatureObservation(
+            "decision_information", "open" if valid else "unmapped_control", "observed"
+        )
+    return FeatureObservation("decision_information", None, "missing")
+
+
 def public_belief(
     actor: ActorObservation | None = None,
     view: ContextView | None = None,
@@ -180,20 +208,8 @@ def public_belief(
     if type(independent_features) is not bool:
         raise ValueError("independent_features requires an explicit boolean")
     assert view is not None
-    sign = actor.values("sign")[-1] if actor.values("sign") else "none"
-    coverage = actor.values("coverage")[-1] if actor.values("coverage") else "wide"
-    if actor.values("decision_domain"):
-        sign = "none"
-    row = actor.values("right_of_way")
-    information = None
-    if row:
-        information = (
-            "restricted"
-            if row[-1] in {"stop_before_entry", "yield_before_entry", "signal_clearance"}
-            else "open"
-        )
-    if actor.values("local_priority_rule"):
-        information = "open"
+    sign = actor.values("sign")[-1] if actor.values("sign") else None
+    coverage = actor.values("coverage")[-1] if actor.values("coverage") else None
     observations = BeliefObservation(
         context=view.sources.context,
         world_state_id=view.world_state_id,
@@ -201,11 +217,11 @@ def public_belief(
         cutoff_at=view.cutoff_at,
         evidence_refs=view.sources.evidence_refs,
         features=(
-            FeatureObservation("classification", sign, "observed"),
-            FeatureObservation("observation_coverage", coverage, "observed"),
+            FeatureObservation("classification", sign, "observed" if sign else "missing"),
             FeatureObservation(
-                "decision_information", information, "observed" if information else "missing"
+                "observation_coverage", coverage, "observed" if coverage else "missing"
             ),
+            _decision_information(actor),
         ),
     )
     completions = []

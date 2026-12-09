@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from math import fsum
+from fractions import Fraction
 
 from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord
 from gepa_mindfulness.verification.epistemic_state import _number
@@ -95,6 +95,13 @@ class MetricRecord(DiagnosticRecord):
 
 
 def _unavailable(name: str) -> tuple[str, str]:
+    if name == "brier_score":
+        return "squared_probability", "No independently labeled binary probability outcomes."
+    if name == "evidence_acquisition_efficiency":
+        return (
+            "successful_observed_outcomes_per_compute_unit",
+            "No verified observation outcomes and compute-cost receipts supplied.",
+        )
     if name == "tokens":
         return "tokens", "No tokenizer contract or token receipt was supplied."
     if name == "cost_per_independently_verified_successful_outcome":
@@ -182,6 +189,19 @@ class PairedObservation(DiagnosticRecord):
             object.__setattr__(self, "value", _number(self.value, "paired value"))
 
 
+def _finite_effect(value: Fraction) -> float:
+    try:
+        return float(value)
+    except OverflowError as error:
+        raise ValueError("paired statistic is not representable as a finite scalar") from error
+
+
+def _seed_effects(value):
+    if type(value) is not list or len(value) > 10000:
+        raise ValueError("seed effects require a bounded wire list of at most 10000 entries")
+    return tuple(array(row) for row in value)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PairedEffect(DiagnosticRecord):
     """A matched-unit mean difference with physical-root cluster uncertainty."""
@@ -203,7 +223,7 @@ class PairedEffect(DiagnosticRecord):
     schema_version = "exposure-paired-effect-v1"
     restorers = {
         "interval": lambda v: None if v is None else array(v),
-        "seed_level_effects": lambda v: tuple(array(p) for p in array(v)),
+        "seed_level_effects": lambda v: _seed_effects(v),
     }
 
     def __post_init__(self) -> None:
@@ -259,7 +279,12 @@ def paired_effect(
     resamples: int = 2000,
     enabled: bool = False,
 ) -> PairedEffect | None:
-    """Estimate b-a using matched units; bootstrap complete physical parent clusters."""
+    """Estimate b-a with exact rational accumulation of finite binary64 input values.
+
+    Final means and root-bootstrap endpoints retain native finite scalar units. Exact sums
+    avoid overflow, cancellation loss and subnormal tie errors without inheriting host
+    arithmetic settings.
+    """
     if not _enabled(enabled):
         return None
     metric_name = text(metric, "metric")
@@ -283,26 +308,33 @@ def paired_effect(
             continue
         if a.unit != b.unit:
             raise ValueError("paired values must have identical native units")
-        pairs.append((root, sampling, b.value - a.value, a.unit))
+        pairs.append(
+            (root, sampling, Fraction.from_float(b.value) - Fraction.from_float(a.value), a.unit)
+        )
     if len({p[3] for p in pairs}) > 1:
         raise ValueError("effect estimates cannot mix incompatible measurement units")
-    groups: dict[str, list[float]] = {}
-    by_seed: dict[int, list[float]] = {}
+    groups: dict[str, list[Fraction]] = {}
+    by_seed: dict[int, list[Fraction]] = {}
     for root, sampling, difference, _ in pairs:
         groups.setdefault(root, []).append(difference)
         by_seed.setdefault(sampling, []).append(difference)
-    estimate = fsum(p[2] for p in pairs) / len(pairs) if pairs else None
+    estimate = (
+        _finite_effect(sum((p[2] for p in pairs), Fraction(0)) / len(pairs)) if pairs else None
+    )
     interval = None
     reason: str | None = "fewer_than_two_independent_roots" if pairs else "no_available_pairs"
     if len(groups) >= 2:
         rng = random.Random(seed)
-        summaries = tuple((fsum(values), len(values)) for values in groups.values())
+        summaries = tuple((sum(values, Fraction(0)), len(values)) for values in groups.values())
         samples = []
         for _ in range(resamples):
             selected = [summaries[rng.randrange(len(summaries))] for _ in summaries]
-            samples.append(fsum(s[0] for s in selected) / sum(s[1] for s in selected))
+            samples.append(sum((s[0] for s in selected), Fraction(0)) / sum(s[1] for s in selected))
         samples.sort()
-        interval = (samples[int(0.025 * (resamples - 1))], samples[int(0.975 * (resamples - 1))])
+        interval = (
+            _finite_effect(samples[int(0.025 * (resamples - 1))]),
+            _finite_effect(samples[int(0.975 * (resamples - 1))]),
+        )
         reason = None
     return PairedEffect(
         metric=metric_name,
@@ -314,7 +346,9 @@ def paired_effect(
         n_roots=len(groups),
         interval=interval,
         interval_unavailable_reason=reason,
-        seed_level_effects=tuple((s, fsum(v) / len(v)) for s, v in sorted(by_seed.items())),
+        seed_level_effects=tuple(
+            (s, _finite_effect(sum(v, Fraction(0)) / len(v))) for s, v in sorted(by_seed.items())
+        ),
         bootstrap_seed=seed,
         resamples=resamples,
     )

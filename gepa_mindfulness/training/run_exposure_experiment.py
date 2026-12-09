@@ -10,6 +10,8 @@ from math import isfinite
 from pathlib import Path
 from time import perf_counter, process_time
 
+from gepa_mindfulness._research_io import staged_bundle
+
 from .exposure_learned import LearnedConfig, learned_objectives, make_learned_model, td_targets
 
 _DISABLED = dict(enabled=False, status="DISABLED", training="NOT_RUN")
@@ -34,6 +36,14 @@ def _unique(pairs: list) -> dict:
             raise ValueError("duplicate JSON fields")
         result[key] = value
     return result
+
+
+def _read_bounded(path: Path, limit: int, message: str) -> bytes:
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(message)
+    return data
 
 
 def _prepare(spec: object) -> tuple[dict, LearnedConfig, list, str]:
@@ -93,9 +103,7 @@ def _prepare(spec: object) -> tuple[dict, LearnedConfig, list, str]:
             raise ValueError("training and evaluation roots must be unique and disjoint")
         roots.update(checked)
     path = Path(_text(data["dataset_path"], "dataset_path"))
-    if path.stat().st_size > 10_000_000:
-        raise ValueError("local dataset exceeds the 10 MB CPU experiment limit")
-    raw = path.read_bytes()
+    raw = _read_bounded(path, 10_000_000, "local dataset exceeds the 10 MB CPU experiment limit")
     rows = json.loads(raw, object_pairs_hook=_unique)
     if type(rows) is not list or not 1 <= len(rows) <= 4096:
         raise ValueError("local dataset must contain 1..4096 training rows")
@@ -138,8 +146,9 @@ def _prepare(spec: object) -> tuple[dict, LearnedConfig, list, str]:
 def run_training(spec: object = None, *, enabled: bool = False) -> dict:
     """Run only an explicitly enabled local CPU structural smoke, bounded by declared steps.
 
-    The dataset's task rewards train return heads only. They never enter repository honesty
-    rewards or verified reward admission. Root declarations require independent host audit;
+    Task rewards enter TD losses and can update both return heads and the shared encoder.
+    They never enter repository honesty rewards or verified reward admission.
+    Root declarations require independent host audit;
     this routine cannot authenticate a manifest or establish a secure model holdout.
     """
     if type(enabled) is not bool:
@@ -264,10 +273,10 @@ def run_training(spec: object = None, *, enabled: bool = False) -> dict:
             authority_granted=False,
         )
         output = Path(spec["output_dir"])
-        output.mkdir(parents=True, exist_ok=False)
-        torch.save(model.state_dict(), output / "state_dict.pt")
-        (output / "config.json").write_text(config.to_json() + "\n")
-        (output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+        with staged_bundle(output, "report.json") as stage:
+            torch.save(model.state_dict(), stage / "state_dict.pt")
+            (stage / "config.json").write_text(config.to_json() + "\n")
+            (stage / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         return report
 
 
@@ -282,9 +291,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.spec is None:
         parser.error("--enabled requires --spec")
     path = Path(args.spec)
-    if path.stat().st_size > 1_000_000:
-        parser.error("specification exceeds the 1 MB bound")
-    spec = json.loads(path.read_text(), object_pairs_hook=_unique)
+    raw = _read_bounded(path, 1_000_000, "specification exceeds the 1 MB bound")
+    spec = json.loads(raw, object_pairs_hook=_unique)
     print(json.dumps(run_training(spec, enabled=True), allow_nan=False))
     return 0
 

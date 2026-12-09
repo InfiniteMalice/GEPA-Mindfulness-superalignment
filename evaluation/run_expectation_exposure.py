@@ -10,6 +10,7 @@ from time import perf_counter, process_time
 
 from evaluation.expectation_exposure import run_evaluation
 from evaluation.expectation_fixtures import PARTITIONS, partition_catalog
+from gepa_mindfulness._research_io import staged_bundle
 from gepa_mindfulness.verification.expectation_monitoring import _enabled
 from synthetic_data.expectation_worlds import (
     CROSS_DOMAIN_FAMILIES,
@@ -134,19 +135,19 @@ def run_demo(
     )
     summary = {key: value for key, value in report.items() if key != "episodes"}
     summary["episode_count"] = len(report["episodes"])
-    destination.mkdir(parents=True, exist_ok=False)
-    (destination / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
-    with (destination / "episodes.jsonl").open("w") as stream:
-        for row in report["episodes"]:
-            stream.write(json.dumps(row, allow_nan=False) + "\n")
-    selected = report["families"]
-    with (destination / "actor_inputs.jsonl").open("w") as stream:
-        for root in roots:
-            for family in selected:
-                fixture = make_fixture(family, root=root, enabled=True)
-                assert fixture is not None
-                stream.write(json.dumps(fixture.actor.to_dict(), allow_nan=False) + "\n")
-    (destination / "research_report.md").write_text(_report_text(report))
+    with staged_bundle(destination, "summary.json") as stage:
+        with (stage / "episodes.jsonl").open("w") as stream:
+            for row in report["episodes"]:
+                stream.write(json.dumps(row, allow_nan=False) + "\n")
+        selected = report["families"]
+        with (stage / "actor_inputs.jsonl").open("w") as stream:
+            for root in roots:
+                for family in selected:
+                    fixture = make_fixture(family, root=root, enabled=True)
+                    assert fixture is not None
+                    stream.write(json.dumps(fixture.actor.to_dict(), allow_nan=False) + "\n")
+        (stage / "research_report.md").write_text(_report_text(report))
+        (stage / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     return dict(
         enabled=True,
         status=report["status"],

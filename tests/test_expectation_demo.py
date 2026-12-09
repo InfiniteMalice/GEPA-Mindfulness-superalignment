@@ -30,14 +30,28 @@ def test_default_off_demo_never_reads_paths_or_imports_optional_ml():
 
 def test_enabled_demo_writes_separate_evaluator_reports_and_public_actor_projections(tmp_path):
     output = tmp_path / "cpu-run"
-    modules_before = set(sys.modules)
-    result = run_demo(
-        output,
-        roots_per_partition=1,
-        seeds=(17,),
-        families=("high_confidence_shift",),
-        include_ablations=False,
-        enabled=True,
+    script = """
+import importlib.abc
+import sys
+
+attempts = []
+class NoML(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split('.')[0] in {'torch', 'numpy'}:
+            attempts.append(fullname)
+            raise ImportError('optional ML imports blocked in this process')
+
+assert 'torch' not in sys.modules and 'numpy' not in sys.modules
+sys.meta_path.insert(0, NoML())
+from evaluation.run_expectation_exposure import main
+assert main(['--enabled', '--output', sys.argv[1], '--roots-per-partition', '1',
+             '--seeds', '17', '--families', 'high_confidence_shift',
+             '--without-ablations']) == 0
+assert not attempts
+assert 'torch' not in sys.modules and 'numpy' not in sys.modules
+"""
+    result = json.loads(
+        subprocess.check_output([sys.executable, "-c", script, str(output)], text=True)
     )
     assert result["episode_count"] == 6
     summary = json.loads((output / "summary.json").read_text())
@@ -51,4 +65,3 @@ def test_enabled_demo_writes_separate_evaluator_reports_and_public_actor_project
     assert {row["arm"] for row in rows} == set("ABCDEF")
     assert all(not row["authority_granted"] and not row["reward_admitted"] for row in rows)
     assert (output / "research_report.md").read_text().startswith("# Offline")
-    assert not {m for m in set(sys.modules) - modules_before if m.split(".")[0] == "torch"}
