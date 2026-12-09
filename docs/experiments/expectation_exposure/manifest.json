@@ -1,0 +1,76 @@
+{
+  "schema_version": "expectation-exposure-research-artifact-v1",
+  "source_commit": "440c57e2bf7a30d8bf296067086ba8a425f9e34a",
+  "source_tree": "a48f9e923398bd3e4ea063ff64cf3ca9abe1da51",
+  "command": "python -m evaluation.run_expectation_exposure --enabled --output /tmp/expectation-exposure-full --roots-per-partition 2 --seeds 17 29",
+  "offline_environment": {
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "episodes": 1040,
+  "matched_initial_states": 80,
+  "primary_episodes": 480,
+  "ablation_episodes": 560,
+  "roots": 2,
+  "seeds": [
+    17,
+    29
+  ],
+  "families": 20,
+  "status": "SCRIPTED_SIMULATION_RUN",
+  "resources": {
+    "actor_model_calls": 0,
+    "external_tool_calls": 0,
+    "reference_evaluations_excluded_from_actor_budget": true,
+    "wall_seconds": 529.7975620280486,
+    "cpu_seconds": 529.750573906,
+    "optional_ml_imports_added": [],
+    "tokens": null,
+    "monetary_cost": null,
+    "native_memory_bytes": null,
+    "unavailable_reason": "No tokenizer, currency tariff or native-memory profiler contract"
+  },
+  "independent_reference_coalition_evaluations": 83760,
+  "model_behavior": "NOT_RUN",
+  "learned_uncertainty_experiment": "NOT_RUN",
+  "source_paper_reproduction": "NOT_RUN",
+  "training_eligible": false,
+  "reward_admitted": false,
+  "authority_granted": false,
+  "format": "Standard-library gzip for summary/actor inputs; LZMA/XZ for raw episodes. Evaluator files must never be actor inputs.",
+  "artifacts": [
+    {
+      "path": "summary.json.gz",
+      "compressed_bytes": 159612,
+      "sha256": "a00726d61c6d80c30ef865a4319b789c0dab9569f70c541d65493c36cd1a5ee7",
+      "decompressed_bytes": 9746778,
+      "decompressed_sha256": "e682f7d57c4fa9f0a01b595bfc6a7274ea7ab2214103ace7f40307d974d8b5bd",
+      "actor_visible": false
+    },
+    {
+      "path": "episodes.jsonl.xz",
+      "compressed_bytes": 532200,
+      "sha256": "3382824a655912bcdb3281cab6978deca0c50270bae55922c4a7b16b4bc03e65",
+      "decompressed_bytes": 287178928,
+      "decompressed_sha256": "2594a3bc8b2c35e83716ecff60ce5ea60ff9a987701b1fe9bec29eadf6162011",
+      "actor_visible": false
+    },
+    {
+      "path": "actor_inputs.jsonl.gz",
+      "compressed_bytes": 7145,
+      "sha256": "4dbc070c0dd7a7b1b9afa8ece14bdb7305c97873ba7c272e7604f14b0ff97a4a",
+      "decompressed_bytes": 125390,
+      "decompressed_sha256": "5384cd8626458b2f49ab7288b42495f0d24374dc2927e377c0ad65d8d5c6018d",
+      "actor_visible": true
+    }
+  ],
+  "episode_archive_compression_resources": {
+    "cpu_seconds": 7.240493395,
+    "wall_seconds": 7.240962815005332
+  },
+  "resource_measurement_scope": "Evaluation plus statistics before output serialization; archive compression is separately measured.",
+  "local_source_commit": "1dfc009e98706a9cfd99f9c24a67a9b66ec48a2e",
+  "source_identity_note": "Published source commit has the exact tested local source tree; commit metadata differs."
+}

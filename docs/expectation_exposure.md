@@ -178,5 +178,5 @@ The [benchmark guide](expectation_exposure_benchmark.md) documents all 20 synthe
 matched A–F rollouts, eight ablation entries, typed public/evaluator separation, explicit metric
 availability, resource ceilings, CPU reproduction commands and the optional learned boundary.
 Scripted outcomes, numerical checks, optimizer structural smokes and actual model experiments
-are reported separately. See the implementation report and generated research artifacts for
+are reported separately. See the [implementation report and research artifacts](experiments/expectation_exposure/README.md) for
 measured results and quality-gate status; fixture success never establishes training eligibility.
