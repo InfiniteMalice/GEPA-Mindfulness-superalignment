@@ -16,8 +16,10 @@ def staged_bundle(destination: Path, completion: str) -> Iterator[Path]:
     All writes finish in a temporary sibling first. Atomic mkdir reserves a fresh destination,
     and same-filesystem hard links publish complete files without overwriting another file.
     Readers must require the completion report. Failed staging leaves no destination; failed
-    publication removes only links belonging to this invocation. Unsupported filesystems fail
-    closed. This utility grants no evidence, training eligibility or execution authority.
+    publication attempts to remove only links belonging to this invocation. Cleanup is
+    best-effort: cleanup failure or process termination can leave an incomplete destination,
+    requiring a fresh output path or manual recovery. Unsupported filesystems fail closed.
+    This utility grants no evidence, training eligibility or execution authority.
     """
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(destination)

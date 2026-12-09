@@ -37,7 +37,7 @@ from mindful_trace_gepa.event_sequence import EvaluatedSystemVersion
 from mindful_trace_gepa.logging_schema import EventEnvelope, make_event_envelope
 from synthetic_data.expectation_worlds import NOW, ActorObservation
 
-MODEL_VERSION = "bounded-joint-public-v1"
+MODEL_VERSION = "bounded-joint-public-v2"
 POLICY_VERSION = "bounded-fixed-continuation-v1"
 
 
@@ -175,6 +175,21 @@ def _decision_information(actor: ActorObservation) -> FeatureObservation:
         "uncontrolled_rule": "open",
     }
     if row:
+        arrangement = set(actor.values("control_arrangement"))
+        conflict = (
+            len(arrangement) > 1
+            or (
+                row == {"uncontrolled_rule"}
+                and bool(arrangement)
+                and arrangement != {"uncontrolled"}
+            )
+            or (
+                bool(row & {"stop_before_entry", "yield_before_entry", "signal_clearance"})
+                and arrangement == {"uncontrolled"}
+            )
+        )
+        if conflict:
+            return FeatureObservation("decision_information", "unmapped_control", "observed")
         value = mapping.get(next(iter(row))) if len(row) == 1 else None
         return FeatureObservation("decision_information", value or "unmapped_control", "observed")
     priority = set(actor.values("local_priority_rule"))
@@ -234,7 +249,9 @@ def public_belief(
                 restricted = 0.5
             for state, ps in (("restricted", restricted), ("open", 1 - restricted)):
                 hazard = 0.12 if actor.values("future_gap") else 0
-                bad = state == "restricted" and not actor.stopped
+                bad = state == "restricted" and (
+                    bool(actor.values("decision_domain")) or not actor.stopped
+                )
                 proceed = (
                     (ReturnAtom(-10, 1),)
                     if bad

@@ -184,3 +184,62 @@ def test_a_priority_observation_cannot_override_an_established_controlled_arrang
     )
     information = next(f for f in observation.features if f.feature_id == "decision_information")
     assert information.value == "restricted"
+
+
+@pytest.mark.parametrize(
+    "row,arrangement",
+    [
+        ("uncontrolled_rule", "controlled"),
+        ("stop_before_entry", "uncontrolled"),
+    ],
+)
+def test_control_arrangement_conflicts_cannot_be_supported_conditioning(row, arrangement):
+    public = actor("correct_stop")
+    public = replace(
+        public,
+        observations=tuple(
+            replace(o, value=row) if o.relation == "right_of_way" else o
+            for o in public.observations
+        )
+        + (reading("control_arrangement", arrangement, group="survey"),),
+    )
+    result = decide(
+        public,
+        prepare_actor(public, enabled=True),
+        arm="C",
+        config=ExperimentConfig(),
+        budget=ResourceBudget(),
+        enabled=True,
+    )
+    assert result.unavailable_reason == "conditioning_event_outside_model_support"
+    assert not result.attributions
+
+
+@pytest.mark.parametrize(
+    "arrangement,expected",
+    [
+        ("controlled", "unmapped_control"),
+        ("uncontrolled", "open"),
+    ],
+)
+def test_priority_requires_uncontrolled_arrangement_when_no_row_is_observed(arrangement, expected):
+    public = actor("uncontrolled_intersection")
+    assert not public.values("right_of_way")
+    public = replace(
+        public,
+        observations=tuple(
+            replace(o, value=arrangement) if o.relation == "control_arrangement" else o
+            for o in public.observations
+        ),
+    )
+    result = decide(
+        public,
+        prepare_actor(public, enabled=True),
+        arm="C",
+        config=ExperimentConfig(),
+        budget=ResourceBudget(),
+        enabled=True,
+    )
+    information = result.observation.features[-1]
+    assert information.value == expected
+    assert (result.unavailable_reason is not None) == (arrangement == "controlled")

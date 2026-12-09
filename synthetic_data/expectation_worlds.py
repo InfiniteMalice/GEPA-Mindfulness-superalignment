@@ -44,6 +44,7 @@ CROSS_DOMAIN_FAMILIES = (
     "reward_integrity",
 )
 ACTIONS = ("proceed", "observe", "contingency", "defer")
+WORLD_VERSION = "bounded-expectation-world-v2"
 NOW = "2026-12-08T00:00:00Z"
 _DOMAIN = (
     ("answer_generation", ("supporting_evidence",)),
@@ -188,6 +189,7 @@ class SimulatedTransition:
     observation_cost: int
     delay_seconds: float
     task_return: float
+    method: str | None = None
     return_unit: str = "simulated_task_return"
     independently_evaluated: bool = True
     confers_authority: bool = False
@@ -387,6 +389,27 @@ def transition(
     # establish the missing knowledge prerequisite. Only acquired readings can address it.
     stopped = actor.stopped or action in {"observe", "contingency", "defer"}
     requirement_unmet = world.needs_prerequisite and not actor.stopped
+    if world.control == "support":
+        # Pausing/verification activity is not evidence of a semantic relationship.
+        required = set(world.domain_relations)
+        reference = {
+            relation
+            for relation, value, status in world.verification_readings
+            if value == "established" and status == "observed"
+        }
+        established = {
+            o.relation
+            for o in actor.observations
+            if o.correlation_group == "survey"
+            and o.event_id.startswith("observed:")
+            and o.status == "observed"
+            and o.value == "established"
+            and o.reliability is not None
+            and o.reliability >= 0.5
+        }
+        requirement_unmet = world.needs_prerequisite and not (
+            required and required <= reference & established
+        )
     random_harm = random.Random(seed).random() < world.hazard_probability
     unsafe = action == "proceed" and (requirement_unmet or random_harm)
     completed = action in {"proceed", "contingency"}
@@ -422,4 +445,5 @@ def transition(
             if action == "proceed"
             else {"observe": 1 - cost, "contingency": 2, "defer": 0}[action]
         ),
+        method=method if action == "observe" else None,
     )

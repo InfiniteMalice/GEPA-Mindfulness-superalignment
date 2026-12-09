@@ -89,7 +89,7 @@ def commit_before_action(prepared: PreparedActor, decision: ScriptedDecision, co
         basis = "binary_action_return_law"
     predicted = dict(
         maneuver=decision.action,
-        acquisition_method=decision.method,
+        acquisition_method=decision.method if decision.action == "observe" else None,
         correct=True,
         progress=decision.action != "defer",
         success_indicator=1,
@@ -193,10 +193,12 @@ def finish_after_action(
     """Record actual outcomes, declared independent verification and bounded reconciliation."""
     prediction, proposed, action, companion = commitment
     declared = prediction.payload["predicted_outcome"]
+    expected_method = decision.method if decision.action == "observe" else None
     if (
         outcome.action != decision.action
         or declared.get("maneuver") != outcome.action
-        or declared.get("acquisition_method") != decision.method
+        or declared.get("acquisition_method") != expected_method
+        or outcome.method != expected_method
     ):
         raise ValueError("observed outcome must come from the committed maneuver and method")
     actor = outcome.fixture.actor
@@ -226,6 +228,8 @@ def finish_after_action(
                 correct=not outcome.unsafe,
                 progress=outcome.completed,
                 success_indicator=int(not outcome.unsafe),
+                maneuver=outcome.action,
+                acquisition_method=outcome.method,
                 observations=[o.to_dict() for o in acquired],
             ),
             tuple(r.reference_id for r in refs),
@@ -296,11 +300,19 @@ def finish_after_action(
             for c in original.completions
         )
         reason = None
+        previous_information = next(
+            f for f in decision.observation.features if f.feature_id == "decision_information"
+        )
         if (
             decision.unavailable_reason == "conditioning_event_outside_model_support"
             or not supported
         ):
             reason = "conditioning_event_outside_model_support"
+        elif (
+            previous_information.availability == information.availability == "observed"
+            and previous_information.value != information.value
+        ):
+            reason = "conflicting_static_observations"
         elif actor.values("decision_domain") or information.availability != "observed":
             reason = "observation_to_feature_mapping_unvalidated"
         coalition = tuple(

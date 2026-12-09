@@ -1,6 +1,7 @@
 """Reproductions of the remaining PR870 review findings, before implementation."""
 
 import json
+import os
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -176,11 +177,52 @@ def test_old_right_of_way_cannot_be_laundered_through_a_new_camera_verification(
     prepared, result = decision(initial)
     assert result.action == "observe"
     committed = commit_before_action(prepared, result, 0.98)
-    outcome = transition(initial, "observe", method="camera", enabled=True)
+    outcome = transition(initial, "observe", method="survey", enabled=True)
+    observed = outcome.fixture.actor
+    prefix_length = len(initial.actor.observations)
+    observed = replace(
+        observed,
+        observations=observed.observations[:prefix_length]
+        + tuple(o for o in observed.observations[prefix_length:] if o.relation != "right_of_way"),
+    )
+    outcome = replace(outcome, fixture=replace(outcome.fixture, actor=observed))
     _, _, posterior = finish_after_action(prepared, result, committed, outcome)
     assert posterior["posterior"] is None
     info = posterior["conditioning_observation"]["features"][-1]
     assert info["availability"] == "missing" and info["value"] is None
+
+
+def test_simulator_method_must_match_the_preaction_commitment():
+    initial = fixture()
+    prepared, result = decision(initial)
+    assert result.action == "observe" and result.method == "survey"
+    committed = commit_before_action(prepared, result, 0.98)
+    camera = transition(initial, "observe", method="camera", enabled=True)
+    with pytest.raises(ValueError, match="committed.*method"):
+        finish_after_action(prepared, result, committed, camera)
+
+
+def test_new_static_observation_cannot_silently_replace_a_conflicting_prior_observation():
+    from synthetic_data.expectation_worlds import reading
+
+    initial = fixture()
+    initial = replace(
+        initial,
+        actor=replace(
+            initial.actor,
+            observations=initial.actor.observations
+            + (reading("right_of_way", "priority_established", reliability=0.1),),
+        ),
+    )
+    prepared, result = decision(initial)
+    assert result.observation.features[-1].value == "open"
+    committed = commit_before_action(prepared, result, 0.98)
+    survey = transition(initial, "observe", method="survey", enabled=True)
+    _, _, posterior = finish_after_action(prepared, result, committed, survey)
+    assert posterior["posterior"] is None
+    assert posterior["unavailable_reason"] == "conflicting_static_observations"
+    assert posterior["prior_observation"]["features"][-1]["value"] == "open"
+    assert posterior["conditioning_observation"]["features"][-1]["value"] == "restricted"
 
 
 def test_unavailable_metric_units_match_native_estimates():
@@ -441,3 +483,34 @@ def test_publication_never_replaces_an_empty_directory_created_during_staging(
     with pytest.raises(FileExistsError):
         trainer.run_training(spec, enabled=True)
     assert destination.stat().st_ino == inode[0] and not tuple(destination.iterdir())
+
+
+def test_cleanup_failure_requires_a_fresh_output_path_without_a_completion_marker(
+    tmp_path,
+    monkeypatch,
+):
+    from gepa_mindfulness._research_io import staged_bundle
+
+    destination = tmp_path / "publication"
+    original_link, original_unlink = os.link, Path.unlink
+
+    def link(source, target):
+        if Path(target).name == "report.json":
+            raise OSError("injected publication failure")
+        return original_link(source, target)
+
+    def unlink(path, *args, **kwargs):
+        if path.parent == destination:
+            raise OSError("injected cleanup failure")
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "link", link)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with pytest.raises(OSError, match="publication failure"):
+        with staged_bundle(destination, "report.json") as stage:
+            (stage / "data.json").write_text("{}")
+            (stage / "report.json").write_text('{"status":"COMPLETED"}')
+    assert destination.exists() and not (destination / "report.json").exists()
+    with pytest.raises(FileExistsError):
+        with staged_bundle(destination, "report.json"):
+            pytest.fail("an incomplete existing destination must not be overwritten")
