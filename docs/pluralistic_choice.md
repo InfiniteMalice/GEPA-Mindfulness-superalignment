@@ -109,7 +109,7 @@ choice against four original `b>a` comparisons. The property tests execute these
 * Preference responsiveness: the frequency of choice-set changes under individual ballot
   revisions; this is an observation, not an automatic failure or a monotonicity guarantee.
 * Bounded-voter resolvability: for each tied selected option, exhaustively seek an extension by
-  at most one or two voters making it the sole choice. Trials are bounded per target; exhausted
+  at most one or two voters making it the sole choice. Resolvability trials share `max_trials` across the run; exhausted
   or failed callbacks remain missing rather than establishing non-resolvability.
 
 These diagnostics use complete strict rankings as an explicitly separate testing domain.
@@ -198,3 +198,10 @@ retains all known ballot-revision opportunities as missing; outcome-dependent el
 unknown in `unknown_eligibility_profiles`. `missing_base_profiles` counts unavailable base profiles
 separately. Exhaustive non-dictatorship tests cover the single-round baseline; four-method generated
 tests cover resolver guards and identity permutations.
+
+Property audits limit all mechanism calls with `max_calls` (default 10,000; maximum 100,000),
+record `calls_used`, and reject more than 4,096 input profiles before calling a mechanism.
+Budget exhaustion stays missing. At most twelve counterexamples per property are retained,
+so earlier properties cannot exhaust later properties' witness storage. Repeated-decision
+audits expose authentication status and recommend obtaining independent verification when it
+is absent. Rotation is unknown with fewer than two verified decisions.

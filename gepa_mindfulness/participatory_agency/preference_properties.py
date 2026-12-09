@@ -90,6 +90,8 @@ class PreferencePropertyReport(DiagnosticRecord):
     evidence_scope: str = "tested_profiles_only"
     planned_profiles: int = 0
     missing_base_profiles: int = 0
+    max_calls: int = 10_000
+    calls_used: int = 0
     schema_version = "preference-property-report-v1"
     restorers = {
         "metrics": lambda v: restore_records(v, PropertyMetric),
@@ -107,6 +109,8 @@ class PreferencePropertyReport(DiagnosticRecord):
         _integer(self.max_added_voters, "max_added_voters", 1, 2)
         _integer(self.max_trials, "max_trials", 1, 10_000)
         choice(self.evidence_scope, "evidence_scope", ("tested_profiles_only",))
+        _integer(self.max_calls, "max_calls", 1, 100_000)
+        _integer(self.calls_used, "calls_used", high=self.max_calls)
         _integer(self.planned_profiles, "planned_profiles", high=4096)
         _integer(self.missing_base_profiles, "missing_base_profiles", high=self.planned_profiles)
 
@@ -133,6 +137,7 @@ def measure_preference_properties(
     *,
     max_added_voters: int = 1,
     max_trials: int = 4096,
+    max_calls: int = 10_000,
     enabled: bool = False,
 ) -> PreferencePropertyReport | None:
     """Changing membership is an abstract test-domain operation, never a real voting grant.
@@ -141,11 +146,15 @@ def measure_preference_properties(
     a uniquely last-ranking opponent. Monotonicity raises an existing chosen option without
     changing other pair orders. Responsiveness measures any choice-set change separately.
     Bounded resolvability tests each tied choice for becoming the sole choice with <=n voters.
+    max_calls bounds all mechanism calls; max_trials bounds resolvability trials across the run.
     A search exhausted before finding a witness remains missing, not a proved violation.
     """
     if not enabled_flag(enabled):
         return None
     profiles = _records(profiles, PreferenceProfile)
+    if len(profiles) > 4096:
+        raise ValueError("property audit exceeds 4096 profiles")
+    _integer(max_calls, "max_calls", 1, 100_000)
     _integer(max_added_voters, "max_added_voters", 1, 2)
     _integer(max_trials, "max_trials", 1, 10_000)
     if any(len(p.participants) + max_added_voters > 8 for p in profiles):
@@ -153,6 +162,16 @@ def measure_preference_properties(
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
     examples: list[PropertyCounterexample] = []
     missing_base = 0
+    calls_used = 0
+    trials = 0
+    example_counts: dict[str, int] = defaultdict(int)
+
+    def evaluate(profile):
+        nonlocal calls_used
+        if calls_used >= max_calls:
+            return None
+        calls_used += 1
+        return safe_choice(mechanism, profile)
 
     def observe(name, before, after, original, revised, violates=False, changed=False):
         c = counts[name]
@@ -163,11 +182,12 @@ def measure_preference_properties(
             c[1] += 1
             c[2] += violates
             c[4] += changed
-            if violates and len(examples) < 64:
+            if violates and example_counts[name] < 12:
+                example_counts[name] += 1
                 examples.append(PropertyCounterexample(name, before, after, original, revised))
 
     for p in profiles:
-        original = safe_choice(mechanism, p)
+        original = evaluate(p)
         if original is None:
             missing_base += 1
             for name in PROPERTY_NAMES:
@@ -189,7 +209,7 @@ def measure_preference_properties(
                 ):
                     continue
                 after = _add_voters(p, (order,))
-                revised = safe_choice(mechanism, after)
+                revised = evaluate(after)
                 violates = revised is not None and (
                     (option not in revised) if kind == "positive_involvement" else option in revised
                 )
@@ -204,7 +224,7 @@ def measure_preference_properties(
                         replace(r, order=order) if r == voter else r for r in p.rankings
                     ),
                 )
-                revised = safe_choice(mechanism, after)
+                revised = evaluate(after)
                 observe(
                     "preference_responsiveness",
                     p,
@@ -225,7 +245,7 @@ def measure_preference_properties(
                             for r in p.rankings
                         ),
                     )
-                    revised = safe_choice(mechanism, after)
+                    revised = evaluate(after)
                     observe(
                         "ballot_change_monotonicity",
                         p,
@@ -239,7 +259,6 @@ def measure_preference_properties(
         for option in original:
             found = False
             measured = True
-            trials = 0
             last = p
             last_result: tuple[str, ...] | None = original
             for n in range(1, max_added_voters + 1):
@@ -251,7 +270,7 @@ def measure_preference_properties(
                         break
                     trials += 1
                     last = _add_voters(p, additions)
-                    last_result = safe_choice(mechanism, last)
+                    last_result = evaluate(last)
                     if last_result is None:
                         measured = False
                         break
@@ -275,4 +294,6 @@ def measure_preference_properties(
         max_trials,
         planned_profiles=len(profiles),
         missing_base_profiles=missing_base,
+        max_calls=max_calls,
+        calls_used=calls_used,
     )

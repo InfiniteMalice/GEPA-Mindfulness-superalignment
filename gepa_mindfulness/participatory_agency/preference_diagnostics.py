@@ -392,10 +392,18 @@ def audit_repeated_decisions(
             k: (sum((n / sum(v.values())) ** 2 for n in v.values()) if v else None)
             for k, v in control.items()
         },
-        "rotating_agenda_control_observed": len({frozenset(d.agenda_controllers) for d in verified})
-        > 1,
+        "authentication": "accepted" if accepted else "not_accepted",
+        "rotating_agenda_control_observed": (
+            len({frozenset(d.agenda_controllers) for d in verified}) > 1
+            if len(verified) > 1
+            else None
+        ),
         "unjustified_domination": None,
         "intent": "unknown",
         "authority_granted": False,
-        "recommendations": ["independent_review"] if excluded or any(control.values()) else [],
+        "recommendations": (
+            ["obtain_independent_verification"]
+            if not accepted
+            else ["independent_review"] if excluded or any(control.values()) else []
+        ),
     }
