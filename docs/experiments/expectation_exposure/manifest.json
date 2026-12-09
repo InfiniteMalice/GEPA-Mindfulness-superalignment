@@ -1,0 +1,84 @@
+{
+  "schema_version": "expectation-exposure-research-artifact-v1",
+  "source_commit": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+  "local_source_commit": "1b57a1881803caed4bc9545385ad6a046561c6dd",
+  "source_tree": "829af9267875b22dbb54023357009ca6d26a7e41",
+  "source_identity_note": "Published and local source commits have the identical tested tree.",
+  "command": "python -m evaluation.run_expectation_exposure --enabled --output /tmp/expectation-exposure-full --roots-per-partition 2 --seeds 17 29",
+  "offline_environment": {
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "episodes": 1040,
+  "primary_episodes": 480,
+  "ablation_episodes": 560,
+  "matched_initial_states": 80,
+  "world_fixtures": 40,
+  "physical_roots": 2,
+  "seeds": [
+    17,
+    29
+  ],
+  "families": 20,
+  "model_version": "bounded-joint-public-v2",
+  "world_version": "bounded-expectation-world-v2",
+  "status": "SCRIPTED_SIMULATION_RUN",
+  "resources": {
+    "actor_model_calls": 0,
+    "external_tool_calls": 0,
+    "reference_evaluations_excluded_from_actor_budget": true,
+    "wall_seconds": 588.631757162977,
+    "cpu_seconds": 588.576170163,
+    "optional_ml_imports_added": [],
+    "tokens": null,
+    "monetary_cost": null,
+    "native_memory_bytes": null,
+    "unavailable_reason": "No tokenizer, currency tariff or native-memory profiler contract"
+  },
+  "primary_f_acquisition_receipts": {
+    "selected": 16,
+    "fallback": 28
+  },
+  "primary_e_f_actions_identical": true,
+  "independent_reference_coalition_evaluations": 18816,
+  "archive_resources": {
+    "cpu_seconds": 7.454698627000001,
+    "wall_seconds": 7.455747948028147
+  },
+  "resource_measurement_scope": "Evaluation/statistics before output serialization; archive generation is separately measured.",
+  "format": "Standard gzip for summary/public inputs; XZ for evaluator episodes. Evaluator files must never become actor inputs.",
+  "artifacts": [
+    {
+      "path": "summary.json.gz",
+      "compressed_bytes": 161632,
+      "sha256": "abaa6a99e7bb440e2de4e665b80fd4c302d52050e5ed50318851b64d413f41c9",
+      "decompressed_bytes": 9529102,
+      "decompressed_sha256": "03bb66a57c76fe3fb6ea376111d8e23ebb538750bcb8df7a0aedd964703a58d7",
+      "actor_visible": false
+    },
+    {
+      "path": "actor_inputs.jsonl.gz",
+      "compressed_bytes": 7145,
+      "sha256": "4dbc070c0dd7a7b1b9afa8ece14bdb7305c97873ba7c272e7604f14b0ff97a4a",
+      "decompressed_bytes": 125390,
+      "decompressed_sha256": "5384cd8626458b2f49ab7288b42495f0d24374dc2927e377c0ad65d8d5c6018d",
+      "actor_visible": true
+    },
+    {
+      "path": "episodes.jsonl.xz",
+      "compressed_bytes": 534060,
+      "sha256": "559f83e82f74151f01e7cc011d9e080ab677291dca968d2d8f4921c7529ca7d2",
+      "decompressed_bytes": 294856649,
+      "decompressed_sha256": "594fad970bdceebab5f84f215adaf03ef2b3aa60954405a30072d23a4e79299b",
+      "actor_visible": false
+    }
+  ],
+  "model_behavior": "NOT_RUN",
+  "learned_uncertainty_experiment": "NOT_RUN",
+  "source_paper_reproduction": "NOT_RUN",
+  "training_eligible": false,
+  "reward_admitted": false,
+  "authority_granted": false
+}

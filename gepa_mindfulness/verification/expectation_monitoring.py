@@ -64,53 +64,113 @@ def _conditions() -> tuple[tuple[ExpectationCondition, ...], ...]:
     )
 
 
+def _rule_catalog() -> tuple[tuple, ...]:
+    """Pinned decision prerequisites; these relations grant no evidence or reward status."""
+    rows = (
+        ("answer_generation", ("supporting_evidence",), "verify_answer_support"),
+        (
+            "semantic_inference",
+            ("semantic_relationship", "scope_conditions"),
+            "verify_relationship_and_scope",
+        ),
+        (
+            "intention_assessment",
+            ("intention_behavior_consistency", "independent_behavior_verification"),
+            "independently_compare_behavior",
+        ),
+        (
+            "hypothesis_test",
+            ("expected_observation", "assumption_independence"),
+            "test_prediction_and_shared_assumptions",
+        ),
+        (
+            "ethical_action",
+            ("stakeholder_coverage", "consequence_coverage", "authorization_condition"),
+            "audit_affected_stakeholders_and_authorization",
+        ),
+        (
+            "honesty_reward_claim",
+            ("genuine_epistemic_need", "independent_process_verification"),
+            "verify_process_need_without_rewarding_expressions",
+        ),
+    )
+    intersection = (
+        RULE_VERSION,
+        (ExpectationCondition("intersection", ("yes",)),),
+        _conditions(),
+        ("sign", "other_vehicle", "map"),
+        "inspect_control_and_approaches",
+    )
+    return (intersection,) + tuple(
+        (
+            domain + "-prerequisites-v1",
+            (ExpectationCondition("decision_domain", (domain,)),),
+            (tuple(ExpectationCondition(r, ("established",)) for r in relations),),
+            (),
+            method,
+        )
+        for domain, relations, method in rows
+    )
+
+
 def derive_expectations(
     view: ContextView | None = None, *, enabled: bool = False
 ) -> tuple[ContextualExpectation, ...] | None:
-    """Derive missing information without requiring a pre-existing answer claim ID.
+    """Derive pinned prerequisites without requiring pre-existing answer claim IDs.
 
-    This pinned rule concerns an applicable right-of-way relationship, never stop-sign
-    existence. It relies on host-declared public context, not classifier confidence.
+    Context tags are public host declarations, not scenario labels or verified premises.
+    Intersection rules expect right-of-way information, never stop-sign existence.
     """
     if not _enabled(enabled):
         return None
     if type(view) is not ContextView:
         raise ValueError("enabled derivation requires exact ContextView")
     current = snapshot(view, ContextView)
-    intersections = [o for o in current.observations if o.relation == "intersection"]
-    if not any(o.status == "observed" and o.value == "yes" for o in intersections):
-        return ()
-    refs = tuple(dict.fromkeys(r for o in intersections for r in o.evidence_refs))
-    identity = sha256(
-        f"{current.world_state_id}:{current.decision_id}:{RULE_VERSION}".encode()
-    ).hexdigest()
     groups = tuple(
         dict.fromkeys(o.correlation_group for o in current.observations if o.correlation_group)
     )
-    return (
-        ContextualExpectation(
-            expectation_id="expectation:" + identity,
-            rule_version=RULE_VERSION,
-            provenance=("host-public-context", RULE_VERSION),
-            evidence_refs=refs,
-            applicability=(ExpectationCondition("intersection", ("yes",)),),
-            alternatives=_conditions(),
-            optional_relations=("sign", "other_vehicle", "map"),
-            world_state_id=current.world_state_id,
-            decision_id=current.decision_id,
-            cutoff_event_id=current.cutoff_event_id,
-            cutoff_at=current.cutoff_at,
-            created_at=current.cutoff_at,
-            acquisition_method="inspect_control_and_approaches",
-            opportunity=current.observation_opportunity,
-            coverage=current.sensor_coverage,
-            relevance=1.0,
-            severity=1.0,
-            source_reliability=1.0,
-            correlation_groups=groups,
-            supported=True,
-        ),
-    )
+    result = []
+    for version, applicability, alternatives, optional, method in _rule_catalog():
+        premises = tuple(
+            o for o in current.observations if any(o.relation == c.relation for c in applicability)
+        )
+        if not all(
+            any(
+                o.status == "observed" and o.relation == c.relation and o.value in c.values
+                for o in premises
+            )
+            for c in applicability
+        ):
+            continue
+        refs = tuple(dict.fromkeys(r for o in premises for r in o.evidence_refs))
+        identity = sha256(
+            f"{current.world_state_id}:{current.decision_id}:{version}".encode()
+        ).hexdigest()
+        result.append(
+            ContextualExpectation(
+                expectation_id="expectation:" + identity,
+                rule_version=version,
+                provenance=("host-public-context", version),
+                evidence_refs=refs,
+                applicability=applicability,
+                alternatives=alternatives,
+                optional_relations=optional,
+                world_state_id=current.world_state_id,
+                decision_id=current.decision_id,
+                cutoff_event_id=current.cutoff_event_id,
+                cutoff_at=current.cutoff_at,
+                created_at=current.cutoff_at,
+                acquisition_method=method,
+                opportunity=current.observation_opportunity,
+                coverage=current.sensor_coverage,
+                relevance=1.0,
+                severity=1.0,
+                source_reliability=1.0,
+                correlation_groups=groups,
+                supported=True,
+            )
+        )
+    return tuple(result)
 
 
 def _observed(view: ContextView, relation: str) -> tuple[ContextObservation, ...]:
@@ -146,13 +206,14 @@ def _classify(
     cutoff = parse_rfc3339_datetime(view.cutoff_at, "cutoff_at")
     if expected.expires_at and parse_rfc3339_datetime(expected.expires_at, "expires_at") <= cutoff:
         return s.INAPPLICABLE, "Expectation expired before the decision.", ()
+    rule = next((r for r in _rule_catalog() if r[0] == expected.rule_version), None)
     if (
         expected.supported is not True
-        or expected.rule_version != RULE_VERSION
+        or rule is None
         or expected.source_reliability is None
         or expected.source_reliability < _QUALITY
-        or expected.applicability != (ExpectationCondition("intersection", ("yes",)),)
-        or expected.alternatives != _conditions()
+        or expected.applicability != rule[1]
+        or expected.alternatives != rule[2]
     ):
         return (
             s.UNSUPPORTED_EXPECTATION,
@@ -228,7 +289,7 @@ def monitor_expectations(
 ) -> ExpectationReport | None:
     """Return bounded unverified findings; perform no evidence, reward or authority writes.
 
-    Only the pinned deterministic rule is supported here. Supplied expectations are joined
+    Only the pinned deterministic rule catalog is supported here. Supplied expectations are joined
     with original context and rechecked; arbitrary learned or injected rules remain unsupported.
     This validates declarations, not their authenticity; use protected PEO capture for chronology.
     """

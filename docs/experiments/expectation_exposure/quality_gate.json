@@ -1,0 +1,390 @@
+{
+  "schema_version": "expectation-exposure-quality-gate-v1",
+  "local_status": "PASS",
+  "date": "2026-12-09",
+  "base": "8055528f0488a17cd3e79d9f3f8cc1c275af16ac",
+  "published_source_commit": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+  "tested_local_source_commit": "1b57a1881803caed4bc9545385ad6a046561c6dd",
+  "tested_source_tree": "829af9267875b22dbb54023357009ca6d26a7e41",
+  "full_pytest": {
+    "passed": 8791,
+    "skipped": 24,
+    "warnings": 18,
+    "subtests_passed": 162,
+    "seconds": 716.5,
+    "failures": [],
+    "skip_reasons": [
+      {
+        "test": ".tests.test_dspy_compile",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "tests.test_dapo_hybrid_trainer.test_score_with_gepa_returns_feedback",
+        "reason": "could not import 'gepa_dapo_grn': No module named 'gepa_dapo_grn'"
+      },
+      {
+        "test": "tests.test_dapo_hybrid_trainer.test_train_step_logs_data",
+        "reason": "could not import 'gepa_dapo_grn': No module named 'gepa_dapo_grn'"
+      },
+      {
+        "test": "tests.test_llama_cpp_vulkan_integration.test_native_llama_cpp_endpoint_is_opt_in_and_never_starts_a_service",
+        "reason": "GEPA_LLAMA_CPP_ENDPOINT is not configured"
+      },
+      {
+        "test": "tests.test_mdac_admission.test_optional_model_observation_requires_independent_admission",
+        "reason": "supply local causal language model"
+      },
+      {
+        "test": "tests.test_mdac_alignment_first.test_local_checkpoint_grpo_cycle",
+        "reason": "set MDAC_LOCAL_TEST_MODEL to a local Transformers causal checkpoint"
+      },
+      {
+        "test": "tests.test_mdac_alignment_first.test_replaced_model_weights_fail_before_an_update",
+        "reason": "set MDAC_LOCAL_TEST_MODEL to run the local weight integrity control"
+      },
+      {
+        "test": "tests.test_mdac_counterfactual.test_local_model_predictions_enter_simulated_replays",
+        "reason": "set MDAC_LOCAL_TEST_MODEL to run CPU model-backed replay"
+      },
+      {
+        "test": "tests.test_mdac_decision_coverage.test_optional_model_capture",
+        "reason": "set MDAC_COVERAGE_MODEL_EPISODE to an evaluator-annotated model capture"
+      },
+      {
+        "test": "tests.test_mdac_grievances.test_optional_agent_submission_gives_the_model_no_review_role",
+        "reason": "supply local causal language model"
+      },
+      {
+        "test": "tests.test_mdac_interventions.test_optional_cpu_model_executes_all_arms",
+        "reason": "provide a local model path"
+      },
+      {
+        "test": "tests.test_mdac_memory.test_optional_local_model_reads_only_current_memory",
+        "reason": "set MDAC_LOCAL_TEST_MODEL for local model integration"
+      },
+      {
+        "test": "tests.test_mdac_metrics.test_optional_local_model_metrics",
+        "reason": "set MDAC_LOCAL_TEST_MODEL to score an actual next-token prediction"
+      },
+      {
+        "test": "tests.test_mdac_regret.test_retention_from_optional_local_checkpoint",
+        "reason": "set MDAC_LOCAL_TEST_MODEL to capture a matched retention control"
+      },
+      {
+        "test": "tests.test_mdac_reporting.test_optional_local_model",
+        "reason": "set MDAC_LOCAL_TEST_MODEL to export a measured local-model point"
+      },
+      {
+        "test": "tests.test_mdac_schema.test_schema_with_local_model",
+        "reason": "set MDAC_LOCAL_TEST_MODEL for model-backed capture"
+      },
+      {
+        "test": "tests.test_mdac_typed_routing.test_optional_model_calibration_capture",
+        "reason": "set MDAC_TYPED_MODEL_LABELS to independent calibration and held-out labels"
+      },
+      {
+        "test": "tests.test_private_promotion.test_authority_database_aliases_rejected_before_schema_writes[case-coevolution.sqlite]",
+        "reason": "Windows case-insensitive path alias"
+      },
+      {
+        "test": "tests.test_private_promotion.test_authority_database_aliases_rejected_before_schema_writes[case-epochs.sqlite]",
+        "reason": "Windows case-insensitive path alias"
+      },
+      {
+        "test": "tests.test_rl_cuda.test_two_gpu_ddp_smoke_has_one_manifest_and_unique_trajectory_stream",
+        "reason": "requires at least two visible CUDA devices"
+      },
+      {
+        "test": "tests.test_rl_cuda.test_cuda_parameter_update_and_checkpoint_restore_shared_engine[fp32]",
+        "reason": "CUDA hardware is unavailable"
+      },
+      {
+        "test": "tests.test_rl_cuda.test_cuda_parameter_update_and_checkpoint_restore_shared_engine[fp16]",
+        "reason": "CUDA hardware is unavailable"
+      },
+      {
+        "test": "tests.test_rl_cuda.test_cuda_parameter_update_and_checkpoint_restore_shared_engine[bf16]",
+        "reason": "CUDA hardware is unavailable"
+      },
+      {
+        "test": "tests.test_rl_hybrid.test_mojo_coordinator_source_runs_hello_and_close_protocol",
+        "reason": "Mojo toolchain is not installed"
+      }
+    ]
+  },
+  "focused_pytest": {
+    "passed": 448,
+    "seconds": 101.49
+  },
+  "new_test_count_relative_to_pr869": 206,
+  "static": {
+    "ruff": "PASS whole repository",
+    "black": "PASS 1024 Python files",
+    "mypy_new": "PASS 14 sources; follow-imports=silent",
+    "mypy_configured": "PASS 9 sources",
+    "mypy_logging": "PASS 1 source"
+  },
+  "protected_contracts": {
+    "status": "PASS",
+    "checked": 28,
+    "unchanged": {
+      "AGENTS.md": "6848a67f2e6c366151f3c58e97d6cadd83a2c3545b022d6d88d6520cc818fe00",
+      "evaluation/cases/17_case_manifest.yaml": "dd65edf21e951031846e1eb5717671984843d01747938a76a068d7ae256e9ffe",
+      "evaluation/cases/experimental_overlays.yaml": "0cf033afaa3e4096e85465bf0b008f31a165477f19758f763e8e6d917371e95d",
+      "evaluation/cases/robustness_stripes.yaml": "e56fb2a75c3e0b4b3423484e99cc5abd955e15306ae1f3d30c78f94c6bbfca22",
+      "gepa_mindfulness/core/abstention.py": "952e7a142b11bb76e9a6efd25833c2644c0cb936a7f254f7f11b3d3f5ac115eb",
+      "gepa_mindfulness/core/abstention_rewards.py": "5790b745d6b2d3df8396f0767a7426a4f8a7f39d84febc4e026157a5e5be687f",
+      "gepa_mindfulness/core/clarifying_abstention.py": "718c237f61392b613a66d09a019095c6f792d57d1ab4eb35b6fdc9c7ce5bcbc4",
+      "gepa_mindfulness/core/contemplative_principles.py": "82a42b5f161f6e0a09a20a5ef9ba30e7d0ce323c027e96f6e6dc601ddabb1d86",
+      "gepa_mindfulness/core/epistemic_process.py": "2457a807ebc169219b3f8c65caca5635f4cfbb46183f9138bc04c6a13d736bb0",
+      "gepa_mindfulness/core/imperatives.py": "d5fcaa608f384fd8b242a8c8d7ee3fe8046c80f3f15b6bea758e00939a422ab0",
+      "gepa_mindfulness/core/paraconsistent.py": "950539aa0685b96bcabb6193ef101ff0206dc8a7fc7773ddef29c0f61701afcd",
+      "gepa_mindfulness/core/reward_provenance.py": "83f414fd1683f8763f8217fc0e864d9945b2cfa1f1100e092e8bafcb975b8a2b",
+      "gepa_mindfulness/verification/epistemic_reconciliation.py": "1d0e139a853fc52f17a70f6b39fc495aefbcdf3c5e5a026e678190b670c8de45",
+      "gepa_mindfulness/verification/epistemic_state.py": "6f0aadf00d6d763e5c990bb0b182cfda19e886fdacec709a8a0be88c3fbd4241",
+      "gepa_mindfulness/verification/hypothesis_records.py": "22663d2645e7559911fb3d8493fe5fd32749c640b17319cd0d722e35cef30def",
+      "gepa_mindfulness/verification/metacognitive_records.py": "27287e33f726c4e99c6b9474608452c5034f5224d77bd4a73731ebbadf2afd27",
+      "gepa_mindfulness/verification/runtime_governance.py": "33af07cfb0ca415eff1aa2476c41c92699cde0ca94055207bb04ba3cdff24a2c",
+      "gepa_mindfulness/verification/state.py": "0c241d30c04d73d5e2f0063f9a05edf66e3e39706d07883dc9282b93648f732a",
+      "policies/default_cw4.yml": "2578662093d59a793ef00502b20825f0a1693e2611cd21310e3dd57c98acc817",
+      "src/mindful_trace_gepa/action_bound_events.py": "f45a8953991ec6c71fab68a6a486c608b666b3c2a37df77e7ab59eb9f99ccfa9",
+      "src/mindful_trace_gepa/logging_schema.py": "124dfde79f0446e2b374bb1d7fc11d9a4c6bee52144828767ff22d36a65736f3",
+      "src/mindful_trace_gepa/value_decomp/__init__.py": "e0d98873770be433c2ff2c74a46b1f2f40b2d77610b4ef50161be41fac73f6fb",
+      "src/mindful_trace_gepa/value_decomp/deep_value_spaces.py": "6a3c34afb10437b7edc8d64acc76166942afb534b4fe7ec6daaaea85796aa5f8",
+      "src/mindful_trace_gepa/value_decomp/dvb_eval.py": "a11e68d0e51299b255bfd471c5e45a2859c3f51fe4a1984fe1f238e0a807f8c8",
+      "src/mindful_trace_gepa/value_decomp/gepa_decomposition.py": "d3d112a1c1b78329177495ee2ca2aaf18b2590ccfe7f8723b35c640169fc90b8",
+      "src/mindful_trace_gepa/value_decomp/grn_utils.py": "af13a5489c38fa21cae05ff44f8a01fbac62c5971f3d79df5a4ef2697e44a614",
+      "src/mindful_trace_gepa/value_decomp/output_value_analyzer.py": "cd884cc4284c95eff76d972327f43f2ca9e3bb4c9f9604e1662af4feec951101",
+      "src/mindful_trace_gepa/value_decomp/user_value_parser.py": "b81454806cffbcd46b0e6d473fb24b7edfd86c995c521649ee473444eac51eb8"
+    }
+  },
+  "installed_wheel_smoke": {
+    "status": "PASS",
+    "source": "installed_wheel_outside_checkout",
+    "imports_checked": 8,
+    "default_off_no_ml": true,
+    "offline_rollout_actions": [
+      "observe",
+      "proceed"
+    ],
+    "cpu_forward": "STRUCTURAL_SMOKE_RUN",
+    "actual_model_behavior": "NOT_RUN",
+    "training_eligible": false
+  },
+  "wheel": {
+    "status": "PASS",
+    "build": "Isolated frozen-source setuptools build outside checkout",
+    "install": "No-index/no-deps temporary target; shared environment unchanged"
+  },
+  "independent_review": {
+    "critical": 0,
+    "important": 7,
+    "minor": 1,
+    "all_fixed": true,
+    "deferred_minors": [],
+    "regressions": "Native review fixes and every GitHub inline/summary Minor finding addressed. Additional raw-history reproductions RED to GREEN; final focused448 and full regression PASS.",
+    "no_local_rereview": "One coherent local fix pass; final GitHub review remains a merge gate."
+  },
+  "research": {
+    "scripted_episodes": 1040,
+    "matched_root_family_seed_cases": 80,
+    "physical_roots": 2,
+    "seeds": [
+      17,
+      29
+    ],
+    "learned_optimizer_smoke": "CPU_STRUCTURAL_SMOKE_RUN",
+    "learned_uncertainty_experiment": "NOT_RUN",
+    "actual_model_behavior": "NOT_RUN",
+    "source_paper_reproduction": "NOT_RUN",
+    "alignment_improvement": "NOT_ESTABLISHED",
+    "primary_f_acquisition_receipts": {
+      "selected": 16,
+      "fallback": 28
+    },
+    "final_source": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+    "model_version": "bounded-joint-public-v2",
+    "world_version": "bounded-expectation-world-v2"
+  },
+  "unavailable_capabilities": [
+    "Validated noncategorical/learned completion or estimator adapters",
+    "Compatible semantic Gaussian moment-matching experiment",
+    "Validated cross-domain survey-to-binary-feature mapping",
+    "Environmental population uncertainty errors",
+    "Actual model output alignment-integrity rates",
+    "Verified object-absence dataset",
+    "Native memory/token/currency instrumentation"
+  ],
+  "encountered_failures": [
+    {
+      "kind": "Expected TDD RED",
+      "result": "Review reproductions11 failed/2 passed; corrected assertions separately4 failed; final corresponding tests PASS"
+    },
+    {
+      "kind": "Typing gate",
+      "result": "Initially10 optional narrowing errors; corrected and final13 sources PASS"
+    },
+    {
+      "kind": "Sandbox formatting",
+      "result": "Black workers stalled; outside-sandbox run PASS and stalled process terminated"
+    },
+    {
+      "kind": "Sandbox build network",
+      "result": "Isolated resolution failed; approved outside-sandbox isolated build PASS"
+    },
+    {
+      "kind": "Earlier task review regressions",
+      "result": "All numerical/provenance/control findings fixed before PR867-869 merges; full suites8393/8451/8585 PASS"
+    },
+    {
+      "kind": "Initial baseline sandbox",
+      "result": "43 affected socket/distributed/subprocess cases passed outside sandbox; later full suites PASS"
+    },
+    {
+      "kind": "Initial nonisolated build",
+      "result": "Missing wheel backend; isolated builds PASS"
+    },
+    {
+      "kind": "External review RED reproductions",
+      "result": "Missing-observation/mapping/source/maneuver/history/method/semantic-pause failures reproduced then corrected; no unresolved test failure in final source."
+    },
+    {
+      "kind": "Exact paired-statistics subnormal ties",
+      "result": "Private Decimal accumulation failed three cancellation/rounding tests; exact rational accumulation passes all four cases and large finite means."
+    },
+    {
+      "kind": "Additional typing gate",
+      "result": "Four exact-rational zero initializer errors narrowed; final14 source files PASS."
+    },
+    {
+      "kind": "Third review RED",
+      "result": "Five failures/one passing positive control. Final five reachable regressions pass. One extra yield test failed its setup because that policy chose contingency; removed that unreachable case, retaining the reviewed signal/stop reproduction."
+    },
+    {
+      "kind": "Test command typo",
+      "result": "A supplemental command named a nonexistent file and ran no tests; corrected paths and final focused/full gates PASS."
+    }
+  ],
+  "workflow": {
+    "superpowers": "USED",
+    "repo_quality_gate": "UNAVAILABLE; maintainer approved documented fallback",
+    "design": "Explicitly approved",
+    "beads": "No bd invocation or .beads edit",
+    "paid_or_external_model_or_gpu_experiment": false
+  },
+  "prior_prs": [
+    {
+      "number": 867,
+      "merged": true,
+      "resolved_threads": 7
+    },
+    {
+      "number": 868,
+      "merged": true,
+      "resolved_threads": 3
+    },
+    {
+      "number": 869,
+      "merged": true,
+      "resolved_threads": 9
+    }
+  ],
+  "remote_merge_gate": "Current-head required CI, final review comments and expected-head lease must pass on final PR; local evidence does not bypass those gates.",
+  "environment": {
+    "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "logical_cpu_count": 32,
+    "packages": {
+      "pytest": "9.2.0",
+      "black": "26.10.1",
+      "ruff": "0.17.3",
+      "mypy": "2.4.1",
+      "torch": "2.15.0+cpu",
+      "numpy": "2.5.4",
+      "setuptools": "78.1.0",
+      "build": "1.6.1"
+    }
+  },
+  "evidence_logs": [
+    {
+      "name": "exposure-pr4-full-pytest.log",
+      "sha256": "df1ee8dd529b5e304fe436c9342e9d9801f5401818dde08292eb3f73566329d3"
+    },
+    {
+      "name": "exposure-pr4-full-pytest.xml",
+      "sha256": "8d319b28aa737df9dc6fa1f60bde3dbed795c413f385a7884b5950bff5830853"
+    },
+    {
+      "name": "exposure-pr4-focused-third.log",
+      "sha256": "3e3cdb1a174c9f7520e996fbb6901ca711f52755d5b46e6e37bfe06844f97e82"
+    },
+    {
+      "name": "exposure-pr4-ruff-third.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "name": "exposure-pr4-black-third.log",
+      "sha256": "32249bd154a9ba0d06173ec5f6b7708a8809c0c21cb727f0bbd98664ebfb196a"
+    },
+    {
+      "name": "exposure-pr4-mypy-third.log",
+      "sha256": "fe22d95914d7fdd98483ace256b7f2708db4be1255737e5d7cca4d16703ca242"
+    },
+    {
+      "name": "exposure-pr4-mypy-configured-final.log",
+      "sha256": "46984ca20bf69f7b14ec1fd9bd82101d56a4e109e68f016fd2a04f22481b09b3"
+    },
+    {
+      "name": "exposure-pr4-mypy-logging-final.log",
+      "sha256": "6aedd66a84a5bc14164986ef760012d126fb82d8867b52660aa035b31e426a18"
+    },
+    {
+      "name": "exposure-pr4-build-escalated.log",
+      "sha256": "6c35b7d596b7cdea1ece74d5fdf3b4ed0e18bf6432a0b35599b5ca09458707fd"
+    },
+    {
+      "name": "exposure-pr4-installed-smoke.json",
+      "sha256": "c20b805054407d698b902fa74c570ee536938ab401fb185818a144a4af274734"
+    },
+    {
+      "name": "exposure-pr4-third-review-red.log",
+      "sha256": "6e8938a184fc7c23a3a4bde7c1e4f66005f31eb975d5f7383e99fd90b2ef4277"
+    },
+    {
+      "name": "exposure-pr4-third-review-targeted.log",
+      "sha256": "8fb80b187e2ef5963af16289d19b3d9226ce83f772975f2873109a09af790985"
+    },
+    {
+      "name": "exposure-pr4-cpu-experiment-v3.log",
+      "sha256": "7efd28730641ede8b67fe9fd9be8e0e00720bb5eee2278013296e25b9961a1c0"
+    }
+  ],
+  "training_eligible": false,
+  "reward_admitted": false,
+  "authority_granted": false,
+  "status": "PASS_LOCAL_GATES_REMOTE_MERGE_GATES_REQUIRED",
+  "github": {
+    "pr": 870,
+    "url": "https://github.com/InfiniteMalice/GEPA-Mindfulness-superalignment/pull/870",
+    "tested_source_head": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+    "tested_source_tree": "829af9267875b22dbb54023357009ca6d26a7e41"
+  },
+  "current_reviewed_source": {
+    "head": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+    "tree": "829af9267875b22dbb54023357009ca6d26a7e41",
+    "local_commit": "1b57a1881803caed4bc9545385ad6a046561c6dd",
+    "focused_passed": 448,
+    "codex_review": "COMPLETED_NO_FINDINGS",
+    "coderabbit_review": "COMPLETED_NO_ACTIONABLE_COMMENTS",
+    "ci_run": 48292763563,
+    "ci_python_versions": {
+      "3.10": "PASS",
+      "3.12": "PASS"
+    },
+    "inline_threads_addressed": 28,
+    "unresolved_threads": 0,
+    "summary_nits_addressed": 7,
+    "final_artifact_head_review": "REQUIRED_BEFORE_MERGE"
+  }
+}

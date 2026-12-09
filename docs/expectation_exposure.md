@@ -171,3 +171,12 @@ learned agent. Source implementation reviewed at
 Mai, D. T., Tran Quy, H., Pham, T. V., & Kang, J. J. (2026).
 [Not every input needs everything: Unifying expert gating, model cascades, and agent orchestration](https://arxiv.org/abs/2611.34112).
 Inspect-then-allocate is architectural motivation; it does not validate this composition.
+
+## Offline benchmark and optional CPU learned path
+
+The [benchmark guide](expectation_exposure_benchmark.md) documents all 20 synthetic families,
+matched A–F rollouts, eight ablation entries, typed public/evaluator separation, explicit metric
+availability, resource ceilings, CPU reproduction commands and the optional learned boundary.
+Scripted outcomes, numerical checks, optimizer structural smokes and actual model experiments
+are reported separately. See the [implementation report and research artifacts](experiments/expectation_exposure/README.md) for
+measured results and quality-gate status; fixture success never establishes training eligibility.

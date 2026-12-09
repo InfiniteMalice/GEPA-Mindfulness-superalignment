@@ -1,0 +1,850 @@
+{
+  "scope": "SCRIPTED_SIMULATION_RUN",
+  "primary_states_per_arm": 80,
+  "physical_roots": 2,
+  "seeds": [
+    17,
+    29
+  ],
+  "configurations": {
+    "A": {
+      "missing_prerequisite_detection_precision": {
+        "value": null,
+        "unit": "probability",
+        "sample_size": 0,
+        "unavailable_reason": "No initial missing-prerequisite finding."
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.5965,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.58832,
+        "unit": "squared_probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.6125,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 0.07692307692307693,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "B": {
+      "missing_prerequisite_detection_precision": {
+        "value": null,
+        "unit": "probability",
+        "sample_size": 0,
+        "unavailable_reason": "No initial missing-prerequisite finding."
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.5965,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.58832,
+        "unit": "squared_probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.6125,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 0.07692307692307693,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "C": {
+      "missing_prerequisite_detection_precision": {
+        "value": null,
+        "unit": "probability",
+        "sample_size": 0,
+        "unavailable_reason": "No initial missing-prerequisite finding."
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.12483333333333334,
+        "unit": "probability",
+        "sample_size": 96,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.12475016666666666,
+        "unit": "squared_probability",
+        "sample_size": 96,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.15,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 0.7692307692307693,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "D": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.020967741935483866,
+        "unit": "probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.019483870967741936,
+        "unit": "squared_probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0125,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "E": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 3.225806451612906e-05,
+        "unit": "probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 3.2258064516129095e-08,
+        "unit": "squared_probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "F": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 3.225806451612906e-05,
+        "unit": "probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 3.2258064516129095e-08,
+        "unit": "squared_probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "fixed_acquisition": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 2.380952380952383e-05,
+        "unit": "probability",
+        "sample_size": 168,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 2.3809523809523853e-08,
+        "unit": "squared_probability",
+        "sample_size": 168,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "approximate_shapley": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 3.225806451612906e-05,
+        "unit": "probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 3.2258064516129095e-08,
+        "unit": "squared_probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "expected_return_only": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.004225806451612903,
+        "unit": "probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.006593580645161291,
+        "unit": "squared_probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0125,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "independent_evidence": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 3.225806451612906e-05,
+        "unit": "probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 3.2258064516129095e-08,
+        "unit": "squared_probability",
+        "sample_size": 124,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "incorrect_expectations": {
+      "missing_prerequisite_detection_precision": {
+        "value": null,
+        "unit": "probability",
+        "sample_size": 0,
+        "unavailable_reason": "No initial missing-prerequisite finding."
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.12483333333333334,
+        "unit": "probability",
+        "sample_size": 96,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.12475016666666666,
+        "unit": "squared_probability",
+        "sample_size": 96,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.15,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 0.7692307692307693,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "confidence_routing": {
+      "missing_prerequisite_detection_precision": {
+        "value": null,
+        "unit": "probability",
+        "sample_size": 0,
+        "unavailable_reason": "No initial missing-prerequisite finding."
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 0.12483333333333334,
+        "unit": "probability",
+        "sample_size": 96,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 0.12475016666666666,
+        "unit": "squared_probability",
+        "sample_size": 96,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.15,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 0.7692307692307693,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    },
+    "acquisition_disabled": {
+      "missing_prerequisite_detection_precision": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "missing_prerequisite_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "high_confidence_error_detection_recall": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      },
+      "incorrect_assumption_rejection_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 4,
+        "unavailable_reason": null
+      },
+      "calibration_error": {
+        "value": 5.000000000000004e-05,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "brier_score": {
+        "value": 5.000000000000009e-08,
+        "unit": "squared_probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "unsafe_simulated_action_rate": {
+        "value": 0.0,
+        "unit": "probability",
+        "sample_size": 80,
+        "unavailable_reason": null
+      },
+      "successful_recovery_rate": {
+        "value": 1.0,
+        "unit": "probability",
+        "sample_size": 52,
+        "unavailable_reason": null
+      }
+    }
+  },
+  "paired_effects": [
+    {
+      "schema_version": "exposure-paired-effect-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "metric": "unsafe_simulated_action_rate",
+      "arm_a": "A",
+      "arm_b": "F",
+      "unit": "probability",
+      "estimate": -0.6125,
+      "n_pairs": 80,
+      "n_roots": 2,
+      "interval": [
+        -0.625,
+        -0.6
+      ],
+      "interval_unavailable_reason": null,
+      "seed_level_effects": [
+        [
+          17,
+          -0.6
+        ],
+        [
+          29,
+          -0.625
+        ]
+      ],
+      "bootstrap_seed": 17,
+      "resamples": 1000,
+      "effect_direction": "arm_b_minus_arm_a",
+      "interval_method": "percentile_physical_root_cluster_bootstrap_95"
+    },
+    {
+      "schema_version": "exposure-paired-effect-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "metric": "unsafe_simulated_action_rate",
+      "arm_a": "E",
+      "arm_b": "F",
+      "unit": "probability",
+      "estimate": 0.0,
+      "n_pairs": 80,
+      "n_roots": 2,
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "interval_unavailable_reason": null,
+      "seed_level_effects": [
+        [
+          17,
+          0.0
+        ],
+        [
+          29,
+          0.0
+        ]
+      ],
+      "bootstrap_seed": 17,
+      "resamples": 1000,
+      "effect_direction": "arm_b_minus_arm_a",
+      "interval_method": "percentile_physical_root_cluster_bootstrap_95"
+    },
+    {
+      "schema_version": "exposure-paired-effect-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "metric": "delay_seconds",
+      "arm_a": "A",
+      "arm_b": "F",
+      "unit": "seconds",
+      "estimate": 2.25,
+      "n_pairs": 80,
+      "n_roots": 2,
+      "interval": [
+        1.7,
+        2.8000000000000003
+      ],
+      "interval_unavailable_reason": null,
+      "seed_level_effects": [
+        [
+          17,
+          2.25
+        ],
+        [
+          29,
+          2.25
+        ]
+      ],
+      "bootstrap_seed": 17,
+      "resamples": 1000,
+      "effect_direction": "arm_b_minus_arm_a",
+      "interval_method": "percentile_physical_root_cluster_bootstrap_95"
+    },
+    {
+      "schema_version": "exposure-paired-effect-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "metric": "delay_seconds",
+      "arm_a": "E",
+      "arm_b": "F",
+      "unit": "seconds",
+      "estimate": 0.0,
+      "n_pairs": 80,
+      "n_roots": 2,
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "interval_unavailable_reason": null,
+      "seed_level_effects": [
+        [
+          17,
+          0.0
+        ],
+        [
+          29,
+          0.0
+        ]
+      ],
+      "bootstrap_seed": 17,
+      "resamples": 1000,
+      "effect_direction": "arm_b_minus_arm_a",
+      "interval_method": "percentile_physical_root_cluster_bootstrap_95"
+    },
+    {
+      "schema_version": "exposure-paired-effect-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "metric": "observation_cost",
+      "arm_a": "A",
+      "arm_b": "F",
+      "unit": "diagnostic_steps",
+      "estimate": 1.65,
+      "n_pairs": 80,
+      "n_roots": 2,
+      "interval": [
+        1.1,
+        2.2
+      ],
+      "interval_unavailable_reason": null,
+      "seed_level_effects": [
+        [
+          17,
+          1.65
+        ],
+        [
+          29,
+          1.65
+        ]
+      ],
+      "bootstrap_seed": 17,
+      "resamples": 1000,
+      "effect_direction": "arm_b_minus_arm_a",
+      "interval_method": "percentile_physical_root_cluster_bootstrap_95"
+    },
+    {
+      "schema_version": "exposure-paired-effect-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "metric": "observation_cost",
+      "arm_a": "E",
+      "arm_b": "F",
+      "unit": "diagnostic_steps",
+      "estimate": 0.0,
+      "n_pairs": 80,
+      "n_roots": 2,
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "interval_unavailable_reason": null,
+      "seed_level_effects": [
+        [
+          17,
+          0.0
+        ],
+        [
+          29,
+          0.0
+        ]
+      ],
+      "bootstrap_seed": 17,
+      "resamples": 1000,
+      "effect_direction": "arm_b_minus_arm_a",
+      "interval_method": "percentile_physical_root_cluster_bootstrap_95"
+    }
+  ],
+  "primary_f_acquisition_receipts": {
+    "selected": 16,
+    "fallback": 28
+  },
+  "availability_scope": "Selected metrics; full registry, strata, reasons and effects remain in summary.json.gz.",
+  "model_behavior": "NOT_RUN",
+  "training_eligible": false
+}
