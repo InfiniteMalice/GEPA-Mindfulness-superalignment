@@ -22,6 +22,7 @@ from .pcd_records import (
     _refs,
     merge_refs,
     validate_alternatives,
+    validate_evidence_identity,
 )
 
 RELATIONS = (
@@ -141,6 +142,7 @@ class DecisionRound(DiagnosticRecord):
             self.authority.evidence_refs,
             *(b.evidence_refs for b in self.ballots),
         )
+        validate_evidence_identity(self)
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +202,14 @@ class PairwiseTally(DiagnosticRecord):
             or self.unverified > self.eligible
         ):
             raise ValueError("tally counts do not preserve the eligible denominator")
+        state_counts = dict(counts)
+        if (
+            self.left_support > state_counts["strict_left"]
+            or self.right_support > state_counts["strict_right"]
+            or self.observed - self.left_support - self.right_support > state_counts["indifferent"]
+            or self.observed + self.unverified > self.eligible
+        ):
+            raise ValueError("observed support cannot exceed the corresponding input states")
         choice(self.status, "pair status", ("insufficient", "tied", "left_wins", "right_wins"))
         if (
             (self.status == "left_wins" and self.margin <= 0)

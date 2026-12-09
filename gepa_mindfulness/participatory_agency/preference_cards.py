@@ -48,6 +48,7 @@ class PropertyCard(DiagnosticRecord):
     formal_assumptions: tuple[str, ...]
     empirical_support: tuple[str, ...]
     known_counterexamples: tuple[str, ...]
+    counterexample_reference_config: ResolutionConfig
     participation_requirements: tuple[str, ...]
     rights_authority_assumptions: tuple[str, ...]
     computational_cost: str
@@ -57,11 +58,17 @@ class PropertyCard(DiagnosticRecord):
     schema_version = "preference-property-card-v1"
     restorers = {
         "config": ResolutionConfig.from_dict,
+        "counterexample_reference_config": ResolutionConfig.from_dict,
         "claims": lambda v: restore_records(v, PropertyClaim),
     }
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "config", _one(self.config, ResolutionConfig))
+        object.__setattr__(
+            self,
+            "counterexample_reference_config",
+            _one(self.counterexample_reference_config, ResolutionConfig),
+        )
         object.__setattr__(self, "claims", _records(self.claims, PropertyClaim))
         for name in (
             "card_id",
@@ -110,8 +117,8 @@ def property_card(config: ResolutionConfig, *, enabled: bool = False) -> Propert
     tested = PropertyClaim(
         "anonymity_and_finite_non_dictatorship",
         "tested_finite_domain",
-        "Generated three-alternative/two-voter profiles test actual resolver anonymity and guards; "
-        "separate complete-domain diagnostics distinguish fixed dictatorship and decisiveness",
+        "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship "
+        "tests cover the single-round baseline on three alternatives and two voters",
         assumptions,
         ("tests/test_preference_resolution.py", "tests/test_preference_diagnostics.py"),
     )
@@ -123,9 +130,11 @@ def property_card(config: ResolutionConfig, *, enabled: bool = False) -> Propert
         "exhaustion returns all survivors without partial-enumeration claims",
     }
     examples = (
-        "Single-round baseline: orders bac,bac,cba,cba select a,b,c; adding abc makes b the "
-        "strict winner and removes a, violating positive involvement for a",
-        "The same baseline profile cannot make a the sole choice by adding one voter: "
+        "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba "
+        "select a,b,c; adding abc makes b the strict winner and removes a, violating positive "
+        "involvement for a; this is not a claim about custom thresholds or other methods",
+        "Reference configuration only: the same profile cannot make a the sole choice by "
+        "adding one voter: "
         "all four original voters prefer b over a",
         "Comparison methods have no imported full-ranking theorem for "
         "partial-input/quorum semantics",
@@ -156,6 +165,7 @@ def property_card(config: ResolutionConfig, *, enabled: bool = False) -> Propert
         assumptions,
         ("Deterministic synthetic tests only; independent held-out model performance unavailable",),
         examples,
+        ResolutionConfig(),
         (
             "Observed = sufficiently evidenced strict preference or explicit indifference",
             "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",

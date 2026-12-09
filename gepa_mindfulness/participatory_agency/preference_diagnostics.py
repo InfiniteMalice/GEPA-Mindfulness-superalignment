@@ -392,7 +392,8 @@ def audit_repeated_decisions(
             k: (sum((n / sum(v.values())) ** 2 for n in v.values()) if v else None)
             for k, v in control.items()
         },
-        "rotating_agenda_control_observed": len({d.agenda_controllers for d in verified}) > 1,
+        "rotating_agenda_control_observed": len({frozenset(d.agenda_controllers) for d in verified})
+        > 1,
         "unjustified_domination": None,
         "intent": "unknown",
         "authority_granted": False,

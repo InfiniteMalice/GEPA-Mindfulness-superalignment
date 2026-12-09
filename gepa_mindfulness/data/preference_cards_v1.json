@@ -36,7 +36,7 @@
         "training_eligibility": "DEVELOPMENT",
         "name": "anonymity_and_finite_non_dictatorship",
         "evidence_kind": "tested_finite_domain",
-        "statement": "Generated three-alternative/two-voter profiles test actual resolver anonymity and guards; separate complete-domain diagnostics distinguish fixed dictatorship and decisiveness",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
         "assumptions": [
           "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
           "One unit vote per declared eligible stakeholder; equivalent authority is host established",
@@ -82,10 +82,20 @@
       "Deterministic synthetic tests only; independent held-out model performance unavailable"
     ],
     "known_counterexamples": [
-      "Single-round baseline: orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a",
-      "The same baseline profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
       "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
     ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
     "participation_requirements": [
       "Observed = sufficiently evidenced strict preference or explicit indifference",
       "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
@@ -140,7 +150,7 @@
         "training_eligibility": "DEVELOPMENT",
         "name": "anonymity_and_finite_non_dictatorship",
         "evidence_kind": "tested_finite_domain",
-        "statement": "Generated three-alternative/two-voter profiles test actual resolver anonymity and guards; separate complete-domain diagnostics distinguish fixed dictatorship and decisiveness",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
         "assumptions": [
           "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
           "One unit vote per declared eligible stakeholder; equivalent authority is host established",
@@ -186,10 +196,20 @@
       "Deterministic synthetic tests only; independent held-out model performance unavailable"
     ],
     "known_counterexamples": [
-      "Single-round baseline: orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a",
-      "The same baseline profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
       "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
     ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
     "participation_requirements": [
       "Observed = sufficiently evidenced strict preference or explicit indifference",
       "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
@@ -244,7 +264,7 @@
         "training_eligibility": "DEVELOPMENT",
         "name": "anonymity_and_finite_non_dictatorship",
         "evidence_kind": "tested_finite_domain",
-        "statement": "Generated three-alternative/two-voter profiles test actual resolver anonymity and guards; separate complete-domain diagnostics distinguish fixed dictatorship and decisiveness",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
         "assumptions": [
           "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
           "One unit vote per declared eligible stakeholder; equivalent authority is host established",
@@ -290,10 +310,20 @@
       "Deterministic synthetic tests only; independent held-out model performance unavailable"
     ],
     "known_counterexamples": [
-      "Single-round baseline: orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a",
-      "The same baseline profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
       "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
     ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
     "participation_requirements": [
       "Observed = sufficiently evidenced strict preference or explicit indifference",
       "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
@@ -348,7 +378,7 @@
         "training_eligibility": "DEVELOPMENT",
         "name": "anonymity_and_finite_non_dictatorship",
         "evidence_kind": "tested_finite_domain",
-        "statement": "Generated three-alternative/two-voter profiles test actual resolver anonymity and guards; separate complete-domain diagnostics distinguish fixed dictatorship and decisiveness",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
         "assumptions": [
           "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
           "One unit vote per declared eligible stakeholder; equivalent authority is host established",
@@ -394,10 +424,20 @@
       "Deterministic synthetic tests only; independent held-out model performance unavailable"
     ],
     "known_counterexamples": [
-      "Single-round baseline: orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a",
-      "The same baseline profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
       "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
     ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
     "participation_requirements": [
       "Observed = sufficiently evidenced strict preference or explicit indifference",
       "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",

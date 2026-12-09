@@ -190,3 +190,11 @@ https://doi.org/10.1007/s11127-023-01042-3
 Tideman, T. N. (1987). Independence of clones as a criterion for voting rules.
 *Social Choice and Welfare, 4*, 185–206. https://doi.org/10.1007/BF00433944
 (Ranked Pairs method checked through Holliday and Pacuit's primary exposition, Appendix C.1.)
+
+Property-card counterexamples bind `counterexample_reference_config`, the default single-round
+settings. They are reference examples, not measured results for custom thresholds or other methods.
+Property reports count transformations as opportunities. If a base callback fails, responsiveness
+retains all known ballot-revision opportunities as missing; outcome-dependent eligibility remains
+unknown in `unknown_eligibility_profiles`. `missing_base_profiles` counts unavailable base profiles
+separately. Exhaustive non-dictatorship tests cover the single-round baseline; four-method generated
+tests cover resolver guards and identity permutations.

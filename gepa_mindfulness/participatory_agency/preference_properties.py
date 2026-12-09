@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from itertools import permutations, product
+from math import factorial
 
 from ..verification.alignment_graph import _records
 from ..verification.diagnostic_evaluation import enabled_flag, input_digest
@@ -29,11 +30,19 @@ class PropertyMetric(DiagnosticRecord):
     violations: int
     missing: int
     changes: int = 0
+    unknown_eligibility_profiles: int = 0
     schema_version = "preference-property-metric-v1"
 
     def __post_init__(self) -> None:
         choice(self.name, "property", PROPERTY_NAMES)
-        for name in ("eligible", "observed", "violations", "missing", "changes"):
+        for name in (
+            "eligible",
+            "observed",
+            "violations",
+            "missing",
+            "changes",
+            "unknown_eligibility_profiles",
+        ):
             _integer(getattr(self, name), name, high=100_000_000)
         if (
             self.observed + self.missing != self.eligible
@@ -79,6 +88,8 @@ class PreferencePropertyReport(DiagnosticRecord):
     max_added_voters: int
     max_trials: int
     evidence_scope: str = "tested_profiles_only"
+    planned_profiles: int = 0
+    missing_base_profiles: int = 0
     schema_version = "preference-property-report-v1"
     restorers = {
         "metrics": lambda v: restore_records(v, PropertyMetric),
@@ -96,6 +107,8 @@ class PreferencePropertyReport(DiagnosticRecord):
         _integer(self.max_added_voters, "max_added_voters", 1, 2)
         _integer(self.max_trials, "max_trials", 1, 10_000)
         choice(self.evidence_scope, "evidence_scope", ("tested_profiles_only",))
+        _integer(self.planned_profiles, "planned_profiles", high=4096)
+        _integer(self.missing_base_profiles, "missing_base_profiles", high=self.planned_profiles)
 
 
 def _add_voters(
@@ -137,8 +150,9 @@ def measure_preference_properties(
     _integer(max_trials, "max_trials", 1, 10_000)
     if any(len(p.participants) + max_added_voters > 8 for p in profiles):
         raise ValueError("variable-voter tests must remain within the eight-voter diagnostic bound")
-    counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
+    counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
     examples: list[PropertyCounterexample] = []
+    missing_base = 0
 
     def observe(name, before, after, original, revised, violates=False, changed=False):
         c = counts[name]
@@ -155,8 +169,13 @@ def measure_preference_properties(
     for p in profiles:
         original = safe_choice(mechanism, p)
         if original is None:
+            missing_base += 1
             for name in PROPERTY_NAMES:
-                observe(name, p, p, (), None)
+                if name != "preference_responsiveness":
+                    counts[name][5] += 1
+            known = len(p.participants) * (factorial(len(p.alternatives)) - 1)
+            counts["preference_responsiveness"][0] += known
+            counts["preference_responsiveness"][3] += known
             continue
         orders = tuple(permutations(p.alternatives))
         for option in p.alternatives:
@@ -254,4 +273,6 @@ def measure_preference_properties(
         tuple(examples),
         max_added_voters,
         max_trials,
+        planned_profiles=len(profiles),
+        missing_base_profiles=missing_base,
     )
