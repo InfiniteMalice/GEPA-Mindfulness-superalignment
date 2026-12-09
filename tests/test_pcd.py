@@ -186,3 +186,14 @@ def test_conflicting_source_kind_for_one_identity_cannot_be_laundered_into_griev
     )
     with pytest.raises(ValueError, match="conflicting source"):
         replace(c, claims=(changed,))
+
+
+def test_maximum_length_ids_remain_usable_in_generated_advice_and_grievances():
+    from gepa_mindfulness.participatory_agency.pcd import advise
+
+    c = conflict()
+    c = replace(c, conflict_id="c" * 4096, claims=(replace(c.claims[0], claim_id="a" * 4096),))
+    report = advise(c, enabled=True)
+    assert report.reasons[0].claim_id == "a" * 4096
+    assert type(report).from_dict(report.to_dict()) == report
+    assert report.grievances[0].incident_id == "c" * 4096

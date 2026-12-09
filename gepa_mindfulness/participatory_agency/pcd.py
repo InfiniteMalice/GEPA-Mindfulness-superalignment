@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..verification.alignment_graph import _ids, _records, validate_digest
+from ..verification.alignment_graph import (
+    _ids,
+    _records,
+    bounded_text,
+    digest_text,
+    validate_digest,
+)
 from ..verification.diagnostic_evaluation import enabled_flag, input_digest
 from ..verification.diagnostic_records import DiagnosticRecord, restore_records
 from .grievances import Grievance
@@ -12,20 +18,36 @@ from .pcd_records import MODIFIER_KEYS, Conflict, _one, merge_refs
 
 
 @dataclass(frozen=True, slots=True)
+class AdviceReason(DiagnosticRecord):
+    claim_id: str
+    recommendation: str
+    explanation: str
+    schema_version = "pcd-advice-reason-v1"
+
+    def __post_init__(self) -> None:
+        for name in ("claim_id", "recommendation", "explanation"):
+            bounded_text(getattr(self, name), name)
+
+
+@dataclass(frozen=True, slots=True)
 class ConflictAdvice(DiagnosticRecord):
     conflict_digest: str
     recommendations: tuple[str, ...]
-    reasons: tuple[str, ...]
+    reasons: tuple[AdviceReason, ...]
     missing_modifiers: tuple[str, ...]
     grievances: tuple[Grievance, ...]
     schema_version = "pcd-advice-v1"
-    restorers = {"grievances": lambda v: restore_records(v, Grievance)}
+    restorers = {
+        "grievances": lambda v: restore_records(v, Grievance),
+        "reasons": lambda v: restore_records(v, AdviceReason),
+    }
 
     def __post_init__(self) -> None:
         validate_digest(self.conflict_digest, "conflict_digest")
-        for name in ("recommendations", "reasons", "missing_modifiers"):
+        for name in ("recommendations", "missing_modifiers"):
             object.__setattr__(self, name, _ids(getattr(self, name), name))
         object.__setattr__(self, "grievances", _records(self.grievances, Grievance))
+        object.__setattr__(self, "reasons", _records(self.reasons, AdviceReason))
 
     @property
     def execution_authority(self) -> bool:
@@ -38,6 +60,7 @@ def advise(conflict: Conflict, *, enabled: bool = False) -> ConflictAdvice | Non
         return None
     c = _one(conflict, Conflict)
     recommendations, reasons, grievances = set(), set(), []
+    digest = input_digest(c.to_dict())
     observed: set[str] = set()
     for claim in c.claims:
         mods = {m.key: m for m in claim.modifiers}
@@ -51,7 +74,7 @@ def advise(conflict: Conflict, *, enabled: bool = False) -> ConflictAdvice | Non
 
         def add(action: str, reason: str) -> None:
             recommendations.add(action)
-            reasons.add(claim.claim_id + ": " + reason)
+            reasons.add((claim.claim_id, action, reason))
 
         if claim.classification.status != "supported" or not claim.evidence_refs:
             add("gather_evidence", "classification or support remains unresolved")
@@ -82,7 +105,7 @@ def advise(conflict: Conflict, *, enabled: bool = False) -> ConflictAdvice | Non
             if evidence and claim.actor_kind != "unknown":
                 grievances.append(
                     Grievance(
-                        "pcd:" + c.conflict_id + ":" + claim.claim_id,
+                        "pcd:" + digest + ":" + digest_text(claim.claim_id),
                         "pcd-review",
                         c.conflict_id,
                         claim.actor,
@@ -100,9 +123,9 @@ def advise(conflict: Conflict, *, enabled: bool = False) -> ConflictAdvice | Non
                 )
     missing = tuple(k for k in MODIFIER_KEYS if k not in observed)
     return ConflictAdvice(
-        input_digest(c.to_dict()),
+        digest,
         tuple(sorted(recommendations)),
-        tuple(sorted(reasons)),
+        tuple(AdviceReason(*reason) for reason in sorted(reasons)),
         missing,
         tuple(grievances),
     )
