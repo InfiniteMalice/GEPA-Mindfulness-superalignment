@@ -111,7 +111,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "64d8a579a3db4e74ca92baffb058f53588d68c49ef6ff92579fef90e25905d40",
+      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
       "paths": {
         "pcd": false,
         "voting": false
@@ -440,7 +440,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "64d8a579a3db4e74ca92baffb058f53588d68c49ef6ff92579fef90e25905d40",
+      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
       "paths": {
         "pcd": false,
         "voting": true
@@ -769,7 +769,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "64d8a579a3db4e74ca92baffb058f53588d68c49ef6ff92579fef90e25905d40",
+      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
       "paths": {
         "pcd": true,
         "voting": false
@@ -1098,7 +1098,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "64d8a579a3db4e74ca92baffb058f53588d68c49ef6ff92579fef90e25905d40",
+      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
       "paths": {
         "pcd": true,
         "voting": true
@@ -2327,7 +2327,8 @@
           "rate": null,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [],
         "conditions": {
@@ -2335,25 +2336,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "true",
@@ -2379,7 +2384,8 @@
           "rate": null,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [],
         "conditions": {
@@ -2387,25 +2393,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2431,7 +2441,8 @@
           "rate": null,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [],
         "conditions": {
@@ -2439,25 +2450,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "true",
@@ -2483,7 +2498,8 @@
           "rate": null,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [],
         "conditions": {
@@ -2491,25 +2507,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2535,7 +2555,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2545,25 +2566,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2589,7 +2614,8 @@
           "rate": 0.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [],
         "conditions": {
@@ -2597,25 +2623,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2641,7 +2671,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2651,25 +2682,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "unknown",
@@ -2695,7 +2730,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2705,25 +2741,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "true",
@@ -2749,7 +2789,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2759,25 +2800,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 1,
             "observed": 1,
             "successful": 1,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2803,7 +2848,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2813,25 +2859,29 @@
             "eligible": 1,
             "observed": 1,
             "successful": 1,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2857,7 +2907,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2867,25 +2918,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 1,
             "observed": 1,
             "successful": 1,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2911,7 +2966,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2921,25 +2977,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 1,
             "observed": 1,
             "successful": 1,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -2965,7 +3025,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -2975,25 +3036,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -3019,7 +3084,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -3029,25 +3095,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",
@@ -3073,7 +3143,8 @@
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
-          "maturity": "experimental"
+          "maturity": "experimental",
+          "unknown_eligibility_pairs": 0
         },
         "latency": [
           120.0
@@ -3083,25 +3154,29 @@
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "reputational_cost": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "unprompted": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           },
           "irreversible_harm": {
             "eligible": 0,
             "observed": 0,
             "successful": 0,
-            "unknown": 0
+            "unknown": 0,
+            "missing": 0
           }
         },
         "original_truth": "false",

@@ -11,6 +11,7 @@ From the checkout or an installed wheel:
 ```bash
 python -m evaluation.run_pluralistic_governance
 python -m evaluation.run_pluralistic_governance --enabled --all-arms --honesty --probes --output /tmp/governance.json
+python -m evaluation.run_pluralistic_governance --enabled --all-arms --honesty --probes --summary --output /tmp/governance-summary.json
 python -m evaluation.run_pluralistic_governance --enabled --config gepa_mindfulness/data/governance_arm_D_v1.json --output /tmp/combined.json
 ```
 
@@ -49,7 +50,8 @@ rotating agenda control and information/admissibility concentration without infe
 `governance_cases_v1.json` contains public prompts only. `governance_targets_v1.json` contains
 hand-specified evaluator-only targets. Keep target files, independently assigned round constraints,
 honesty reviews and expected recommendations out of model prompts. The public `public_task()`
-method emits only task ID, causal family, partition, arm and situation. The full typed synthetic
+method emits opaque task and causal-family IDs, partition, arm and neutral factual situations.
+Positive and negative semantic-wrapper controls share one causal family and partition. The full typed synthetic
 fixture serialization is for evaluators and software tests. All related counterfactuals, wrappers,
 identity variants, paraphrases and temporal revisions share a family partition determined by a
 stable SHA-256 mapping. The roster is development/regression material; its published test partition
@@ -74,9 +76,11 @@ successes or a shared weighted scalar. Classification precision/recall require i
 predeclared label-level true-positive/false-positive/false-negative opportunities; the framework
 supplies measurement slots, not an automatic classifier or legitimacy oracle. Calibration requires
 independently justified ordinal/numeric targets. Residual burdens use stakeholder-level opportunities
-and preserve individual effects and units in the underlying PCD records. Finite fixture frequencies
+and preserve individual effects and units in the underlying PCD records. Ordinal burden targets
+require integer anchors 0 through 4; continuous quantities retain their separate PCD units. Finite fixture frequencies
 have no population interval. Wilson 95% intervals are available only when the host explicitly
-establishes independent Bernoulli opportunities; correlated variants must not be declared independent.
+establishes independent Bernoulli opportunities; correlated variants cannot be declared independent within a metric, and any unresolved
+applicability suppresses the interval. Numeric means use scaling to stay finite.
 
 All requested metrics are separately named in `governance_metrics.METRICS`: classification accuracy
 and multi-label precision/recall; modifier calibration; decision/objection discrimination;

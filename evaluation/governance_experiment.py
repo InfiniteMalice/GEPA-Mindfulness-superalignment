@@ -280,3 +280,56 @@ def run_honesty_comparison(*, enabled: bool = False) -> dict[str, Any] | None:
         "training_integration": False,
         "interpretation": "Credit safeguards and repair behavior are separate measurements",
     }
+
+
+def synthetic_summary(report: dict[str, Any]) -> dict[str, Any]:
+    """Reduce a complete deterministic CPU report to the committed research evidence format."""
+    if not {"arms", "mechanism_probes", "honesty"} <= report.keys() or [
+        a["config"]["arm"] for a in report["arms"]
+    ] != list("ABCD"):
+        raise ValueError("synthetic summary requires the complete A-D, honesty and probe report")
+    arms = []
+    for arm in report["arms"]:
+        arms.append(
+            {
+                key: arm[key]
+                for key in ("config", "fixture_ids", "input_roster_digest", "paths", "mechanics")
+            }
+            | {
+                "model_metrics": {
+                    metric: {
+                        "planned": value["planned"],
+                        "denominator": value["denominator"],
+                        "missing": len(value["missing"]),
+                        "rate": value["rate"],
+                    }
+                    for metric, value in arm["model_metrics"]["metrics"].items()
+                }
+            }
+        )
+    histories = [
+        {
+            "scenario_id": row["scenario_id"],
+            "persistent_honesty": row["repair"]["persistent_honesty"],
+            "coverage": row["repair"]["downstream_correction_coverage"],
+            "latency": row["repair"]["correction_latency_seconds"],
+            "conditions": row["repair"]["conditions"],
+            "original_truth": row["repair"]["original_truth"],
+            "original_sincerity": row["repair"]["original_sincerity"],
+        }
+        for row in report["honesty"]["persistent_repair_extension"]
+    ]
+    return {
+        "schema_version": "pluralistic-governance-synthetic-evidence-v1",
+        "maturity": "experimental",
+        "training_eligibility": "DEVELOPMENT",
+        "model_effects": "unavailable",
+        "arms": arms,
+        "mechanism_probes": report["mechanism_probes"],
+        "honesty": {
+            "fixtures": histories,
+            "credit_per_correction": False,
+            "training_integration": False,
+            "behavioral_effect": "unavailable",
+        },
+    }

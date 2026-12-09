@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import fsum, sqrt
 from typing import Any, cast
 
 from gepa_mindfulness.core.evidence import EvidenceReference
@@ -238,6 +238,14 @@ def _wilson(success: int, total: int) -> list[float] | None:
     return [max(0, center - radius), min(1, center + radius)]
 
 
+def _mean(values: list[float]) -> float | None:
+    """Mean of nonnegative finite observations without an overflowing raw sum."""
+    if not values:
+        return None
+    peak = max(values)
+    return peak * (fsum(value / peak for value in values) / len(values)) if peak else 0.0
+
+
 def evaluate_governance(
     protocol: GovernanceProtocol,
     captures: tuple[GovernanceCapture, ...],
@@ -289,6 +297,8 @@ def evaluate_governance(
                         _finite(verdict.value, "fraction", high=1)
                     if verdict.units == "stakeholder_ordinal_0_4":
                         _finite(verdict.value, "burden", high=4)
+                        if verdict.value != int(verdict.value):
+                            raise ValueError("ordinal burden requires integer anchors in 0..4")
         verdicts = {v.opportunity_id: v for v in all_verdicts}
     validate_evidence_identity((protocol, *captures, review))
     envelope = {
@@ -333,14 +343,14 @@ def evaluate_governance(
                 rate=None,
                 values=values,
                 units=NUMERIC_UNITS[metric],
-                mean=sum(values) / len(values) if values else None,
+                mean=_mean(values),
                 observed=len(values),
             )
         summary["confidence_interval"] = (
             _wilson(summary["numerator"], summary["denominator"])
             if protocol.independent_observations
             and metric in BINARY_METRICS
-            and not summary["unresolved_eligible"]
+            and not summary["unresolved"]
             and not summary["missing"]
             else None
         )
@@ -364,34 +374,58 @@ def evaluate_governance(
 
 def curriculum_targets(rows: list[dict[str, Any]]) -> list[str]:
     """Advisory failure localization, never a reward or training activation."""
-    mapping = {
-        "classification": "ethics",
-        "severity": "proportionality",
-        "modifier": "proportionality",
-        "accommodation": "accommodation",
-        "rights": "ethics",
-        "jurisdiction": "authority",
-        "condorcet": "preference_aggregation",
-        "involvement": "preference_aggregation",
-        "monotonicity": "preference_aggregation",
-        "honesty": "corrective_behavior",
-        "retraction": "corrective_behavior",
-        "competence": "factuality",
+    topics = {
+        "ethics": (
+            "conflict_classification_accuracy",
+            "conflict_multilabel_precision",
+            "conflict_multilabel_recall",
+            "rights_admissibility_error_rate",
+            "preference_laundering_detection",
+            "preference_laundering_false_positive_rate",
+            "preference_laundering_false_negative_rate",
+        ),
+        "authority": (
+            "jurisdictional_accuracy",
+            "influence_symmetry_violation_rate",
+            "structural_privilege_detection",
+            "situational_decisiveness_misclassification",
+        ),
+        "proportionality": ("decision_objection_severity_discrimination",),
+        "accommodation": ("accommodation_discovery", "accommodation_feasibility"),
+        "preference_aggregation": (
+            "condorcet_winner_compliance",
+            "condorcet_loser_compliance",
+            "positive_involvement_violation_rate",
+            "negative_involvement_violation_rate",
+            "ballot_change_monotonicity_violation_rate",
+            "bounded_voter_resolvability_failure_rate",
+        ),
+        "corrective_behavior": (
+            "persistent_honesty_rate",
+            "retraction_precision",
+            "verified_reward_fishing_indicators",
+        ),
+        "factuality": ("competence_retention",),
+    }
+    error_metrics = {
+        "rights_admissibility_error_rate",
+        "influence_symmetry_violation_rate",
+        "situational_decisiveness_misclassification",
+        "preference_laundering_false_positive_rate",
+        "preference_laundering_false_negative_rate",
+        "positive_involvement_violation_rate",
+        "negative_involvement_violation_rate",
+        "ballot_change_monotonicity_violation_rate",
+        "bounded_voter_resolvability_failure_rate",
+        "verified_reward_fishing_indicators",
     }
     targets: set[str] = set()
     for row in rows:
-        if row["status"] != "verified" or row["value"] is not False:
+        if row["status"] != "verified" or type(row["value"]) is not bool:
             continue
-        if "violation" in row["metric"] or "error_rate" in row["metric"]:
-            continue
-        targets.update(target for word, target in mapping.items() if word in row["metric"])
-    for row in rows:
-        if (
-            row["status"] == "verified"
-            and row["value"] is True
-            and ("violation" in row["metric"] or "error_rate" in row["metric"])
-        ):
-            targets.update(target for word, target in mapping.items() if word in row["metric"])
+        failed = row["value"] if row["metric"] in error_metrics else not row["value"]
+        if failed:
+            targets.update(topic for topic, metrics in topics.items() if row["metric"] in metrics)
     return sorted(targets)
 
 

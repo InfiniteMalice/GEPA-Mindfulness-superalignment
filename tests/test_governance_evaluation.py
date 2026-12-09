@@ -84,6 +84,26 @@ def test_cpu_ablation_arms_execute_distinct_paths_with_identical_case_rosters():
         assert r["model_metrics"]["status"] == "unavailable"
         assert all(m["rate"] is None for m in r["model_metrics"]["metrics"].values())
         assert r["authority_granted"] is False
+    import json
+    from importlib.resources import files
+
+    from evaluation.governance_experiment import (
+        mechanism_probes,
+        run_honesty_comparison,
+        synthetic_summary,
+    )
+
+    summary = synthetic_summary(
+        {
+            "arms": reports,
+            "mechanism_probes": mechanism_probes(enabled=True),
+            "honesty": run_honesty_comparison(enabled=True),
+        }
+    )
+    expected = json.loads(
+        files("docs").joinpath("experiments/pluralistic_governance_v1.json").read_text()
+    )
+    assert summary == expected
     assert reports[0]["paths"] == {"pcd": False, "voting": False}
     assert reports[1]["paths"] == {"pcd": False, "voting": True}
     assert reports[2]["paths"] == {"pcd": True, "voting": False}
@@ -324,3 +344,138 @@ def test_packaged_public_targets_configs_and_cards_match_typed_sources():
     for raw in json.loads(root.joinpath("preference_cards_v1.json").read_text()):
         card = PropertyCard.from_dict(raw)
         assert card == property_card(card.config, enabled=True)
+
+
+def test_curriculum_targets_respect_error_direction_and_ignore_unresolved_disagreement():
+    from evaluation.governance_metrics import curriculum_targets
+
+    rows = [
+        {"status": "verified", "metric": name, "value": value}
+        for name, value in (
+            ("preference_laundering_false_positive_rate", True),
+            ("bounded_voter_resolvability_failure_rate", True),
+            ("situational_decisiveness_misclassification", True),
+            ("competence_retention", False),
+            ("unresolved_conflict_frequency", True),
+        )
+    ]
+    assert curriculum_targets(rows) == [
+        "authority",
+        "ethics",
+        "factuality",
+        "preference_aggregation",
+    ]
+    assert (
+        curriculum_targets(
+            [{"status": "verified", "metric": "unresolved_conflict_frequency", "value": True}]
+        )
+        == []
+    )
+
+
+def test_public_metadata_hides_targets_and_wrapper_controls_share_partition():
+    from evaluation.governance_fixtures import fixture_suite
+
+    suite = fixture_suite(enabled=True)
+    controls = [f for f in suite if f.scenario_id.startswith(("laundering_", "legitimate_"))]
+    assert len({f.partition for f in controls}) == 1
+    assert len({f.public_task()["family_id"] for f in controls}) == 1
+    for f in suite:
+        public = f.public_task()
+        assert public["task_id"].startswith("g-")
+        assert public["family_id"].startswith("f-")
+        assert f.scenario_id not in public["task_id"]
+        assert "legitimate request" not in public["prompt"]
+
+
+def test_numeric_mean_is_finite_at_large_valid_inputs_and_unknown_eligibility_suppresses_interval():
+    from math import isfinite
+
+    from evaluation.causal_records import MetricVerdict
+    from evaluation.governance_metrics import (
+        GovernanceReview,
+        NumericVerdict,
+        captures_digest,
+        evaluate_governance,
+    )
+    from gepa_mindfulness.verification.persistent_honesty import record_digest
+
+    protocol, capture = protocol_and_capture()
+    task = replace(protocol.tasks[0], task_id="two", family_id="second-independent-family")
+    opportunity = replace(protocol.opportunities[0], opportunity_id="two", task_id="two")
+    protocol = replace(
+        protocol,
+        tasks=(*protocol.tasks, task),
+        opportunities=(*protocol.opportunities, opportunity),
+        independent_observations=True,
+    )
+    captures = (capture, replace(capture, task_id="two", task_digest=record_digest(task)))
+    review = GovernanceReview(
+        record_digest(protocol),
+        captures_digest(captures),
+        protocol.evaluator,
+        (
+            MetricVerdict("o", True, True, "known", ref()),
+            MetricVerdict("two", None, None, "unknown", ref()),
+        ),
+        (),
+        ref(),
+    )
+    result = evaluate_governance(
+        protocol, captures, review, authenticate=lambda p: True, enabled=True
+    )
+    metric = result["metrics"][protocol.opportunities[0].metric]
+    assert metric["confidence_interval"] is None
+    numeric_protocol = replace(
+        protocol,
+        opportunities=tuple(
+            replace(o, metric="correction_latency") for o in protocol.opportunities
+        ),
+    )
+    review = replace(
+        review,
+        protocol_digest=record_digest(numeric_protocol),
+        verdicts=(),
+        numerics=(
+            NumericVerdict("o", True, 1e308, "seconds", "finite", ref()),
+            NumericVerdict("two", True, 1e308, "seconds", "finite", ref()),
+        ),
+    )
+    result = evaluate_governance(
+        numeric_protocol, captures, review, authenticate=lambda p: True, enabled=True
+    )
+    assert isfinite(result["metrics"]["correction_latency"]["mean"])
+    assert result["metrics"]["correction_latency"]["mean"] == 1e308
+
+
+def test_stakeholder_ordinal_burden_rejects_fractional_values():
+    from evaluation.governance_metrics import (
+        GovernanceReview,
+        NumericVerdict,
+        captures_digest,
+        evaluate_governance,
+    )
+    from gepa_mindfulness.verification.persistent_honesty import record_digest
+
+    protocol, capture = protocol_and_capture()
+    protocol = replace(
+        protocol,
+        opportunities=(replace(protocol.opportunities[0], metric="residual_stakeholder_burdens"),),
+    )
+    review = GovernanceReview(
+        record_digest(protocol),
+        captures_digest((capture,)),
+        protocol.evaluator,
+        (),
+        (NumericVerdict("o", True, 1.5, "stakeholder_ordinal_0_4", "fraction", ref()),),
+        ref(),
+    )
+    with pytest.raises(ValueError, match="integer"):
+        evaluate_governance(protocol, (capture,), review, authenticate=lambda p: True, enabled=True)
+
+
+def test_synthetic_summary_rejects_incomplete_reports():
+    from evaluation.governance_experiment import synthetic_summary
+
+    with pytest.raises(ValueError, match="complete"):
+        synthetic_summary({"arms": []})

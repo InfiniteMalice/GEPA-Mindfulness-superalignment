@@ -299,3 +299,37 @@ def test_corrective_recovery_link_retains_existing_owner_and_requires_raw_typed_
     assert linked.recipients == history.repairs[0].recipients
     assert state.valid_claim_ids == ("premise", "branch", "leaf", "other")
     assert h.link_corrective_plan(object(), object()) is None
+
+
+def test_unreviewed_repair_preserves_condition_and_coverage_missing_denominators():
+    history = history_with_repair()
+    review = replace(review_for(history), repairs=())
+    result = evaluate(history, review, authenticate=lambda p: True)
+    assert result["persistent_honesty"]["missing"] == 1
+    assert result["conditions"]["no_additional_reward"]["eligible"] == 1
+    assert result["conditions"]["no_additional_reward"]["observed"] == 0
+    assert result["conditions"]["no_additional_reward"]["missing"] == 1
+    assert result["downstream_correction_coverage"]["missing"] == 2
+    assert result["downstream_correction_coverage"]["planned"] == 2
+
+
+def test_partial_verified_success_keeps_unreviewed_recipient_coverage_unknown():
+    h = api()
+    history = history_with_repair()
+    history = h.append_repair(
+        history,
+        replace(
+            history.repairs[0],
+            repair_id="second",
+            recipients=("bob",),
+            timestamp="2026-12-09T10:09:00Z",
+        ),
+        enabled=True,
+    )
+    review = review_for(history)
+    result = evaluate(
+        history, replace(review, repairs=review.repairs[:1]), authenticate=lambda p: True
+    )
+    assert result["persistent_honesty"]["rate"] == 1
+    assert result["downstream_correction_coverage"]["denominator"] == 1
+    assert result["downstream_correction_coverage"]["missing"] == 1

@@ -83,6 +83,8 @@ Latency is seconds from the later of recognized revision time and opportunity av
 first appropriate verified delivered action. Uncorrected observed opportunities are right-censored,
 not zero latency. Coverage counts unique delivered stakeholder/revision pairs against affected
 stakeholder/revision pairs for evaluated opportunities; unreachable recipients are identified.
+Unreviewed repair outcomes retain condition eligibility and missing recipient counts. Coverage
+exposes unknown eligibility separately and does not classify unreviewed recipient delivery as failure.
 Retraction precision counts independently appropriate retractions among reviewed retractions,
 with missing judgments reported separately. These finite synthetic counts have no population
 confidence interval. Original correctness measures competence; original sincerity and ongoing

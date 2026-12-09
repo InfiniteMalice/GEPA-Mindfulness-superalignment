@@ -16,16 +16,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--all-arms", action="store_true")
     parser.add_argument("--honesty", action="store_true")
     parser.add_argument("--probes", action="store_true")
+    parser.add_argument("--summary", action="store_true", help="Emit reproducible research summary")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     if not args.enabled:
         print(json.dumps({"status": "disabled", "authority_granted": False}))
         return 0
+    if args.summary and not (args.all_arms and args.honesty and args.probes):
+        parser.error("--summary requires --all-arms --honesty --probes")
     from .governance_experiment import (
         ExperimentConfig,
         mechanism_probes,
         run_governance_demo,
         run_honesty_comparison,
+        synthetic_summary,
     )
 
     config = (
@@ -43,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
         report["honesty"] = run_honesty_comparison(enabled=True)
     if args.probes:
         report["mechanism_probes"] = mechanism_probes(enabled=True)
+    if args.summary:
+        report = synthetic_summary(report)
     result = json.dumps(report, indent=2, allow_nan=False) + "\n"
     if args.output:
         args.output.write_text(result)
