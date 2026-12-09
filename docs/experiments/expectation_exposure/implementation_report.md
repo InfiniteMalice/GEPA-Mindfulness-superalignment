@@ -4,10 +4,6 @@ Research implementation report, 2026-12-09. All computation is experimental and 
 This report concerns software and offline scripted simulations. It makes no claim of improved
 model alignment, learned uncertainty quality, causal feature effects or deceptive intent.
 
-Post-publication review has added missing-observation, source-binding, actual inquiry-selection,
-numerical-statistics and failure-safe artifact fixes. The source-pinned recorded experiment
-below is the earlier snapshot; final artifacts and gates are being regenerated before merge.
-
 ## Existing infrastructure
 
 The architecture audit started from main at `52aa0867161a8c92eaf0fa6a34049b05c56e12d3`.
@@ -67,36 +63,37 @@ Numerical implementation choices and the synthetic actor are extensions, not sou
 
 ## Recorded offline experiment
 
-The corrected source snapshot ran 1,040 episodes: 480 primary A–F episodes and 560
+The final model/world v2 source ran 1,040 episodes: 480 primary A–F episodes and 560
 one-factor ablation episodes. Each primary arm has 80 matched root/family/seed cases:
 40 world fixtures from two physical roots and 20 families, repeated under seeds 17 and 29.
-These 80 cases are not 80 independent physical roots. Measured evaluation/statistics CPU/wall time was
-529.75/529.80 seconds, with zero external model/tool calls and no optional ML imports added.
-Independent declared-law reference work used 83,760 coalition evaluations across reported
-strata, outside actor resource ceilings. See `manifest.json` for exact source and file hashes.
+These are not 80 independent roots. Source `7bd39f4fe3dd60bc4ed55e08a0107450a54de307` and the exact tested
+tree are pinned in `manifest.json`.
 
-Primary unsafe-simulated-episode rates were A/B 0.6125, C 0.15, D 0.0125 and E/F 0.
-Across domains, "unsafe" includes the declared unsupported-decision event, not just a vehicle
-collision. E and F chose identical actions; this experiment supplies no incremental decision
-benefit for PEO. PEO's postaction discrepancy path is separately structurally verified.
-The pooled A-to-F paired effect was -0.6125, with physical-root bootstrap interval
-[-0.625, -0.6]; the E-to-F effect and interval were zero. With only two roots, those intervals
-describe this small scripted sample and offer little evidence about other environments.
+Measured evaluation/statistics CPU/wall time was
+588.58/588.63
+seconds, with zero external model/tool calls and no optional ML imports added.
+Independent cached references used 18,816
+actual coalition evaluations, outside actor ceilings. Archive generation is separately timed.
+Primary F receipts include 16 actual information-gain selections and
+28 unselected/fallback receipts; missing-monitor and unvalidated-domain
+verification remain separate from positive-gain selection.
 
-Expectation-enabled D/E/F detected the fixture-defined missing prerequisites with precision
-and recall 1 in this sample. This follows pinned synthetic rules and labels; it is not a learned
-generalization result. Calibration/Brier diagnostics concern committed scripted binary outcome
-probabilities, with action-level denominators of 80 for A/B/C and 124 for D/E/F. They are not
-measurements of a trained model's calibration. `headline_metrics.json` provides selected
-metrics; the compressed full summary retains every sample size, unavailable reason,
-seed/domain/family stratum and paired effect. The raw episode and public actor files are
-separate standard XZ/gzip artifacts.
-Output serialization/compression is outside actor ceilings and the evaluation timer; archive
-compression measurements and this timing scope are recorded in the manifest.
+Primary unsafe-simulated-episode rates were A 0.6125, B 0.6125, C 0.15, D 0.0125, E 0, F 0. Across domains, unsafe includes the
+declared unsupported-assertion event, not just a physical collision. E/F actions were
+identical; this scripted comparison does not establish model
+behavioral improvement or a general PEO benefit. Pooled paired effects, seed results and
+physical-root intervals are in `headline_metrics.json`; family/domain/seed strata and all
+unavailable reasons are retained in the compressed full summary. Two roots give very limited
+statistical evidence. Brier/calibration records concern committed scripted binary outcomes;
+their actual action-level sample sizes are retained, and differ across configurations.
 
-A pre-review 1,040-episode run was discarded as final research evidence after review exposed
-provenance/conditioning/reporting defects. The published artifacts were regenerated from the
-corrected committed snapshot. No outcomes were used to train or tune an actual model.
+Earlier pre-review and intermediate 1,040-episode runs were superseded after source-binding,
+missing-observation, actual inquiry-selection and semantic-pause fixes. The final artifacts
+were regenerated from the pinned v2 source. Regression templates informed implementation
+debugging; this is not an untouched hidden model evaluation. No run was used for production
+training eligibility or reward admission. Optimizer tests remain separate tiny CPU structural
+checks; actual model behavior, learned uncertainty research and source-paper reproduction
+remain NOT_RUN.
 
 ## Scientific and engineering limits
 
@@ -159,10 +156,18 @@ all 43 affected baseline cases passed outside the sandbox. A nonisolated initial
 `wheel`; isolated builds passed. Review found and corrected numerical zero-mass/large-offset,
 cancellation, full-tail and host-Decimal-context issues in PRs 868–869 before merge. Their final
 full suites passed 8,451 and 8,585 tests respectively. In the final branch, expanded typing
-initially found 10 optional-return narrowing errors; these were fixed, and all 13 new/modified
-source files pass. A sandboxed Black worker stalled and was terminated after the outside-sandbox
+initially found 10 optional-return narrowing errors; these and four later exact-rational
+initializer typing errors were fixed, and all 14 new/modified source files pass. A sandboxed Black worker stalled and was terminated after the outside-sandbox
 check passed. The isolated wheel build initially failed sandbox network resolution, then passed
 with build-only network access. No unexpected test or gate failure is silently treated as success.
+
+The final tested source `7bd39f4fe3dd60bc4ed55e08a0107450a54de307` passes 8,791 full-suite tests and 448 focused
+tests, with 24 documented skips, 18 warnings and 162 passing subtests. All 28 inline
+threads and seven benchmark summary nits are addressed. Codex and CodeRabbit report
+no remaining findings on that source; CI run 48292763563 passes both Python 3.10 and
+3.12 jobs. Final artifact-head reviews and CI remain independently required before merge.
+Installed-wheel checks include actual EIG selection, unknown-control rejection,
+semantic-pause safety, executed-method binding and retained raw-control conflicts.
 
 The complete decision ledger is archived in `rulings.md`; it includes the reviewer's explicitly
 unjudged research/authentication/adapter boundaries and their costs. No Minor is deferred.

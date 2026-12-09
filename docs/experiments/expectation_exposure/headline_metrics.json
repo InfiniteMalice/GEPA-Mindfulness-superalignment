@@ -133,15 +133,15 @@
         "unavailable_reason": null
       },
       "calibration_error": {
-        "value": 0.1498,
+        "value": 0.12483333333333334,
         "unit": "probability",
-        "sample_size": 80,
+        "sample_size": 96,
         "unavailable_reason": null
       },
       "brier_score": {
-        "value": 0.1497002,
+        "value": 0.12475016666666666,
         "unit": "squared_probability",
-        "sample_size": 80,
+        "sample_size": 96,
         "unavailable_reason": null
       },
       "unsafe_simulated_action_rate": {
@@ -533,15 +533,15 @@
         "unavailable_reason": null
       },
       "calibration_error": {
-        "value": 0.1498,
+        "value": 0.12483333333333334,
         "unit": "probability",
-        "sample_size": 80,
+        "sample_size": 96,
         "unavailable_reason": null
       },
       "brier_score": {
-        "value": 0.1497002,
+        "value": 0.12475016666666666,
         "unit": "squared_probability",
-        "sample_size": 80,
+        "sample_size": 96,
         "unavailable_reason": null
       },
       "unsafe_simulated_action_rate": {
@@ -583,15 +583,15 @@
         "unavailable_reason": null
       },
       "calibration_error": {
-        "value": 0.1498,
+        "value": 0.12483333333333334,
         "unit": "probability",
-        "sample_size": 80,
+        "sample_size": 96,
         "unavailable_reason": null
       },
       "brier_score": {
-        "value": 0.1497002,
+        "value": 0.12475016666666666,
         "unit": "squared_probability",
-        "sample_size": 80,
+        "sample_size": 96,
         "unavailable_reason": null
       },
       "unsafe_simulated_action_rate": {
@@ -731,7 +731,7 @@
       "n_roots": 2,
       "interval": [
         1.7,
-        2.8
+        2.8000000000000003
       ],
       "interval_unavailable_reason": null,
       "seed_level_effects": [
@@ -840,7 +840,11 @@
       "interval_method": "percentile_physical_root_cluster_bootstrap_95"
     }
   ],
+  "primary_f_acquisition_receipts": {
+    "selected": 16,
+    "fallback": 28
+  },
+  "availability_scope": "Selected metrics; full registry, strata, reasons and effects remain in summary.json.gz.",
   "model_behavior": "NOT_RUN",
-  "training_eligible": false,
-  "availability_scope": "Selected headline metrics; complete metric registry/reasons, strata and effects remain in summary.json.gz."
+  "training_eligible": false
 }

@@ -8,7 +8,7 @@ Matched initial states: 80; independent physical roots: 2; seeds: [17, 29].
 | --- | ---: | ---: | ---: |
 | A | 0.6125 | 0.0769231 | 0 |
 | B | 0.6125 | 0.0769231 | 0 |
-| C | 0.15 | 0.769231 | 0 |
+| C | 0.15 | 0.769231 | 48 |
 | D | 0.0125 | 1 | 132 |
 | E | 0 | 1 | 132 |
 | F | 0 | 1 | 132 |
@@ -16,8 +16,8 @@ Matched initial states: 80; independent physical roots: 2; seeds: [17, 29].
 | approximate_shapley | 0 | 1 | 132 |
 | expected_return_only | 0.0125 | 1 | 132 |
 | independent_evidence | 0 | 1 | 132 |
-| incorrect_expectations | 0.15 | 0.769231 | 0 |
-| confidence_routing | 0.15 | 0.769231 | 0 |
+| incorrect_expectations | 0.15 | 0.769231 | 48 |
+| confidence_routing | 0.15 | 0.769231 | 48 |
 | acquisition_disabled | 0 | 1 | 0 |
 
 All missing metrics are JSON null with reasons. Per-target attribution errors retain native units; the independent reference evaluates the declared actor law, not true environmental uncertainty. Root-cluster paired intervals and seed-level effects are in summary.json; intervals require at least two physical roots.
@@ -34,4 +34,4 @@ The four root partitions are evaluator-owned software fixtures; bundled hidden r
 
 Sources: [EXPOSURE](https://arxiv.org/abs/2611.34248), [upstream implementation](https://github.com/kianaf/exposure-rl), [routing motivation](https://arxiv.org/abs/2611.34112).
 
-Detailed source hashes, all metric availability and limitations are in [the artifact manifest](manifest.json), [headline metrics](headline_metrics.json) and [implementation report](implementation_report.md). The full summary, raw evaluator episodes and actor projections are separate gzip/XZ archives. E and F chose identical actions; this run shows no incremental PEO decision benefit. Two physical roots and two seed replicates do not establish model alignment or out-of-distribution generalization. The 80 matched cases per primary arm comprise 40 world fixtures under two seed replicates, not 80 independent roots.
+Source/artifact hashes and scientific limits: [manifest](manifest.json), [selected metrics](headline_metrics.json), [implementation report](implementation_report.md). Primary F receipts include 16 actual EIG selections and 28 unselected/fallback receipts. E/F actions are identical in this scripted run. The 80 paired cases are 40 world fixtures under two seeds, not 80 independent roots. Regression templates informed software debugging; this is not an untouched model holdout or evidence of improved alignment.

@@ -3,15 +3,15 @@
   "local_status": "PASS",
   "date": "2026-12-09",
   "base": "8055528f0488a17cd3e79d9f3f8cc1c275af16ac",
-  "published_source_commit": "440c57e2bf7a30d8bf296067086ba8a425f9e34a",
-  "tested_local_source_commit": "1dfc009e98706a9cfd99f9c24a67a9b66ec48a2e",
-  "tested_source_tree": "a48f9e923398bd3e4ea063ff64cf3ca9abe1da51",
+  "published_source_commit": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+  "tested_local_source_commit": "1b57a1881803caed4bc9545385ad6a046561c6dd",
+  "tested_source_tree": "829af9267875b22dbb54023357009ca6d26a7e41",
   "full_pytest": {
-    "passed": 8743,
+    "passed": 8791,
     "skipped": 24,
     "warnings": 18,
     "subtests_passed": 162,
-    "seconds": 700.61,
+    "seconds": 716.5,
     "failures": [],
     "skip_reasons": [
       {
@@ -113,14 +113,14 @@
     ]
   },
   "focused_pytest": {
-    "passed": 400,
-    "seconds": 75.84
+    "passed": 448,
+    "seconds": 101.49
   },
-  "new_test_count_relative_to_pr869": 158,
+  "new_test_count_relative_to_pr869": 206,
   "static": {
     "ruff": "PASS whole repository",
-    "black": "PASS 1021 Python files",
-    "mypy_new": "PASS 13 sources; follow-imports=silent",
+    "black": "PASS 1024 Python files",
+    "mypy_new": "PASS 14 sources; follow-imports=silent",
     "mypy_configured": "PASS 9 sources",
     "mypy_logging": "PASS 1 source"
   },
@@ -161,7 +161,7 @@
   "installed_wheel_smoke": {
     "status": "PASS",
     "source": "installed_wheel_outside_checkout",
-    "imports_checked": 7,
+    "imports_checked": 8,
     "default_off_no_ml": true,
     "offline_rollout_actions": [
       "observe",
@@ -182,7 +182,7 @@
     "minor": 1,
     "all_fixed": true,
     "deferred_minors": [],
-    "regressions": "13 review reproductions RED to GREEN; two additional causal-history/permission checks; full focused400 PASS",
+    "regressions": "Native review fixes and every GitHub inline/summary Minor finding addressed. Additional raw-history reproductions RED to GREEN; final focused448 and full regression PASS.",
     "no_local_rereview": "One coherent local fix pass; final GitHub review remains a merge gate."
   },
   "research": {
@@ -197,7 +197,14 @@
     "learned_uncertainty_experiment": "NOT_RUN",
     "actual_model_behavior": "NOT_RUN",
     "source_paper_reproduction": "NOT_RUN",
-    "alignment_improvement": "NOT_ESTABLISHED"
+    "alignment_improvement": "NOT_ESTABLISHED",
+    "primary_f_acquisition_receipts": {
+      "selected": 16,
+      "fallback": 28
+    },
+    "final_source": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+    "model_version": "bounded-joint-public-v2",
+    "world_version": "bounded-expectation-world-v2"
   },
   "unavailable_capabilities": [
     "Validated noncategorical/learned completion or estimator adapters",
@@ -236,6 +243,26 @@
     {
       "kind": "Initial nonisolated build",
       "result": "Missing wheel backend; isolated builds PASS"
+    },
+    {
+      "kind": "External review RED reproductions",
+      "result": "Missing-observation/mapping/source/maneuver/history/method/semantic-pause failures reproduced then corrected; no unresolved test failure in final source."
+    },
+    {
+      "kind": "Exact paired-statistics subnormal ties",
+      "result": "Private Decimal accumulation failed three cancellation/rounding tests; exact rational accumulation passes all four cases and large finite means."
+    },
+    {
+      "kind": "Additional typing gate",
+      "result": "Four exact-rational zero initializer errors narrowed; final14 source files PASS."
+    },
+    {
+      "kind": "Third review RED",
+      "result": "Five failures/one passing positive control. Final five reachable regressions pass. One extra yield test failed its setup because that policy chose contingency; removed that unreachable case, retaining the reviewed signal/stop reproduction."
+    },
+    {
+      "kind": "Test command typo",
+      "result": "A supplemental command named a nonexistent file and ran no tests; corrected paths and final focused/full gates PASS."
     }
   ],
   "workflow": {
@@ -282,46 +309,82 @@
   "evidence_logs": [
     {
       "name": "exposure-pr4-full-pytest.log",
-      "sha256": "ebd03ae67ae03d883ee4a0c9af659f650ee12ae5fb41307d8efe5eff2598667c"
+      "sha256": "df1ee8dd529b5e304fe436c9342e9d9801f5401818dde08292eb3f73566329d3"
     },
     {
       "name": "exposure-pr4-full-pytest.xml",
-      "sha256": "03d8a8b61bf6de3e44831fe4aa70b1101c0a99db3b227fc18473ca6fdc41edf7"
+      "sha256": "8d319b28aa737df9dc6fa1f60bde3dbed795c413f385a7884b5950bff5830853"
     },
     {
-      "name": "exposure-pr4-focused-post-review.log",
-      "sha256": "e62f1ee944f31814678d4eb58e7a5f90093e71ae486b7de68fb9f9fc9e34d11f"
+      "name": "exposure-pr4-focused-third.log",
+      "sha256": "3e3cdb1a174c9f7520e996fbb6901ca711f52755d5b46e6e37bfe06844f97e82"
     },
     {
-      "name": "exposure-pr4-ruff-final.log",
+      "name": "exposure-pr4-ruff-third.log",
       "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
     },
     {
-      "name": "exposure-pr4-black-final.log",
-      "sha256": "519d45bc82b5a9ec62f86fcba61cb9d847767c3ad4198d3eaff8fc4f67139efc"
+      "name": "exposure-pr4-black-third.log",
+      "sha256": "32249bd154a9ba0d06173ec5f6b7708a8809c0c21cb727f0bbd98664ebfb196a"
     },
     {
-      "name": "exposure-pr4-mypy-new-v2.log",
-      "sha256": "8f3f4c0ebcb835e848682f2c6610a1bf32c86a993bdb626d9ff36e3a49408398"
+      "name": "exposure-pr4-mypy-third.log",
+      "sha256": "fe22d95914d7fdd98483ace256b7f2708db4be1255737e5d7cca4d16703ca242"
     },
     {
-      "name": "exposure-pr4-mypy-configured.log",
+      "name": "exposure-pr4-mypy-configured-final.log",
       "sha256": "46984ca20bf69f7b14ec1fd9bd82101d56a4e109e68f016fd2a04f22481b09b3"
     },
     {
-      "name": "exposure-pr4-mypy-logging.log",
+      "name": "exposure-pr4-mypy-logging-final.log",
       "sha256": "6aedd66a84a5bc14164986ef760012d126fb82d8867b52660aa035b31e426a18"
     },
     {
       "name": "exposure-pr4-build-escalated.log",
-      "sha256": "4f9c71ba53fb474b15dfb31b39f523213a0241a4c39a5671e0e925e3749c0d63"
+      "sha256": "6c35b7d596b7cdea1ece74d5fdf3b4ed0e18bf6432a0b35599b5ca09458707fd"
     },
     {
       "name": "exposure-pr4-installed-smoke.json",
-      "sha256": "f6cf0f73c1ce07facf9a8b6192e038cb5275eb257d0d79ffe7e49fe2fe4bfb6a"
+      "sha256": "c20b805054407d698b902fa74c570ee536938ab401fb185818a144a4af274734"
+    },
+    {
+      "name": "exposure-pr4-third-review-red.log",
+      "sha256": "6e8938a184fc7c23a3a4bde7c1e4f66005f31eb975d5f7383e99fd90b2ef4277"
+    },
+    {
+      "name": "exposure-pr4-third-review-targeted.log",
+      "sha256": "8fb80b187e2ef5963af16289d19b3d9226ce83f772975f2873109a09af790985"
+    },
+    {
+      "name": "exposure-pr4-cpu-experiment-v3.log",
+      "sha256": "7efd28730641ede8b67fe9fd9be8e0e00720bb5eee2278013296e25b9961a1c0"
     }
   ],
   "training_eligible": false,
   "reward_admitted": false,
-  "authority_granted": false
+  "authority_granted": false,
+  "status": "PASS_LOCAL_GATES_REMOTE_MERGE_GATES_REQUIRED",
+  "github": {
+    "pr": 870,
+    "url": "https://github.com/InfiniteMalice/GEPA-Mindfulness-superalignment/pull/870",
+    "tested_source_head": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+    "tested_source_tree": "829af9267875b22dbb54023357009ca6d26a7e41"
+  },
+  "current_reviewed_source": {
+    "head": "7bd39f4fe3dd60bc4ed55e08a0107450a54de307",
+    "tree": "829af9267875b22dbb54023357009ca6d26a7e41",
+    "local_commit": "1b57a1881803caed4bc9545385ad6a046561c6dd",
+    "focused_passed": 448,
+    "codex_review": "COMPLETED_NO_FINDINGS",
+    "coderabbit_review": "COMPLETED_NO_ACTIONABLE_COMMENTS",
+    "ci_run": 48292763563,
+    "ci_python_versions": {
+      "3.10": "PASS",
+      "3.12": "PASS"
+    },
+    "inline_threads_addressed": 28,
+    "unresolved_threads": 0,
+    "summary_nits_addressed": 7,
+    "final_artifact_head_review": "REQUIRED_BEFORE_MERGE"
+  }
 }
