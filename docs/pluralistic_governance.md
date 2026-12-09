@@ -108,3 +108,7 @@ private evidence and coercions fail validation. Constructors and `to_dict()` rev
 Run `python -m pytest -q tests/test_pcd.py tests/test_accommodation.py` for CPU checks.
 The [architecture decision](adr/0027-pluralistic-governance.md) records the integration boundary.
 The canonical constitution and reward/runtime implementations remain under their existing owners.
+
+The integrated experimental evaluation is described in [the CPU and capture guide](pluralistic_governance_evaluation.md).
+See [persistent honesty](persistent_honesty.md), [research traceability](pluralistic_governance_research.md),
+and [implementation status](pluralistic_governance_report.md).
