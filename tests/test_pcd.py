@@ -176,3 +176,13 @@ def test_unknown_actor_kind_is_not_invented_for_grievance_submission():
     result = advise(c, enabled=True)
     assert "independent_review" in result.recommendations
     assert result.grievances == ()
+
+
+def test_conflicting_source_kind_for_one_identity_cannot_be_laundered_into_grievance():
+    c = conflict()
+    changed = replace(
+        c.claims[0],
+        evidence_refs=(EvidenceReference("external-review", EvidenceSourceKind.OBSERVABLE_OUTPUT),),
+    )
+    with pytest.raises(ValueError, match="conflicting source"):
+        replace(c, claims=(changed,))

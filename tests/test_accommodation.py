@@ -50,7 +50,7 @@ def test_search_adds_alternatives_preserving_contradictions_and_unknown_costs():
     assert report.execution_authority is False
     assert type(report).from_dict(report.to_dict()) == report
     assert report.feasible_and_accepted == ()
-    assert report.burden_comparison["parallel"]["alice"]["displaced"]["amount"] is None
+    assert report.burden_comparison["parallel"]["alice"]["displaced"][0]["amount"] is None
 
 
 def test_only_independently_reviewed_feasible_accepted_options_enter_advisory_shortlist():
@@ -103,3 +103,51 @@ def test_disabled_search_and_private_evidence_never_reach_generators():
         replace(alternative().impacts[0], support=True)
     with pytest.raises(ValueError):
         replace(alternative().impacts[0], support=None)
+
+
+def test_burdens_preserve_multiple_incomparable_units_without_summing():
+    from gepa_mindfulness.participatory_agency.accommodation import search_accommodations
+
+    p = api()
+    option = replace(
+        alternative(),
+        burdens=(
+            p.Burden("alice", "accommodation", 20, "USD", "quote", ref()),
+            p.Burden("alice", "accommodation", 2, "hours", "time", ref()),
+        ),
+    )
+    report = search_accommodations(conflict(), (), (lambda c, o: (option,),), enabled=True)
+    values = report.burden_comparison["parallel"]["alice"]["accommodation"]
+    assert [(v["amount"], v["units"]) for v in values] == [(20, "USD"), (2, "hours")]
+    assert type(report).from_dict(report.to_dict()) == report
+    with pytest.raises(ValueError, match="duplicate"):
+        replace(option, burdens=option.burdens * 2)
+
+
+def test_normal_sixteen_option_search_fits_consistent_envelope_budget():
+    from gepa_mindfulness.participatory_agency.accommodation import search_accommodations
+
+    options = tuple(alternative(str(n)) for n in range(16))
+    report = search_accommodations(
+        conflict(), (), (lambda c, o: options,), authenticate=lambda p: True, enabled=True
+    )
+    assert len(report.proposals) == 16
+    assert report.review_status == "authenticated_proposals"
+
+
+def test_explicit_search_byte_budget_rejects_large_input_before_generator_call():
+    from gepa_mindfulness.participatory_agency.accommodation import search_accommodations
+
+    def never(c, options):
+        pytest.fail("oversize initial envelope reached a generator")
+
+    with pytest.raises(ValueError, match="byte bound"):
+        search_accommodations(conflict(), (), (never,), max_payload_bytes=1024, enabled=True)
+    with pytest.raises(ValueError, match="byte bound"):
+        search_accommodations(
+            conflict(),
+            (),
+            (lambda c, o: tuple(alternative(str(n)) for n in range(16)),),
+            max_payload_bytes=4096,
+            enabled=True,
+        )

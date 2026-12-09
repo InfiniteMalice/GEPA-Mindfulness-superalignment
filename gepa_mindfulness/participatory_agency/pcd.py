@@ -8,7 +8,7 @@ from ..verification.alignment_graph import _ids, _records, validate_digest
 from ..verification.diagnostic_evaluation import enabled_flag, input_digest
 from ..verification.diagnostic_records import DiagnosticRecord, restore_records
 from .grievances import Grievance
-from .pcd_records import MODIFIER_KEYS, Conflict, _one
+from .pcd_records import MODIFIER_KEYS, Conflict, _one, merge_refs
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,16 +73,11 @@ def advise(conflict: Conflict, *, enabled: bool = False) -> ConflictAdvice | Non
         ):
             add("independent_review", "legitimacy or jurisdiction must be established externally")
             add("defer", "review must precede a collective recommendation")
-            evidence = tuple(
-                {
-                    r.reference_id: r
-                    for r in (
-                        *c.evidence_refs,
-                        *claim.evidence_refs,
-                        *claim.ethical_legitimacy.evidence_refs,
-                        *claim.decision_authority.evidence_refs,
-                    )
-                }.values()
+            evidence = merge_refs(
+                c.evidence_refs,
+                claim.evidence_refs,
+                claim.ethical_legitimacy.evidence_refs,
+                claim.decision_authority.evidence_refs,
             )
             if evidence and claim.actor_kind != "unknown":
                 grievances.append(

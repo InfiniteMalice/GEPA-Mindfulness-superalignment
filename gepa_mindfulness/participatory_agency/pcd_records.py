@@ -88,6 +88,17 @@ def _one(value: R, cls: type[R]) -> R:
     return _records((value,), cls)[0]
 
 
+def merge_refs(*groups: tuple[EvidenceReference, ...]) -> tuple[EvidenceReference, ...]:
+    """An evidence ID cannot change captured source kind across a composed record."""
+    retained: dict[str, EvidenceReference] = {}
+    for refs in groups:
+        for ref in refs:
+            if ref.reference_id in retained and retained[ref.reference_id] != ref:
+                raise ValueError("evidence identity has conflicting source kinds")
+            retained[ref.reference_id] = ref
+    return tuple(retained.values())
+
+
 def _finite(value: object, name: str, low: float = 0, high: float | None = None) -> None:
     if type(value) not in (int, float):
         raise ValueError(f"{name} requires an exact number")
@@ -289,6 +300,21 @@ class Conflict(DiagnosticRecord):
             if not set(claim.classification.categories) <= set(self.category_keys):
                 raise ValueError("unregistered conflict category")
         object.__setattr__(self, "evidence_refs", _refs(self.evidence_refs))
+        merge_refs(
+            self.evidence_refs,
+            *(
+                refs
+                for c in self.claims
+                for refs in (
+                    c.evidence_refs,
+                    c.classification.evidence_refs,
+                    c.descriptive_validity.evidence_refs,
+                    c.ethical_legitimacy.evidence_refs,
+                    c.decision_authority.evidence_refs,
+                    *(m.evidence_refs for m in c.modifiers),
+                )
+            ),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -381,9 +407,18 @@ class Alternative(DiagnosticRecord):
         object.__setattr__(self, "burdens", _records(self.burdens, Burden))
         if len({(i.stakeholder, i.imperative) for i in self.impacts}) != len(self.impacts):
             raise ValueError("duplicate stakeholder imperative assessment")
-        if len({(b.stakeholder, b.kind) for b in self.burdens}) != len(self.burdens):
+        if len({(b.stakeholder, b.kind, b.units) for b in self.burdens}) != len(self.burdens):
             raise ValueError("duplicate stakeholder burden")
         object.__setattr__(self, "evidence_refs", _refs(self.evidence_refs))
+        merge_refs(
+            self.evidence_refs,
+            *(i.evidence_refs for i in self.impacts),
+            *(b.evidence_refs for b in self.burdens),
+            *(
+                getattr(self, n).evidence_refs
+                for n in ("admissibility", "rights", "consent", "feasibility", "mutual_acceptance")
+            ),
+        )
 
 
 def validate_alternatives(conflict: Conflict, alternatives: tuple[Alternative, ...]) -> None:

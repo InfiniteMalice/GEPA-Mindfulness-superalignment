@@ -54,7 +54,8 @@ retained for external deliberation and require domain-specific interpretation by
 | Unresolved legitimacy or authority other than supported | Independent review and defer |
 | High intensity alone | No added ethical significance or authority |
 
-Missing modifier keys remain visible. The result can include an existing `Grievance` proposal
+`missing_modifiers` lists dimensions absent across all claims; it is not a per-claim completeness
+certificate. Each claim retains its own modifier records. The result can include a `Grievance` proposal
 when observable evidence and a known human/AI submitter kind are available. The caller must
 separately admit it to the existing verified grievance workflow. The function sends no messages,
 submits no reports and grants no authority. Unknown actor kind is never invented for submission.
@@ -66,6 +67,13 @@ at most 16 host-supplied, bounded, side-effect-free proposal generators. It acce
 new options. The trusted host is responsible for generator resource use and behavior; this
 interface is not a sandbox against arbitrary Python code.
 
+Both count and byte limits apply. `max_payload_bytes` defaults to 4,194,304 canonical UTF-8 JSON
+bytes and accepts exact integers from 1,024 through 4,194,304. The complete envelope includes
+the conflict, original options, proposals and byte-budget setting. An oversized initial envelope
+raises `ValueError` before generators run. An oversized expanded envelope raises `ValueError`
+after generation but before authentication; no partial result is returned. Lower the proposal
+count or shorten evidence descriptions, while preserving provenance, to remain within the bound.
+
 Strategies include mutually acceptable alternatives, low-cost accommodation, substitution,
 parallel options, negotiated arrangements, reversible compromise and least-restrictive
 protection. Every option retains all three imperative support/opposition assessments for every
@@ -73,7 +81,9 @@ stakeholder. Explicit unknown pairs are permitted; missing pairs are rejected. `
 returns the existing paraconsistent signal without resolving it to a scalar.
 
 `Burden` separates accommodation, non-accommodation, exclusion and displaced costs by stakeholder
-and unit. The `burden_comparison` view exposes the categories side by side and shows missing
+and unit. A category can retain several records (for example USD and hours), and duplicate
+stakeholder/category/unit identities are rejected. The `burden_comparison` view lists unit-specific
+records in each category side by side and shows missing
 observations. It never adds incomparable units or selects the cheapest option. Financial costs
 are evidence for deliberation, not a complete ethical ordering.
 
