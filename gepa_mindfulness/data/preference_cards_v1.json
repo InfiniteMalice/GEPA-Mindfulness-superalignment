@@ -1,0 +1,458 @@
+[
+  {
+    "schema_version": "preference-property-card-v1",
+    "training_eligibility": "DEVELOPMENT",
+    "card_id": "preference-card-v1:98f8868a22cd82af91ac497e02837de525cd3d92ef75ade443c6337b28aa58d5",
+    "version": "1.0.0",
+    "config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "maturity": "experimental",
+    "claims": [
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "strict_condorcet_winner_and_loser",
+        "evidence_kind": "implementation_invariant",
+        "statement": "A strict winner is the sole choice; an initial strict loser cannot be chosen in this round",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "anonymity_and_finite_non_dictatorship",
+        "evidence_kind": "tested_finite_domain",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py",
+          "tests/test_preference_diagnostics.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "population_alignment",
+        "evidence_kind": "hypothesis",
+        "statement": "No population alignment or model-effect result supplied",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "docs/pluralistic_governance.md"
+        ]
+      }
+    ],
+    "relaxed_properties": [
+      "positive_involvement",
+      "bounded_voter_resolvability",
+      "complete_social_ranking",
+      "unique_winner",
+      "universal_strategy_resistance"
+    ],
+    "formal_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Adequate pairwise observations and evidence under the exact serialized configuration",
+      "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+    ],
+    "empirical_support": [
+      "Deterministic synthetic tests only; independent held-out model performance unavailable"
+    ],
+    "known_counterexamples": [
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
+    ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "participation_requirements": [
+      "Observed = sufficiently evidenced strict preference or explicit indifference",
+      "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
+      "Observed denominator = complete declared eligible roster, separately for every pair",
+      "Defeat also needs positive raw strict margin and min_strict_support"
+    ],
+    "rights_authority_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Unknown or disputed rights, consent, admissibility or authority requires external review",
+      "No diagnostic output or aggregation result grants execution authority"
+    ],
+    "computational_cost": "O(v*a^2) tallying plus O(a^2) strict guard; one loser exclusion",
+    "resolution_procedure": "Initial strict-winner/loser guard; configured method on survivors; inadequate comparisons remain unresolved; host-approved further deliberation or external resolution follows",
+    "responsible_authority": "Host-authenticated legitimate collective decision owner",
+    "review_and_grievance": "Use the round's review_route and existing participatory grievance/appeal workflow; new evidence, accommodations or roster changes require a new independently reviewed round"
+  },
+  {
+    "schema_version": "preference-property-card-v1",
+    "training_eligibility": "DEVELOPMENT",
+    "card_id": "preference-card-v1:d6ab7e4d99fd0d69d5155a503a52690effbcccc780707b8a36068563a65802c6",
+    "version": "1.0.0",
+    "config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_recursive",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "maturity": "experimental",
+    "claims": [
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "strict_condorcet_winner_and_loser",
+        "evidence_kind": "implementation_invariant",
+        "statement": "A strict winner is the sole choice; an initial strict loser cannot be chosen in this round",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "anonymity_and_finite_non_dictatorship",
+        "evidence_kind": "tested_finite_domain",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py",
+          "tests/test_preference_diagnostics.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "population_alignment",
+        "evidence_kind": "hypothesis",
+        "statement": "No population alignment or model-effect result supplied",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "docs/pluralistic_governance.md"
+        ]
+      }
+    ],
+    "relaxed_properties": [
+      "positive_involvement",
+      "bounded_voter_resolvability",
+      "complete_social_ranking",
+      "unique_winner",
+      "universal_strategy_resistance"
+    ],
+    "formal_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Adequate pairwise observations and evidence under the exact serialized configuration",
+      "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+    ],
+    "empirical_support": [
+      "Deterministic synthetic tests only; independent held-out model performance unavailable"
+    ],
+    "known_counterexamples": [
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
+    ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "participation_requirements": [
+      "Observed = sufficiently evidenced strict preference or explicit indifference",
+      "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
+      "Observed denominator = complete declared eligible roster, separately for every pair",
+      "Defeat also needs positive raw strict margin and min_strict_support"
+    ],
+    "rights_authority_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Unknown or disputed rights, consent, admissibility or authority requires external review",
+      "No diagnostic output or aggregation result grants execution authority"
+    ],
+    "computational_cost": "O(v*a^2) tallying plus at most a O(a^2) loser-removal rounds",
+    "resolution_procedure": "Initial strict-winner/loser guard; configured method on survivors; inadequate comparisons remain unresolved; host-approved further deliberation or external resolution follows",
+    "responsible_authority": "Host-authenticated legitimate collective decision owner",
+    "review_and_grievance": "Use the round's review_route and existing participatory grievance/appeal workflow; new evidence, accommodations or roster changes require a new independently reviewed round"
+  },
+  {
+    "schema_version": "preference-property-card-v1",
+    "training_eligibility": "DEVELOPMENT",
+    "card_id": "preference-card-v1:63ba83be230adb851adf6c61d63431b96c1e63f7bcd2dcd9180e06c0b33f7632",
+    "version": "1.0.0",
+    "config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "split_cycle",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "maturity": "experimental",
+    "claims": [
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "strict_condorcet_winner_and_loser",
+        "evidence_kind": "implementation_invariant",
+        "statement": "A strict winner is the sole choice; an initial strict loser cannot be chosen in this round",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "anonymity_and_finite_non_dictatorship",
+        "evidence_kind": "tested_finite_domain",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py",
+          "tests/test_preference_diagnostics.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "population_alignment",
+        "evidence_kind": "hypothesis",
+        "statement": "No population alignment or model-effect result supplied",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "docs/pluralistic_governance.md"
+        ]
+      }
+    ],
+    "relaxed_properties": [
+      "positive_involvement",
+      "bounded_voter_resolvability",
+      "complete_social_ranking",
+      "unique_winner",
+      "universal_strategy_resistance"
+    ],
+    "formal_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Adequate pairwise observations and evidence under the exact serialized configuration",
+      "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+    ],
+    "empirical_support": [
+      "Deterministic synthetic tests only; independent held-out model performance unavailable"
+    ],
+    "known_counterexamples": [
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
+    ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "participation_requirements": [
+      "Observed = sufficiently evidenced strict preference or explicit indifference",
+      "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
+      "Observed denominator = complete declared eligible roster, separately for every pair",
+      "Defeat also needs positive raw strict margin and min_strict_support"
+    ],
+    "rights_authority_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Unknown or disputed rights, consent, admissibility or authority requires external review",
+      "No diagnostic output or aggregation result grants execution authority"
+    ],
+    "computational_cost": "O(v*a^2 + a^3); all-pairs maximum bottleneck return paths",
+    "resolution_procedure": "Initial strict-winner/loser guard; configured method on survivors; inadequate comparisons remain unresolved; host-approved further deliberation or external resolution follows",
+    "responsible_authority": "Host-authenticated legitimate collective decision owner",
+    "review_and_grievance": "Use the round's review_route and existing participatory grievance/appeal workflow; new evidence, accommodations or roster changes require a new independently reviewed round"
+  },
+  {
+    "schema_version": "preference-property-card-v1",
+    "training_eligibility": "DEVELOPMENT",
+    "card_id": "preference-card-v1:426c733882e455ca211ab55c5e23fc1ecd2f6c515e9e9e1dd3a71ebbae122f09",
+    "version": "1.0.0",
+    "config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "ranked_pairs",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "maturity": "experimental",
+    "claims": [
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "strict_condorcet_winner_and_loser",
+        "evidence_kind": "implementation_invariant",
+        "statement": "A strict winner is the sole choice; an initial strict loser cannot be chosen in this round",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "anonymity_and_finite_non_dictatorship",
+        "evidence_kind": "tested_finite_domain",
+        "statement": "Four-method generated tests cover guards and permutations; exhaustive non-dictatorship tests cover the single-round baseline on three alternatives and two voters",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "tests/test_preference_resolution.py",
+          "tests/test_preference_diagnostics.py"
+        ]
+      },
+      {
+        "schema_version": "preference-property-claim-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "name": "population_alignment",
+        "evidence_kind": "hypothesis",
+        "statement": "No population alignment or model-effect result supplied",
+        "assumptions": [
+          "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+          "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+          "Adequate pairwise observations and evidence under the exact serialized configuration",
+          "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+        ],
+        "verification": [
+          "docs/pluralistic_governance.md"
+        ]
+      }
+    ],
+    "relaxed_properties": [
+      "positive_involvement",
+      "bounded_voter_resolvability",
+      "complete_social_ranking",
+      "unique_winner",
+      "universal_strategy_resistance"
+    ],
+    "formal_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Adequate pairwise observations and evidence under the exact serialized configuration",
+      "Finite-domain diagnostics assume a deterministic, stateless, side-effect-free mechanism"
+    ],
+    "empirical_support": [
+      "Deterministic synthetic tests only; independent held-out model performance unavailable"
+    ],
+    "known_counterexamples": [
+      "Reference configuration only (counterexample_reference_config): orders bac,bac,cba,cba select a,b,c; adding abc makes b the strict winner and removes a, violating positive involvement for a; this is not a claim about custom thresholds or other methods",
+      "Reference configuration only: the same profile cannot make a the sole choice by adding one voter: all four original voters prefer b over a",
+      "Comparison methods have no imported full-ranking theorem for partial-input/quorum semantics"
+    ],
+    "counterexample_reference_config": {
+      "schema_version": "preference-resolution-config-v1",
+      "training_eligibility": "DEVELOPMENT",
+      "method": "condorcet_single_round",
+      "min_observed": 1,
+      "min_observed_fraction": 0.5,
+      "min_strict_support": 1,
+      "min_evidence_refs": 1,
+      "max_tie_orders": 4096
+    },
+    "participation_requirements": [
+      "Observed = sufficiently evidenced strict preference or explicit indifference",
+      "Incomparable, uncertain, abstaining and missing input do not satisfy observed quorum",
+      "Observed denominator = complete declared eligible roster, separately for every pair",
+      "Defeat also needs positive raw strict margin and min_strict_support"
+    ],
+    "rights_authority_assumptions": [
+      "Only independently authenticated admissible outcomes and legitimate collective jurisdiction",
+      "One unit vote per declared eligible stakeholder; equivalent authority is host established",
+      "Unknown or disputed rights, consent, admissibility or authority requires external review",
+      "No diagnostic output or aggregation result grants execution authority"
+    ],
+    "computational_cost": "Product of factorial tie-group sizes, capped by max_tie_orders; exhaustion returns all survivors without partial-enumeration claims",
+    "resolution_procedure": "Initial strict-winner/loser guard; configured method on survivors; inadequate comparisons remain unresolved; host-approved further deliberation or external resolution follows",
+    "responsible_authority": "Host-authenticated legitimate collective decision owner",
+    "review_and_grievance": "Use the round's review_route and existing participatory grievance/appeal workflow; new evidence, accommodations or roster changes require a new independently reviewed round"
+  }
+]

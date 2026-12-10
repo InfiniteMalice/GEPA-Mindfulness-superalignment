@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from math import isfinite
 from typing import TypeVar, cast
 
@@ -97,6 +97,24 @@ def merge_refs(*groups: tuple[EvidenceReference, ...]) -> tuple[EvidenceReferenc
                 raise ValueError("evidence identity has conflicting source kinds")
             retained[ref.reference_id] = ref
     return tuple(retained.values())
+
+
+def validate_evidence_identity(record: DiagnosticRecord) -> None:
+    """Check captured source identity across every nested typed record, without relabeling."""
+    refs = []
+
+    def visit(value: object) -> None:
+        if type(value) is EvidenceReference:
+            refs.append(value)
+        elif isinstance(value, DiagnosticRecord):
+            for field in fields(value):
+                visit(getattr(value, field.name))
+        elif type(value) is tuple:
+            for item in value:
+                visit(item)
+
+    visit(record)
+    merge_refs(tuple(refs))
 
 
 def _finite(value: object, name: str, low: float = 0, high: float | None = None) -> None:
