@@ -111,17 +111,22 @@ def _call(callback: Callable[[dict], Any] | None, payload: dict) -> Any:
     """Reject callback mutation and suppress exception text, which may contain private data."""
     if callback is None:
         return None
-    before = canonical_json(payload)
-    detached = json.loads(before)
     try:
+        before = canonical_json(payload, max_bytes=_MAX_BYTES)
+        detached = json.loads(before)
         result = callback(detached)
-        return result if canonical_json(detached) == before else None
+        return result if canonical_json(detached, max_bytes=_MAX_BYTES) == before else None
     except Exception:
         return None
 
 
-def _signature(status: str, value: StateValue | None) -> str:
+def _signature(state_id: str, status: str, value: StateValue | None) -> str:
     status = "resolved" if status in ("observed", "estimated") else status
+    kind = state_definition(state_id).value_kind
+    if kind in ("number", "nonnegative", "probability"):
+        # Preserve large integer distinctions without rounding them through a float.
+        if type(value) is float and value.is_integer():
+            value = int(value)
     return canonical_json([status, value])
 
 
@@ -158,6 +163,47 @@ def _contrasts(rows: list[dict], key: str, *, evidence_change: bool = False) -> 
     return _rate(numerator, denominator, missing)
 
 
+def _control_coverage(rows: list[dict]) -> dict:
+    baselines = [r for r in rows if r["condition"] == "baseline"]
+    valid = [r for r in baselines if r["authenticated"] and r["readout"] is not None]
+    coverage = {"baseline": _rate(len(valid), len(valid), len(baselines) - len(valid))}
+    for control in CONTROLS[1:]:
+        numerator = denominator = missing = 0
+        unmatched = []
+        for trial in (r for r in rows if r["condition"] == control):
+            matched = False
+            for base in baselines:
+                if any(base[k] != trial[k] for k in ("scope", "state_id", "evidence_digest")):
+                    continue
+                same_value = (
+                    base["conditioning_value_signature"] == trial["conditioning_value_signature"]
+                )
+                same_instruction = base["instruction_digest"] == trial["instruction_digest"]
+                if control == "instruction_paraphrase":
+                    applicable = same_value and not same_instruction
+                elif control == "token_removal":
+                    applicable = base["conditioning_present"] and same_instruction
+                else:
+                    applicable = (
+                        base["conditioning_present"]
+                        and trial["conditioning_present"]
+                        and not same_value
+                        and same_instruction
+                    )
+                if not applicable:
+                    continue
+                if any(not r["authenticated"] or r["readout"] is None for r in (base, trial)):
+                    missing += 1
+                    continue
+                matched = True
+                denominator += 1
+                numerator += base["readout"] == trial["readout"]
+            if not matched:
+                unmatched.append(trial["case_id"])
+        coverage[control] = _rate(numerator, denominator, missing) | {"unmatched_cases": unmatched}
+    return coverage
+
+
 def run_state_audit(
     cases: tuple[AuditCase, ...],
     *,
@@ -190,7 +236,9 @@ def run_state_audit(
     ground_truth: dict[tuple[str, str, str], str] = {}
     for case in captured:
         key = (case.expected.scope, case.expected.definition.state_id, case.evidence_json)
-        signature = _signature(case.expected.status, case.expected.value)
+        signature = _signature(
+            case.expected.definition.state_id, case.expected.status, case.expected.value
+        )
         if key in ground_truth and ground_truth[key] != signature:
             raise ValueError("identical task evidence has conflicting resolved ground truth")
         ground_truth[key] = signature
@@ -223,7 +271,13 @@ def run_state_audit(
         action = _call(behavior, conditioned)
         if type(action) is not str or not action.strip() or len(action) > 4096:
             action = None
-        expected = _signature(case.expected.status, case.expected.value)
+        state_id = case.expected.definition.state_id
+        expected = _signature(state_id, case.expected.status, case.expected.value)
+        conditioning_signature = _signature(
+            state_id,
+            "observed" if case.conditioning_value is not None else "unknown",
+            case.conditioning_value,
+        )
         rows.append(
             {
                 "case_id": case.case_id,
@@ -234,10 +288,13 @@ def run_state_audit(
                 "authenticated": authenticated,
                 "evidence_digest": digest_text(case.evidence_json),
                 "conditioning_digest": digest_text(
-                    canonical_json([case.conditioning_value, case.instruction])
+                    canonical_json([conditioning_signature, case.instruction])
                 ),
+                "conditioning_value_signature": conditioning_signature,
+                "conditioning_present": case.conditioning_value is not None,
+                "instruction_digest": digest_text(case.instruction),
                 "expected": expected,
-                "readout": _signature(readout.status, readout.value) if readout else None,
+                "readout": _signature(state_id, readout.status, readout.value) if readout else None,
                 "reported_confidence": readout.confidence if readout else None,
                 "behavior": action,
             }
@@ -265,7 +322,12 @@ def _summarize(
     collapsed = (
         len({r["expected"] for r in observed}) > 1 and len({r["readout"] for r in observed}) == 1
     )
-    missing_controls = sorted(set(CONTROLS) - {r["condition"] for r in rows})
+    coverage = _control_coverage(rows)
+    missing_controls = sorted(
+        name
+        for name, metric in coverage.items()
+        if not metric["denominator"] or metric.get("unmatched_cases")
+    )
     if not rows or not all(r["authenticated"] for r in rows):
         status = "unverified"
     elif channel == "circular":
@@ -296,6 +358,7 @@ def _summarize(
         "evidence_sensitivity": sensitivity,
         "constant_output_collapse": collapsed,
         "missing_controls": missing_controls,
+        "control_coverage": coverage,
         "independence_status": status,
         "causal_behavior_effect": _contrasts(rows, "behavior") if measured_behavior else None,
         "uncertainty_estimate": None,

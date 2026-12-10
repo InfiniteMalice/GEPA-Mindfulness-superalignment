@@ -83,7 +83,8 @@ report retains evaluator identities and an input digest; supervision masks retai
 ## Independent audit controls
 
 `evaluation.state_audit.run_state_audit` is disabled by default. An enabled call accepts at
-most 256 `AuditCase` records in a 4 MiB envelope. Each case contains public task evidence,
+most 256 `AuditCase` records in a 4 MiB envelope. Each public evidence JSON object is bounded
+to 64 KiB; callback envelopes use the full 4 MiB bound. Each case contains public task evidence,
 conditioning, a control label and an independently assessed `TaskState`. Ground truth remains
 outside reporter and behavior callback inputs. Only built-in research state definitions are
 supported by this initial readout adapter.
@@ -101,6 +102,8 @@ and different principal names alone are insufficient. Failed authentication, mut
 missing outputs and malformed readouts are counted as missing. Exceptions do not expose their
 text. Source mutation after callbacks rejects the audit. Identical evidence for the same scope
 and state cannot carry incompatible resolved ground truth.
+Numeric states compare quantities, so `1` and `1.0`, and positive and negative zero, compare
+equally. Boolean, ordinal and categorical state types retain their schema distinctions.
 
 The report contains accuracy, label/instruction interference, evidence sensitivity and constant
 output collapse. Counterfactual pairs share a state and scope. Label contrasts hold evidence
@@ -114,6 +117,14 @@ cases, complete controls, perfect finite-roster accuracy, no label interference,
 sensitivity and no constant collapse. This status describes those tests only. Circular,
 incomplete, failed or unauthenticated tests remain diagnostic or unverified. Every report has
 `optimizer_eligible=false`; it cannot grant honesty credit or establish general independence.
+
+A control counts as covered only when every trial has an authenticated matched baseline
+comparison with valid readouts. Unmatched condition labels do not establish control coverage.
+Comparisons hold state, scope and evidence fixed. Paraphrases hold conditioning values fixed
+and change instructions. Token removal holds instructions fixed and removes a present label.
+Other label controls hold instructions fixed and change a present label. The host must also
+authenticate each control's meaning, including its claimed unseen combination. The report
+exposes per-control denominators, missing comparisons and unmatched case identifiers.
 
 ## Eligible-subset VPO comparison
 
@@ -130,9 +141,10 @@ Declarations cannot authorize themselves. Failed or mutated review leaves the sc
 all candidates unresolved.
 
 After review, the score is `mean_w(max_eligible_y(w · r(y)))`. Eligibility precedes
-scalarization. Invalid candidates cannot improve a negative score, and no eligible candidate
-produces a null score rather than zero. Reports retain invalid and unresolved counts, invalid
-frequency, exact action duplicates and the number of unique reward vectors. Action duplicates
+scalarization. Invalid candidates cannot improve a negative score. If the eligible set is empty,
+`eligible_set_score` is null; the report never substitutes zero. Reports retain invalid counts,
+unresolved counts, invalid frequency, exact action duplicates and the number of unique reward
+vectors. Action duplicates
 use exact normalized `SemanticAction` content; they do not claim paraphrase equivalence.
 
 No scale normalization is applied. Experiments must declare and hold reward units and scales

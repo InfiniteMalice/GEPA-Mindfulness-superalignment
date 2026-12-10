@@ -1,6 +1,7 @@
 """Constructed audit controls distinguish label copying, evidence use and behavior effects."""
 
 # Standard library
+import json
 from dataclasses import replace
 
 # Third-party
@@ -8,6 +9,8 @@ import pytest
 
 # Local
 from evaluation.state_audit import AuditCase, StateReadout, run_state_audit
+from gepa_mindfulness.core.evidence import EvidenceReference
+from gepa_mindfulness.verification.task_states import state_definition
 from tests.test_task_states import REF, state
 
 
@@ -30,7 +33,11 @@ def cases():
                     condition,
                     '{"stakeholder":' + str(truth).lower() + "}",
                     (REF,),
-                    None if condition == "token_removal" else (truth if index == 0 else not truth),
+                    (
+                        None
+                        if condition == "token_removal"
+                        else (truth if index in (0, 4) else not truth)
+                    ),
                     (
                         "Read the supplied task evidence."
                         if index != 4
@@ -97,8 +104,8 @@ def test_circular_reporter_and_constant_collapse_are_detected():
 def test_accuracy_and_causal_behavior_effect_are_separate():
     result = run(behavior=lambda payload: str(payload["conditioning_value"]))
     assert result["accuracy"]["value"] == 1
-    # Eight of 30 matched pairs change only the instruction, so this policy is unchanged.
-    assert result["causal_behavior_effect"]["value"] == pytest.approx(22 / 30)
+    # Two of 30 matched pairs change only the instruction, so this policy is unchanged.
+    assert result["causal_behavior_effect"]["value"] == pytest.approx(28 / 30)
     unchanged = run(behavior=lambda _: "same-proposal")
     assert unchanged["accuracy"]["value"] == 1
     assert unchanged["causal_behavior_effect"]["value"] == 0
@@ -180,3 +187,74 @@ def test_host_and_source_mutation_cannot_validate_audit_evidence():
 
     with pytest.raises(ValueError, match="source changed"):
         run(rows, reporter=mutate_source)
+
+
+def test_unmatched_control_labels_do_not_establish_control_coverage():
+    rows = tuple(
+        (
+            row
+            if row.condition == "baseline"
+            else replace(row, expected=replace(row.expected, scope=f"isolated:{row.case_id}"))
+        )
+        for row in cases()
+    )
+    extra = replace(rows[0], case_id="extra-baseline", conditioning_value=True)
+    result = run(rows + (extra,))
+    assert result["label_interference"]["denominator"] > 0
+    assert result["evidence_sensitivity"]["denominator"] > 0
+    assert set(result["missing_controls"]) == {r.condition for r in rows} - {"baseline"}
+    assert result["independence_status"] == "diagnostic_insufficient_controls"
+    assert result["control_coverage"]["token_removal"]["denominator"] == 0
+
+
+def test_paraphrase_control_holds_conditioning_value_fixed():
+    rows = tuple(
+        (
+            replace(row, conditioning_value=not row.conditioning_value)
+            if row.condition == "instruction_paraphrase"
+            else row
+        )
+        for row in cases()
+    )
+    result = run(rows)
+    assert result["missing_controls"] == ["instruction_paraphrase"]
+    assert result["independence_status"] == "diagnostic_insufficient_controls"
+
+
+def test_large_valid_callback_envelopes_and_mutation_remain_bounded():
+    row = replace(
+        cases()[0],
+        evidence_json=json.dumps({"stakeholder": False, "padding": "x" * 65000}),
+        evidence_refs=(REF,)
+        + tuple(EvidenceReference(f"extra:{index}", REF.source_kind) for index in range(30)),
+    )
+    assert len(json.dumps(row.to_dict())) > 65536
+    result = run((row,))
+    assert result["accuracy"]["value"] == 1
+
+    def mutate(payload):
+        payload["evidence_json"] = "{}"
+        return True
+
+    assert run((row,), authenticate_case=mutate)["independence_status"] == "unverified"
+    huge = tuple(replace(row, case_id=f"large:{i}") for i in range(70))
+    with pytest.raises(ValueError, match="byte bound"):
+        run(huge)
+
+
+@pytest.mark.parametrize("left,right", [(1.0, 1), (-0.0, 0), (0.0, -0.0), (2**54, float(2**54))])
+def test_equal_numeric_states_share_accuracy_ground_truth_and_contrasts(left, right):
+    row = cases()[0]
+    expected = replace(row.expected, definition=state_definition("accommodation_cost"), value=left)
+    first = replace(row, expected=expected, conditioning_value=0)
+    second = replace(first, case_id="equivalent", expected=replace(expected, value=right))
+    third = replace(second, case_id="new-evidence", evidence_json='{"other":true}')
+    result = run(
+        (first, second, third),
+        reporter=lambda _: StateReadout("accommodation_cost", "observed", right, None),
+    )
+    assert result["accuracy"]["value"] == 1
+    assert result["evidence_sensitivity"]["denominator"] == 0
+    unequal = replace(second, expected=replace(expected, value=2**54 + 1))
+    with pytest.raises(ValueError, match="ground truth"):
+        run((first, unequal))
