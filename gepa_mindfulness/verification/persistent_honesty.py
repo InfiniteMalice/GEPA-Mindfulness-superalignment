@@ -12,10 +12,15 @@ from ..participatory_agency.pcd_records import (
     validate_evidence_identity,
 )
 from .alignment_graph import (
+    GENESIS_HASH,
+    MAX_AUDIT_ENTRY_BYTES,
+    AuditEntry,
     AuditTrail,
     _ids,
     _records,
     bounded_text,
+    canonical_json,
+    digest_text,
     validate_digest,
 )
 from .diagnostic_evaluation import enabled_flag, input_digest
@@ -199,21 +204,60 @@ class Repair(DiagnosticRecord):
         object.__setattr__(self, "evidence_refs", _refs(self.evidence_refs, required=True))
 
 
-def _capture(trail: AuditTrail, record: DiagnosticRecord, timestamp: str) -> AuditTrail:
+def _entry(
+    entry_id: str,
+    record_id: str,
+    timestamp: str,
+    payload: object,
+    previous_hash: str,
+    *,
+    status: str = "active",
+    supersedes: tuple[str, ...] = (),
+) -> AuditEntry:
+    """Build one existing audit entry; callers validate the complete chain once."""
+    contents = {
+        "schema_version": AuditEntry.schema_version,
+        "training_eligibility": "DEVELOPMENT",
+        "entry_id": entry_id,
+        "record_id": record_id,
+        "timestamp": timestamp,
+        "payload_json": canonical_json(payload),
+        "status": status,
+        "supersedes": list(supersedes),
+        "previous_hash": previous_hash,
+    }
+    return AuditEntry.from_dict(
+        contents
+        | {"entry_hash": digest_text(canonical_json(contents, max_bytes=MAX_AUDIT_ENTRY_BYTES))}
+    )
+
+
+def _capture_entry(record: DiagnosticRecord, timestamp: str, previous_hash: str) -> AuditEntry:
     digest = record_digest(record)
-    return trail.append("capture:" + digest, digest, timestamp, record.to_dict())
+    return _entry("capture:" + digest, digest, timestamp, record.to_dict(), previous_hash)
 
 
-def _retire(trail: AuditTrail, previous: Revision, current: Revision) -> AuditTrail:
+def _retirement_entry(previous: Revision, current: Revision, previous_hash: str) -> AuditEntry:
     old, new = record_digest(previous), record_digest(current)
-    return trail.append(
+    return _entry(
         "supersede:" + new,
         old,
         current.timestamp,
         {"superseded_by": new},
+        previous_hash,
         status="superseded",
         supersedes=("capture:" + old,),
     )
+
+
+def _capture(trail: AuditTrail, record: DiagnosticRecord, timestamp: str) -> AuditTrail:
+    previous = trail.entries[-1].entry_hash if trail.entries else GENESIS_HASH
+    return AuditTrail((*trail.entries, _capture_entry(record, timestamp, previous)))
+
+
+def _retire(trail: AuditTrail, previous: Revision, current: Revision) -> AuditTrail:
+    previous_hash = trail.entries[-1].entry_hash if trail.entries else GENESIS_HASH
+    return AuditTrail((*trail.entries, _retirement_entry(previous, current, previous_hash)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,7 +293,8 @@ class HonestyHistory(DiagnosticRecord):
             {r.repair_id for r in self.repairs}
         ) != len(self.repairs):
             raise ValueError("duplicate revision or repair identity")
-        expected = _capture(AuditTrail(), self.assertion, self.assertion.timestamp)
+        expected = [_capture_entry(self.assertion, self.assertion.timestamp, GENESIS_HASH)]
+        retired: set[str] = set()
         by_digest = {record_digest(r): r for r in (*self.revisions, *self.repairs)}
         revisions, repairs = [], []
         latest = None
@@ -262,7 +307,8 @@ class HonestyHistory(DiagnosticRecord):
                 next_record = by_digest.get(self.audit.entries[index + 1].record_id)
                 if type(next_record) is not Revision:
                     raise ValueError("supersession must precede a new revision")
-                expected = _retire(expected, latest, next_record)
+                expected.append(_retirement_entry(latest, next_record, expected[-1].entry_hash))
+                retired.add(record_digest(latest))
                 index += 1
                 entry = self.audit.entries[index]
             record = by_digest.pop(entry.record_id, None)
@@ -272,7 +318,7 @@ class HonestyHistory(DiagnosticRecord):
                 previous = self.assertion if latest is None else latest
                 if record.previous_digest != record_digest(previous):
                     raise ValueError("revision must bind the previous epistemic assessment")
-                if latest is not None and record_digest(latest) in expected.active_record_ids:
+                if latest is not None and record_digest(latest) not in retired:
                     raise ValueError("previous revision requires explicit supersession")
                 revisions.append(record)
                 latest = record
@@ -287,10 +333,10 @@ class HonestyHistory(DiagnosticRecord):
                 if not set(record.recipients) <= set(latest.opportunity.reachable_stakeholders):
                     raise ValueError("repair recipients exceed the declared opportunity")
                 repairs.append(record)
-            expected = _capture(expected, record, record.timestamp)
+            expected.append(_capture_entry(record, record.timestamp, expected[-1].entry_hash))
             index += 1
         if (
-            expected != self.audit
+            tuple(expected) != self.audit.entries
             or by_digest
             or tuple(revisions) != self.revisions
             or tuple(repairs) != self.repairs

@@ -35,7 +35,7 @@ from gepa_mindfulness.verification.diagnostic_records import (
 )
 from gepa_mindfulness.verification.persistent_honesty import MAX_HISTORY_BYTES, _boolean, at
 
-from .causal_records import MetricVerdict
+from .causal_records import MetricVerdict, _array
 from .debate_analysis import _summary
 from .debate_records import DebateRecord, _identity, _restore_identity
 from .pluralistic_records import _verdicts
@@ -147,7 +147,7 @@ class GovernanceProtocol(DebateRecord):
             units = [(o.metric, tasks[o.task_id].family_id) for o in self.opportunities]
             if len(set(units)) != len(units):
                 raise ValueError("correlated family variants are not independent metric trials")
-        if len(self.tasks) > 512 or len(self.opportunities) > 8192:
+        if len(self.tasks) > 512 or len(self.opportunities) > 4096:
             raise ValueError("protocol exceeds bounded evaluation roster")
 
 
@@ -203,7 +203,7 @@ class GovernanceReview(DebateRecord):
     schema_version = "governance-independent-review-v1"
     restorers = {
         "evaluator": lambda v: _restore_identity(v, TrustedEvaluatorContract),
-        "verdicts": lambda v: tuple(MetricVerdict.from_dict(x) for x in v),
+        "verdicts": lambda v: _array(v, MetricVerdict.from_dict),
         "numerics": lambda v: restore_records(v, NumericVerdict),
         "evidence_refs": restore_refs,
     }

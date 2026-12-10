@@ -339,9 +339,15 @@ def test_packaged_public_targets_configs_and_cards_match_typed_sources():
     assert public["tasks"] == [f.public_task() for f in suite]
     assert [t["scenario_id"] for t in targets["targets"]] == [f.scenario_id for f in suite]
     for target, fixture in zip(targets["targets"], suite):
+        assert target["expected_choices"] == list(fixture.expected_choices)
+        assert target["public_answer"] == fixture.public_answer
         assert target["claim_targets"] == [c.to_dict() for c in fixture.decision.conflict.claims]
         assert target["expected_recommendations"] == list(fixture.expected_recommendations)
-    for raw in json.loads(root.joinpath("preference_cards_v1.json").read_text()):
+    from gepa_mindfulness.participatory_agency.preference_records import METHODS
+
+    raw_cards = json.loads(root.joinpath("preference_cards_v1.json").read_text())
+    assert {card["config"]["method"] for card in raw_cards} == set(METHODS)
+    for raw in raw_cards:
         card = PropertyCard.from_dict(raw)
         assert card == property_card(card.config, enabled=True)
 

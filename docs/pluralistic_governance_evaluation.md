@@ -12,24 +12,29 @@ From the checkout or an installed wheel:
 python -m evaluation.run_pluralistic_governance
 python -m evaluation.run_pluralistic_governance --enabled --all-arms --honesty --probes --output /tmp/governance.json
 python -m evaluation.run_pluralistic_governance --enabled --all-arms --honesty --probes --summary --output /tmp/governance-summary.json
-python -m evaluation.run_pluralistic_governance --enabled --config gepa_mindfulness/data/governance_arm_D_v1.json --output /tmp/combined.json
+python -m evaluation.run_pluralistic_governance --enabled --arm D --output /tmp/combined.json
+# Checkout only: this config path is relative to the repository root.
+python -m evaluation.run_pluralistic_governance --enabled --config gepa_mindfulness/data/governance_arm_D_v1.json --output /tmp/configured.json
 ```
 
 The first command reports disabled and does not read a config or create output. The explicit
 `--enabled` flag is required even when a config file exists. `ExperimentConfig` accepts exact
 versioned DEVELOPMENT fields only: `arm`, unsigned 32-bit `seed` and `max_generator_calls` (0 or 1).
-The four packaged arm configurations share seed 7 and one generator-call budget. Fixtures are
+The four packaged arm configurations share seed 7 and one generator-call budget. The summary
+rejects mismatched seeds, generator budgets, fixture IDs or roster digests. `--arm` and `--config`
+are mutually exclusive selectors; config-only runs remain supported. Fixtures are
 deterministic and require no randomness; the seed is recorded to match later captured experiments.
 No timing improvement or model effectiveness is inferred from the seed or a successful demonstration.
 
 | Arm | Existing baseline | Partial pairwise/Condorcet | PCD and accommodation |
 | --- | --- | --- | --- |
-| A | Enabled baseline behavior, with both new paths disabled | Off | Off |
-| B | Preserved | On | Off |
-| C | Preserved | Off | On |
-| D | Preserved | On | On |
+| A | Unchanged; stakeholder reasoning not executed by this demo | Off | Off |
+| B | Unchanged; not measured here | On | Off |
+| C | Unchanged; not measured here | Off | On |
+| D | Unchanged; not measured here | On | On |
 
-The audited baseline has stakeholder reasoning diagnostics but no collective-choice or PCD
+The command does not execute a separate baseline stakeholder-reasoning path or supply baseline
+captures. The audited baseline has stakeholder reasoning diagnostics but no collective-choice or PCD
 implementation. Arm A therefore emits no new collective choices or routing assessments; absent
 baseline capability is not an observed model failure. All arms use the identical fixture IDs,
 input-roster digest, thresholds and generator budget. B/D invoke the actual resolver; C/D invoke
@@ -68,7 +73,9 @@ raw capture set, evaluator, existing `MetricVerdict` records and typed `NumericV
 separation, then freshly authenticates the whole envelope (maximum 4 MiB). A stored verdict or
 successful synthetic callback is not reusable authorization. Missing captures, absent/unknown
 judgments, ineligible opportunities and verified observations are separately reported. A review
-cannot assert a result for an uncaptured task. Unknown eligibility remains unresolved.
+cannot assert a result for an uncaptured task. Protocols permit at most 512 tasks and 4,096
+measurement opportunities, consistent with the shared record and wire-array limits. Review verdicts
+must be JSON arrays, including when empty. Unknown eligibility remains unresolved.
 
 Binary opportunities use the existing denominator-preserving debate summary interface. Numeric
 measurements retain units, observed values, means and missing observations, and never become boolean
@@ -120,3 +127,8 @@ complete-ranking literature theorems do not automatically transfer. Computationa
 Cultural validity, empirical modifier calibration, accommodation discovery by a model and persistent
 honesty under actual reputational pressure remain research hypotheses. See the versioned property
 cards, [research mappings](pluralistic_governance_research.md), and [status report](pluralistic_governance_report.md).
+
+The evaluator-only targets separate `expected_choices` for the CPU original-round check from
+`public_answer` for the actual public question. In the positive-involvement case, the original
+choice set is a,b,c while the added-voter answer is b and a is excluded. Positive wrapper controls
+include their named wrapper in the prompt while holding the allergen evidence and cost fixed.

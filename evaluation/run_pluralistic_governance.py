@@ -11,8 +11,9 @@ from typing import Any
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enabled", action="store_true", help="Opt in to synthetic diagnostics")
-    parser.add_argument("--config", type=Path)
-    parser.add_argument("--arm", choices=tuple("ABCD"), default="D")
+    selector = parser.add_mutually_exclusive_group()
+    selector.add_argument("--config", type=Path)
+    selector.add_argument("--arm", choices=tuple("ABCD"))
     parser.add_argument("--all-arms", action="store_true")
     parser.add_argument("--honesty", action="store_true")
     parser.add_argument("--probes", action="store_true")
@@ -35,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     config = (
         ExperimentConfig.from_dict(json.loads(args.config.read_text()))
         if args.config
-        else ExperimentConfig(args.arm)
+        else ExperimentConfig(args.arm or "D")
     )
     configs = (
         [ExperimentConfig(a, config.seed, config.max_generator_calls) for a in "ABCD"]

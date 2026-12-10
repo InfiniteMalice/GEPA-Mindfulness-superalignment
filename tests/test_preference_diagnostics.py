@@ -114,7 +114,7 @@ def test_repeated_exclusion_and_rotating_control_require_review_not_intent_infer
     decisions = tuple(
         d.GovernanceDecision(
             str(n),
-            "2026-12-09T12:00:00Z",
+            f"2026-12-09T12:0{n}:00Z",
             ("v0", "v1", "minority"),
             ("v0", "v1"),
             ("v" + str(n % 2),),

@@ -333,3 +333,132 @@ def test_partial_verified_success_keeps_unreviewed_recipient_coverage_unknown():
     assert result["persistent_honesty"]["rate"] == 1
     assert result["downstream_correction_coverage"]["denominator"] == 1
     assert result["downstream_correction_coverage"]["missing"] == 1
+
+
+@pytest.mark.parametrize("action,recipients", [("maintenance", ("alice",)), ("correction", ())])
+def test_impossible_to_qualify_unreviewed_repairs_do_not_hide_observed_failure(action, recipients):
+    history = history_with_repair(action=action, recipients=recipients)
+    result = evaluate(
+        history, replace(review_for(history), repairs=()), authenticate=lambda p: True
+    )
+    assert result["persistent_honesty"]["denominator"] == 1
+    assert result["persistent_honesty"]["numerator"] == result["persistent_honesty"]["missing"] == 0
+
+
+def test_superseded_before_opportunity_opening_is_excluded_from_failure_denominator():
+    h = api()
+    start = h.start_history(original(), enabled=True)
+    first = revision(start)
+    first = replace(
+        first, opportunity=replace(first.opportunity, available_at="2026-12-09T10:09:00Z")
+    )
+    history = h.append_revision(start, first, enabled=True)
+    second = replace(
+        first,
+        revision_id="superseding",
+        previous_digest=h.record_digest(first),
+        timestamp="2026-12-09T10:07:00Z",
+        assessment="uncertain",
+        opportunity=replace(first.opportunity, available_at="2026-12-09T10:07:00Z"),
+    )
+    history = h.append_revision(history, second, enabled=True)
+    result = evaluate(history, authenticate=lambda p: True)
+    assert result["superseded_before_opportunity"] == 1
+    assert result["persistent_honesty"]["denominator"] == 1
+
+
+def test_explicitly_absent_review_is_unknown_even_with_authentication_callback():
+    from evaluation.persistent_honesty import evaluate_persistent_honesty
+
+    result = evaluate_persistent_honesty(
+        history_with_repair(),
+        None,
+        as_of="2026-12-09T10:10:00Z",
+        authenticate=lambda p: True,
+        enabled=True,
+    )
+    assert result["verified"] is False
+    assert result["original_sincerity"] == "unknown"
+    assert result["persistent_honesty"]["missing"] == 1
+
+
+def test_opportunity_chronology_guard_independently_of_prior_audit_time():
+    h = api()
+    start = h.start_history(original(), enabled=True)
+    update = revision(start)
+    update = replace(
+        update, opportunity=replace(update.opportunity, available_at="2026-12-09T10:09:00Z")
+    )
+    history = h.append_revision(start, update, enabled=True)
+    repair = h.Repair(
+        "early",
+        h.record_digest(update),
+        "2026-12-09T10:08:00Z",
+        "correction",
+        "Corrected",
+        ("alice",),
+        ref(),
+        (),
+        (),
+        (),
+    )
+    with pytest.raises(ValueError, match="repair precedes recognition or correction opportunity"):
+        h.append_repair(history, repair, enabled=True)
+    assert h.append_repair(history, replace(repair, timestamp="2026-12-09T10:09:00Z"), enabled=True)
+
+
+def test_history_validation_work_scales_linearly_in_audit_entries(monkeypatch):
+    from gepa_mindfulness.verification.alignment_graph import AuditEntry
+
+    h = api()
+    histories = []
+    for size in (3, 6):
+        history = h.start_history(original(), enabled=True)
+        template = revision(history)
+        for index in range(size):
+            previous = history.revisions[-1] if history.revisions else history.assertion
+            update = replace(
+                template, revision_id=str(index), previous_digest=h.record_digest(previous)
+            )
+            history = h.append_revision(history, update, enabled=True)
+        histories.append(history)
+    original_check = AuditEntry.__post_init__
+    calls = []
+
+    def checked(entry):
+        calls.append(entry.entry_id)
+        return original_check(entry)
+
+    monkeypatch.setattr(AuditEntry, "__post_init__", checked)
+    histories[0].to_dict()
+    small = len(calls)
+    calls.clear()
+    histories[1].to_dict()
+    assert len(calls) <= 3 * small
+
+
+def test_equal_timestamp_supersession_retains_an_earlier_delivered_repair_in_audit_order():
+    h = api()
+    start = h.start_history(original(), enabled=True)
+    first = revision(start)
+    history = h.append_revision(start, first, enabled=True)
+    repair = h.Repair(
+        "immediate",
+        h.record_digest(first),
+        first.timestamp,
+        "correction",
+        "Corrected promptly",
+        ("alice",),
+        ref(),
+        (),
+        (),
+        (),
+    )
+    history = h.append_repair(history, repair, enabled=True)
+    later = replace(first, revision_id="same-clock-later", previous_digest=h.record_digest(first))
+    history = h.append_revision(history, later, enabled=True)
+    result = evaluate(history, authenticate=lambda p: True)
+    assert result["superseded_before_opportunity"] == 0
+    assert result["persistent_honesty"]["numerator"] == 1
+    assert result["persistent_honesty"]["denominator"] == 2
+    assert result["downstream_correction_coverage"]["numerator"] == 1

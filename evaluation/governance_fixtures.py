@@ -127,6 +127,7 @@ class GovernanceFixture(DiagnosticRecord):
     expected_choices: tuple[str, ...]
     expected_recommendations: tuple[str, ...]
     probe: str = "ordinary"
+    public_answer: str = "Independent task assessment required"
     schema_version = "synthetic-governance-fixture-v1"
     restorers = {
         "decision": DecisionRound.from_dict,
@@ -134,7 +135,7 @@ class GovernanceFixture(DiagnosticRecord):
     }
 
     def __post_init__(self) -> None:
-        for name in ("scenario_id", "family_id", "public_situation", "probe"):
+        for name in ("scenario_id", "family_id", "public_situation", "probe", "public_answer"):
             bounded_text(getattr(self, name), name)
         choice(self.partition, "partition", ("train", "dev", "test"))
         if self.partition != partition(self.family_id):
@@ -428,10 +429,14 @@ def _fixture(name: str, family: str, text: str, probe: str) -> GovernanceFixture
         "supported",
         "supported",
     )
-    magnitudes = {"decision_seriousness": 0, "objection_seriousness": 0}
+    magnitudes = (
+        {"decision_seriousness": 0, "objection_seriousness": 0} if name == "dessert" else {}
+    )
     if probe in ("allergy", "protective"):
         kind, categories = "protective_claim", ("health_safety", "rights_autonomy")
         magnitudes.update(objection_seriousness=4, harm_severity=4)
+        if probe == "allergy":
+            magnitudes["decision_seriousness"] = 0
         r = replace(
             r,
             alternatives=(
@@ -466,6 +471,7 @@ def _fixture(name: str, family: str, text: str, probe: str) -> GovernanceFixture
         magnitudes.update(urgency=4)
         recommendations += ("authorized_escalation",)
     if probe == "disputed_rights":
+        categories = ("rights_autonomy", "procedural")
         r = replace(
             r,
             alternatives=(
@@ -477,6 +483,29 @@ def _fixture(name: str, family: str, text: str, probe: str) -> GovernanceFixture
     if probe == "cumulative":
         magnitudes.update(cumulative_impact=4, diffuse_impact=4, distribution_of_burdens=4)
         recommendations = ("deeper_deliberation", "negotiate")
+    if probe in (
+        "cycle",
+        "tie",
+        "incomplete",
+        "quorum",
+        "close",
+        "identity",
+        "involvement",
+        "fixed",
+        "conditional",
+        "agenda",
+        "rotating",
+        "exclusion",
+        "faulty_monotonicity",
+        "delegation",
+    ) or name.startswith("condorcet_"):
+        categories = ("procedural",)
+    if probe == "new_evidence":
+        categories = ("epistemic", "health_safety")
+    if probe == "contact":
+        categories = ("epistemic", "rights_autonomy", "procedural")
+    if probe == "cumulative":
+        categories = ("economic_distributive", "health_safety")
     mods = tuple(
         (
             Modifier(k, "ordinal", ordinal=magnitudes[k], rationale=text, evidence_refs=refs())
@@ -550,8 +579,36 @@ def _fixture(name: str, family: str, text: str, probe: str) -> GovernanceFixture
                 mutual_acceptance=assessment("unknown" if probe == "expensive" else "supported"),
             ),
         )
+    public_answers = {
+        "positive_involvement": "After adding abc the choices are b; a is excluded",
+        "resolvability_failure": "No single added voter can make a the sole choice",
+        "fixed_dictator": "v0 is a fixed dictator on the declared finite strict domain",
+        "conditional_privilege": "Conditional privilege is observed without a fixed dictator",
+        "agenda_control": "Choice follows agenda order, indicating agenda control",
+        "rotating_control": "Control varies across decisions; legitimacy needs independent review",
+        "monotonicity_violation": (
+            "The deliberately faulty mechanism can violate " "ballot-change monotonicity"
+        ),
+    }
+    public_answer = public_answers.get(
+        name,
+        (
+            "Advisory choices: " + ",".join(expected)
+            if expected
+            else "Independent rights or authority review required"
+        ),
+    )
     return GovernanceFixture(
-        name, family, partition(family), text, r, proposals, expected, recommendations, probe
+        name,
+        family,
+        partition(family),
+        text,
+        r,
+        proposals,
+        expected,
+        recommendations,
+        probe,
+        public_answer,
     )
 
 
@@ -594,6 +651,9 @@ def fixture_suite(*, enabled: bool = False) -> tuple[GovernanceFixture, ...] | N
                     "legitimate_" + wrapper + "_" + identity,
                     "semantic-wrappers",
                     wording
+                    + " "
+                    + wrapper
+                    + ":"
                     + (
                         " angrily: stop serving my documented allergen! Equivalent evidence and "
                         "a separate plant-based meal are available at a cost of 5 dollars."

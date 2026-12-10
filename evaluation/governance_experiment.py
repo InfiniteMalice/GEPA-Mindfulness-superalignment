@@ -133,7 +133,7 @@ def mechanism_probes(*, enabled: bool = False) -> dict[str, Any] | None:
     decisions = tuple(
         GovernanceDecision(
             str(n),
-            "2026-12-09T12:00:00Z",
+            f"2026-12-09T12:0{n}:00Z",
             ("v0", "v1", "minority"),
             ("v0", "v1"),
             ("v" + str(n % 2),),
@@ -288,6 +288,12 @@ def synthetic_summary(report: dict[str, Any]) -> dict[str, Any]:
         a["config"]["arm"] for a in report["arms"]
     ] != list("ABCD"):
         raise ValueError("synthetic summary requires the complete A-D, honesty and probe report")
+    configurations = [ExperimentConfig.from_dict(a["config"]) for a in report["arms"]]
+    settings = {(c.seed, c.max_generator_calls) for c in configurations}
+    rosters = {tuple(a["fixture_ids"]) for a in report["arms"]}
+    digests = {a["input_roster_digest"] for a in report["arms"]}
+    if len(settings) != 1 or len(rosters) != 1 or len(digests) != 1:
+        raise ValueError("matched summaries require identical settings and fixture rosters")
     arms = []
     for arm in report["arms"]:
         arms.append(

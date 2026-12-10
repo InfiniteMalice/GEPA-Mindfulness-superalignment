@@ -83,8 +83,12 @@ def test_controller_order_is_not_rotation_but_changed_membership_is():
         assessment(),
         ref(),
     )
-    reordered = replace(first, decision_id="two", agenda_controllers=("v1", "v0"))
-    changed = replace(first, decision_id="three", agenda_controllers=("v0",))
+    reordered = replace(
+        first, decision_id="two", timestamp="2026-12-09T12:01:00Z", agenda_controllers=("v1", "v0")
+    )
+    changed = replace(
+        first, decision_id="three", timestamp="2026-12-09T12:02:00Z", agenda_controllers=("v0",)
+    )
 
     def check(rows):
         return audit_repeated_decisions(rows, authenticate=lambda p: True, enabled=True)

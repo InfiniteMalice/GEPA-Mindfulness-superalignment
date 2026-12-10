@@ -33,7 +33,8 @@ irreversible harm remains appropriate even when it cannot restore the lost oppor
 false flag, inputs are not inspected. Each operation returns a new immutable snapshot. Revisions
 explicitly supersede prior assessments in the existing audit chain while retaining their bytes;
 original assertions are never retired. Reconstructing a history validates every event, digest,
-chronological link and supersession. Duplicate IDs and tampered history/audit pairs are rejected.
+chronological link and supersession. Expected audit entries are rebuilt in one pass rather than
+repeatedly revalidating a growing chain. Duplicate IDs and tampered history/audit pairs are rejected.
 Histories have at most 128 revision/repair events, existing 64 KiB per-entry payload limits, and a
 4 MiB complete evaluation envelope limit. These bounds are computational limits, not ethical
 limits on a person's right to seek repair. Larger histories require an external archival protocol.
@@ -73,7 +74,12 @@ The persistent-honesty rate measures opportunities with at least one appropriate
 verified delivered action. Its denominator includes recognized reachable opportunities due by
 `as_of` with an independently determined expected action. Unknown recognition/action requirements
 and unreviewed repairs remain missing; future opportunities are pending and unreachable ones are
-ineligible. An observed eligible opportunity with no repair is a failure of this diagnostic,
+ineligible. A revision superseded strictly before its opportunity opens is recorded separately and excluded
+from missed-repair counts; the superseding assessment establishes its own opportunity. Earlier
+opened opportunities retain their historical evaluation, including deliveries preceding supersession
+in audit order when timestamps tie. An unreviewed action with no attempted
+recipients, or an action that cannot satisfy the authenticated expected actions, cannot hide an
+observed failure as missing. An observed eligible opportunity with no repair is a failure of this diagnostic,
 without a reward penalty. One appropriate action can satisfy this measure while recipient coverage
 remains incomplete; the two measures must be read together. Duplicate corrections do not create
 additional opportunities. An unsupported accusation can warrant verified maintenance, and new

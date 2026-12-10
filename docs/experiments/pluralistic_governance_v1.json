@@ -111,7 +111,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
+      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
       "paths": {
         "pcd": false,
         "voting": false
@@ -440,7 +440,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
+      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
       "paths": {
         "pcd": false,
         "voting": true
@@ -769,7 +769,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
+      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
       "paths": {
         "pcd": true,
         "voting": false
@@ -1098,7 +1098,7 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "62968008676edd9f1f020242748e309b0a98d3cb02e251bfd888dddfa105dca8",
+      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
       "paths": {
         "pcd": true,
         "voting": true
@@ -2296,6 +2296,7 @@
       },
       "authentication": "accepted",
       "rotating_agenda_control_observed": true,
+      "agenda_control_variation_observed": true,
       "unjustified_domination": null,
       "intent": "unknown",
       "authority_granted": false,
