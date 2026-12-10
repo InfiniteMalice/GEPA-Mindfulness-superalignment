@@ -8,10 +8,10 @@ from types import MappingProxyType
 from typing import Any
 
 # Local
-from ..core.evidence import EvidenceReference
+from ..core.evidence import EvidenceReference, validate_evidence_identity
 from .alignment_graph import ClaimContext, bounded_refs, bounded_text, canonical_json
 from .diagnostic_records import DiagnosticRecord, choice, records, restore_records, restore_refs
-from .epistemic_state import _number, _unit
+from .epistemic_state import _array, _number, _unit
 from .state import parse_rfc3339_datetime
 
 StateValue = bool | int | float | str
@@ -182,7 +182,7 @@ class TaskState(DiagnosticRecord):
     restorers = {
         "definition": StateDefinition.from_dict,
         "evidence_refs": restore_refs,
-        "alternatives": tuple,
+        "alternatives": lambda v: _array(v, "alternatives"),
         "claim_context": lambda v: None if v is None else ClaimContext.from_dict(v),
     }
 
@@ -232,6 +232,7 @@ class TaskState(DiagnosticRecord):
             raise ValueError("verified declarations require evidence and a separate evaluator")
         if self.claim_context is not None:
             self._validate_context()
+        validate_evidence_identity(self)
 
     def _validate_context(self) -> None:
         context = self.claim_context
@@ -242,10 +243,15 @@ class TaskState(DiagnosticRecord):
             raise ValueError("claim context scope differs from state scope")
         if not set(context.claim.evidence_refs) <= set(self.evidence_refs):
             raise ValueError("claim evidence must be included in state evidence")
-        if parse_rfc3339_datetime(context.timestamp, "timestamp") > parse_rfc3339_datetime(
-            self.observed_at, "observed_at"
-        ):
+        observed = parse_rfc3339_datetime(self.observed_at, "observed_at")
+        if parse_rfc3339_datetime(context.timestamp, "timestamp") > observed:
             raise ValueError("state cannot use a future claim context")
+        if (
+            context.evidence_available_at is not None
+            and parse_rfc3339_datetime(context.evidence_available_at, "evidence_available_at")
+            > observed
+        ):
+            raise ValueError("state cannot use evidence available only in the future")
         object.__setattr__(self, "claim_context", context)
 
 
@@ -271,16 +277,12 @@ class StateSnapshot(DiagnosticRecord):
         definitions = [s.definition.state_id for s in self.states]
         if len(set(identifiers)) != len(identifiers) or len(set(definitions)) != len(definitions):
             raise ValueError("snapshot state identifiers must be unique")
-        refs: dict[str, EvidenceReference] = {}
         for state in self.states:
             if state.scope != self.scope:
                 raise ValueError("state scope differs from snapshot scope")
             if parse_rfc3339_datetime(state.observed_at, "observed_at") > now:
                 raise ValueError("snapshot cannot include a future observation")
-            for ref in state.evidence_refs:
-                if ref.reference_id in refs and refs[ref.reference_id] != ref:
-                    raise ValueError("conflicting evidence source identity")
-                refs[ref.reference_id] = ref
+        validate_evidence_identity(self)
 
     def to_dict(self) -> dict[str, Any]:
         result = DiagnosticRecord.to_dict(self)

@@ -174,6 +174,12 @@ def test_sparse_missing_labels_are_not_silently_replaced():
     assert arms["sparse_disagreement"]["unknown_disagreement_ids"] == ["b"]
 
 
+def test_largest_gap_preserves_distinct_integer_values_above_float_precision():
+    rows = (example("a", value_gap=2**53), example("z", value_gap=2**53 + 1))
+    arms = supervision_arms(rows, fraction=0.5, seed=1, enabled=True)
+    assert arms["largest_gap_sparse"]["preference_ids"] == ["z"]
+
+
 def test_dense_state_masks_expose_partial_labels_and_sparse_roster_shortfalls():
     rows = (example("a"), example("b", preference_disagreement=False))
     arms = supervision_arms(rows, fraction=1.0, seed=1, enabled=True)

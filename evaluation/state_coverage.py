@@ -208,7 +208,7 @@ def supervision_arms(
     sparse_disagreement = sorted(rng.sample(disagreement, min(count, len(disagreement))))
     ranked = sorted(
         (row for row in rows if row.value_gap is not None),
-        key=lambda row: (-float(row.value_gap or 0), row.example_id),
+        key=lambda row: (-(row.value_gap if row.value_gap is not None else 0), row.example_id),
     )
     largest = sorted(row.example_id for row in ranked[:count])
     selections = {

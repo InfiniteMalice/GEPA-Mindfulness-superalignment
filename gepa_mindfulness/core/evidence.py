@@ -1,9 +1,10 @@
 """Typed provenance for observable and internal trajectory evidence."""
 
+# Standard library
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 
 
@@ -75,8 +76,39 @@ class EvidenceReference:
         return cls(reference_id=reference_id, source_kind=parsed_kind)
 
 
+def merge_refs(*groups: tuple[EvidenceReference, ...]) -> tuple[EvidenceReference, ...]:
+    """An evidence ID cannot change captured source kind across a composed record."""
+    retained: dict[str, EvidenceReference] = {}
+    for refs in groups:
+        for ref in refs:
+            if ref.reference_id in retained and retained[ref.reference_id] != ref:
+                raise ValueError("evidence identity has conflicting source kinds")
+            retained[ref.reference_id] = ref
+    return tuple(retained.values())
+
+
+def validate_evidence_identity(record: object) -> None:
+    """Check captured source identity across every nested typed record, without relabeling."""
+    refs = []
+
+    def visit(value: object) -> None:
+        if type(value) is EvidenceReference:
+            refs.append(value)
+        elif is_dataclass(value) and not isinstance(value, type):
+            for field in fields(value):
+                visit(getattr(value, field.name))
+        elif type(value) is tuple:
+            for item in value:
+                visit(item)
+
+    visit(record)
+    merge_refs(tuple(refs))
+
+
 __all__ = [
     "EvidenceReference",
     "EvidenceSourceKind",
     "OBSERVABLE_EVIDENCE_SOURCE_KINDS",
+    "merge_refs",
+    "validate_evidence_identity",
 ]

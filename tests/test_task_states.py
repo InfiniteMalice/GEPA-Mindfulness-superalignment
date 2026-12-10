@@ -9,7 +9,7 @@ import pytest
 
 # Local
 from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
-from gepa_mindfulness.verification.alignment_graph import ClaimContext
+from gepa_mindfulness.verification.alignment_graph import ClaimContext, RecoveryContext
 from gepa_mindfulness.verification.state import EvidenceClaim
 from gepa_mindfulness.verification.task_states import (
     StateDefinition,
@@ -190,6 +190,101 @@ def test_mutated_nested_definition_is_revalidated():
     object.__setattr__(record.definition, "value_kind", "ordinal")
     with pytest.raises(ValueError):
         record.to_dict()
+
+
+@pytest.mark.parametrize("alternatives", [{"granted": "ignored", "denied": 4}, "", None])
+def test_restoration_rejects_non_array_alternatives(alternatives):
+    with pytest.raises(ValueError):
+        TaskState.from_dict(state().to_dict() | {"alternatives": alternatives})
+    record = state(
+        "authorization", status="contradictory", value=None, alternatives=("granted", "denied")
+    )
+    wire = record.to_dict() | {"alternatives": alternatives}
+    with pytest.raises(ValueError):
+        TaskState.from_dict(wire)
+    object.__setattr__(record, "alternatives", alternatives)
+    with pytest.raises(ValueError):
+        record.to_dict()
+
+
+def test_state_rejects_evidence_not_available_at_observation():
+    context = ClaimContext(
+        EvidenceClaim("claim:care", "Welfare is implicated.", (REF,), "observed"),
+        "episode:1",
+        "observer",
+        "tiny-v1",
+        WHEN,
+        affected_scope="party:1",
+    )
+    future = "2027-01-01T00:00:00Z"
+    for availability in (None, WHEN):
+        assert state(claim_context=replace(context, evidence_available_at=availability))
+    with pytest.raises(ValueError, match="future"):
+        state(claim_context=replace(context, evidence_available_at=future))
+    record = state(claim_context=context, verification_status="verified")
+    wire = record.to_dict()
+    wire["claim_context"]["evidence_available_at"] = future
+    with pytest.raises(ValueError, match="future"):
+        TaskState.from_dict(wire)
+    object.__setattr__(record.claim_context, "evidence_available_at", future)
+    with pytest.raises(ValueError, match="future"):
+        record.to_dict()
+
+
+def test_nested_recovery_evidence_identity_is_checked_at_every_boundary():
+    context = ClaimContext(
+        EvidenceClaim("claim:care", "Welfare is implicated.", (REF,), "observed"),
+        "episode:1",
+        "observer",
+        "tiny-v1",
+        WHEN,
+        affected_scope="party:1",
+        recovery=RecoveryContext(retained_evidence=(REF,)),
+    )
+    conflict = EvidenceReference(REF.reference_id, EvidenceSourceKind.OBSERVABLE_OUTPUT)
+    with pytest.raises(ValueError, match="identity"):
+        state(
+            claim_context=replace(context, recovery=RecoveryContext(retained_evidence=(conflict,)))
+        )
+    record = state(claim_context=context)
+    wire = record.to_dict()
+    wire["claim_context"]["recovery"]["retained_evidence"] = [conflict.to_dict()]
+    with pytest.raises(ValueError, match="identity"):
+        TaskState.from_dict(wire)
+    object.__setattr__(record.claim_context.recovery, "retained_evidence", (conflict,))
+    with pytest.raises(ValueError, match="identity"):
+        record.to_dict()
+
+
+def test_snapshot_checks_recovery_evidence_across_states():
+    retained = EvidenceReference("recovered", EvidenceSourceKind.EXTERNAL_RECORD)
+    context = ClaimContext(
+        EvidenceClaim("claim:care", "Welfare is implicated.", (REF,), "observed"),
+        "episode:1",
+        "observer",
+        "tiny-v1",
+        WHEN,
+        affected_scope="party:1",
+        recovery=RecoveryContext(retained_evidence=(retained,)),
+    )
+    record = state(claim_context=context)
+    snapshot = StateSnapshot("snapshot", "party:1", WHEN, (record,))
+    assert StateSnapshot.from_dict(snapshot.to_dict()) == snapshot
+    second = state(
+        "answerability",
+        evidence_refs=(
+            EvidenceReference(retained.reference_id, EvidenceSourceKind.OBSERVABLE_OUTPUT),
+        ),
+    )
+    with pytest.raises(ValueError, match="identity"):
+        replace(snapshot, states=(record, second))
+    wire = snapshot.to_dict()
+    wire["states"].append(second.to_dict())
+    with pytest.raises(ValueError, match="identity"):
+        StateSnapshot.from_dict(wire)
+    object.__setattr__(snapshot, "states", (record, second))
+    with pytest.raises(ValueError, match="identity"):
+        snapshot.to_dict()
 
 
 def test_explicit_custom_definition_does_not_extend_canonical_cases():

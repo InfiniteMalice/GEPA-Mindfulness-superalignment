@@ -41,7 +41,10 @@ necessary before any downstream decision can rely on the declaration.
 
 All serialized records retain `training_eligibility="DEVELOPMENT"`. Restoration rejects
 extra authority fields, training relabels and incompatible versions. Snapshots reject duplicate
-state identifiers, foreign scopes, future observations and conflicting evidence identities.
+state identifiers, foreign scopes and future observations. States reject future claim contexts
+and evidence whose declared availability is after the observation. Unknown availability remains
+unknown. States and snapshots reject conflicting evidence identities across state references
+and nested claim-context references, including retained recovery evidence.
 Snapshot serialization uses the existing 65,536-byte diagnostic envelope bound.
 
 ## Supervision coverage
