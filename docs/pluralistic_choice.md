@@ -205,3 +205,8 @@ Budget exhaustion stays missing. At most twelve counterexamples per property are
 so earlier properties cannot exhaust later properties' witness storage. Repeated-decision
 audits expose authentication status and recommend obtaining independent verification when it
 is absent. Rotation is unknown with fewer than two verified decisions.
+
+Temporal rotation requires at least two distinct authenticated timestamps and an unambiguous
+controller membership at each time. Simultaneous conflicting memberships leave rotation unknown;
+`agenda_control_variation_observed` separately reports membership variation without implying temporal
+order. Input list ordering cannot manufacture chronology.

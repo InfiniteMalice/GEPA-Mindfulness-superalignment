@@ -380,6 +380,13 @@ def audit_repeated_decisions(
         name: Counter(s for d in verified for s in getattr(d, name))
         for name in ("agenda_controllers", "information_controllers", "admissibility_controllers")
     }
+    by_time: dict = {}
+    for decision in verified:
+        timestamp = parse_rfc3339_datetime(decision.timestamp, "timestamp")
+        by_time.setdefault(timestamp, set()).add(frozenset(decision.agenda_controllers))
+    sequence = [next(iter(groups)) for _, groups in sorted(by_time.items()) if len(groups) == 1]
+    unambiguous = len(by_time) >= 2 and all(len(groups) == 1 for groups in by_time.values())
+    rotation = any(a != b for a, b in zip(sequence, sequence[1:])) if unambiguous else None
     return {
         "schema_version": "preference-temporal-audit-v1",
         "training_eligibility": "DEVELOPMENT",
@@ -393,7 +400,8 @@ def audit_repeated_decisions(
             for k, v in control.items()
         },
         "authentication": "accepted" if accepted else "not_accepted",
-        "rotating_agenda_control_observed": (
+        "rotating_agenda_control_observed": rotation,
+        "agenda_control_variation_observed": (
             len({frozenset(d.agenda_controllers) for d in verified}) > 1
             if len(verified) > 1
             else None

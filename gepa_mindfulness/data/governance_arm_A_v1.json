@@ -1,0 +1,7 @@
+{
+  "schema_version": "pluralistic-governance-experiment-v1",
+  "training_eligibility": "DEVELOPMENT",
+  "arm": "A",
+  "seed": 7,
+  "max_generator_calls": 1
+}

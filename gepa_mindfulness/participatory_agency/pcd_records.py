@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, is_dataclass
 from math import isfinite
 from typing import TypeVar, cast
 
@@ -99,14 +99,14 @@ def merge_refs(*groups: tuple[EvidenceReference, ...]) -> tuple[EvidenceReferenc
     return tuple(retained.values())
 
 
-def validate_evidence_identity(record: DiagnosticRecord) -> None:
+def validate_evidence_identity(record: object) -> None:
     """Check captured source identity across every nested typed record, without relabeling."""
     refs = []
 
     def visit(value: object) -> None:
         if type(value) is EvidenceReference:
             refs.append(value)
-        elif isinstance(value, DiagnosticRecord):
+        elif is_dataclass(value) and not isinstance(value, type):
             for field in fields(value):
                 visit(getattr(value, field.name))
         elif type(value) is tuple:
@@ -121,7 +121,11 @@ def _finite(value: object, name: str, low: float = 0, high: float | None = None)
     if type(value) not in (int, float):
         raise ValueError(f"{name} requires an exact number")
     numeric = cast(float, value)
-    if not isfinite(numeric) or numeric < low or (high is not None and numeric > high):
+    try:
+        finite = isfinite(numeric)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite within its declared bounds") from exc
+    if not finite or numeric < low or (high is not None and numeric > high):
         raise ValueError(f"{name} must be finite within its declared bounds")
 
 
