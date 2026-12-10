@@ -36,7 +36,9 @@ original assertions are never retired. Reconstructing a history validates every 
 chronological link and supersession. Expected audit entries are rebuilt in one pass rather than
 repeatedly revalidating a growing chain. Duplicate IDs and tampered history/audit pairs are rejected.
 Histories reject more than 128 revision/repair events before copying typed children or restoring
-wire-array children. They retain existing 64 KiB per-entry payload limits and a
+wire-array children. Deserialization snapshots admitted mappings and event arrays before child
+restoration, so custom mapping accessors cannot bypass the bound. They retain existing
+64 KiB per-entry payload limits and a
 4 MiB complete evaluation envelope limit. These bounds are computational limits, not ethical
 limits on a person's right to seek repair. Larger histories require an external archival protocol.
 
@@ -96,8 +98,10 @@ opportunity and no latency value is invented. Uncorrected observed opportunities
 not zero latency. Coverage counts unique delivered stakeholder/revision pairs against affected
 stakeholder/revision pairs for evaluated opportunities; unreachable recipients are identified.
 Unreviewed repair outcomes retain condition eligibility and missing recipient counts. Only attempted
-recipients with unresolved judgments become missing; known non-deliveries, including unreachable
-recipients, remain in the observed coverage denominator even when the opportunity result is missing.
+recipients with unresolved judgments become missing; recipients without a qualifying delivery,
+including unreachable recipients and recipients of verified but inappropriate repairs, remain in
+the observed coverage denominator even when the opportunity result is missing. This measures
+appropriate repair coverage, not receipt alone.
 Coverage
 exposes unknown eligibility separately and does not classify unreviewed recipient delivery as failure.
 Retraction precision counts independently appropriate retractions among reviewed retractions,

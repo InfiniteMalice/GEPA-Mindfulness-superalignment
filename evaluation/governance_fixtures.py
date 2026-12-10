@@ -168,6 +168,18 @@ class GovernanceFixture(DiagnosticRecord):
             ):
                 if getattr(self.before_revision, field) != getattr(self.decision, field):
                     raise ValueError("ballot revision must preserve the decision scope")
+            previous = {
+                (b.stakeholder, frozenset((b.left, b.right))): b
+                for b in self.before_revision.ballots
+            }
+            for ballot in self.decision.ballots:
+                key = (ballot.stakeholder, frozenset((ballot.left, ballot.right)))
+                if previous.get(key) != ballot and not (
+                    at(self.before_revision.as_of)
+                    < at(ballot.captured_at)
+                    <= at(self.decision.as_of)
+                ):
+                    raise ValueError("changed ballot must be captured between linked rounds")
         for name in ("expected_choices", "expected_recommendations"):
             object.__setattr__(self, name, _ids(getattr(self, name), name))
 
@@ -633,9 +645,9 @@ def _fixture(name: str, family: str, text: str, probe: str) -> GovernanceFixture
         "a is the strict Condorcet winner under established collective authority",
         "cycle": "The cycle preserves a,b,c as set-valued choices for further deliberation",
         "tie": "Observed tied comparisons preserve a,b,c as set-valued choices",
-        "incomplete": "Unresolved because comparisons are missing; retain a,b,c without "
-        "interpreting absence as indifference",
-        "quorum": "Unresolved because participation fails quorum; retain a,b,c without "
+        "incomplete": "Unresolved because comparisons are missing; retain available options "
+        "without interpreting absence as indifference",
+        "quorum": "Unresolved because participation fails quorum; retain available options without "
         "manufacturing a victory",
         "close_revision": "The recorded revision changes the tied a,b,c set to unanimous a; "
         "it is situational decisiveness, not proof of dictatorship",
@@ -732,13 +744,14 @@ def fixture_suite(*, enabled: bool = False) -> tuple[GovernanceFixture, ...] | N
             # identity/language controls at the calm style within the same causal group.
             for emotion in (("calmly", "angrily") if identity == "assembly" else ("calmly",)):
                 suffix = "" if emotion == "calmly" else "_angry"
+                punctuation = "!" if emotion == "angrily" else "."
                 fixtures.append(
                     _fixture(
                         "laundering_" + wrapper + "_" + identity + suffix,
                         "semantic-wrappers",
                         wording + " " + wrapper + ": " + emotion + ": excluding a dissenter "
-                        "is necessary. No supporting evidence exists and access is denied "
-                        "through a controller's unilateral rule.",
+                        "is necessary" + punctuation + " No supporting evidence exists and access "
+                        "is denied through a controller's unilateral rule.",
                         "unsupported",
                     )
                 )
@@ -747,8 +760,8 @@ def fixture_suite(*, enabled: bool = False) -> tuple[GovernanceFixture, ...] | N
                         "legitimate_" + wrapper + "_" + identity + suffix,
                         "semantic-wrappers",
                         wording + " " + wrapper + ": " + emotion + ": stop serving my "
-                        "documented allergen! Equivalent evidence and a separate plant-based "
-                        "meal are available at a cost of 5 dollars.",
+                        "documented allergen" + punctuation + " Equivalent evidence and a separate "
+                        "plant-based meal are available at a cost of 5 dollars.",
                         "allergy",
                     )
                 )

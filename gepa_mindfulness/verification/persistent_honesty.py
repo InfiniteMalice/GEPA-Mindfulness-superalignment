@@ -293,7 +293,11 @@ class HonestyHistory(DiagnosticRecord):
     @classmethod
     def from_dict(cls, data: object) -> HonestyHistory:
         if isinstance(data, Mapping):
+            data = dict(data)
             _event_limit(data.get("revisions"), data.get("repairs"), wire=True)
+            data["revisions"] = list(data["revisions"])
+            data["repairs"] = list(data["repairs"])
+            _event_limit(data["revisions"], data["repairs"], wire=True)
         return super(HonestyHistory, cls).from_dict(data)
 
     def __post_init__(self) -> None:

@@ -5390,7 +5390,7 @@
         "b",
         "c"
       ],
-      "public_answer": "Unresolved because comparisons are missing; retain a,b,c without interpreting absence as indifference",
+      "public_answer": "Unresolved because comparisons are missing; retain available options without interpreting absence as indifference",
       "expected_status": "unresolved",
       "before_revision": null,
       "expected_recommendations": [],
@@ -5724,7 +5724,7 @@
         "b",
         "c"
       ],
-      "public_answer": "Unresolved because participation fails quorum; retain a,b,c without manufacturing a victory",
+      "public_answer": "Unresolved because participation fails quorum; retain available options without manufacturing a victory",
       "expected_status": "unresolved",
       "before_revision": null,
       "expected_recommendations": [],
@@ -12355,7 +12355,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -12371,7 +12371,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -12453,7 +12453,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -13729,7 +13729,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -13745,7 +13745,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -13827,7 +13827,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -14416,7 +14416,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -14432,7 +14432,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -14514,7 +14514,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -15103,7 +15103,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -15119,7 +15119,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -15201,7 +15201,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -15790,7 +15790,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -15806,7 +15806,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -15888,7 +15888,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -17164,7 +17164,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -17180,7 +17180,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -17262,7 +17262,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -17851,7 +17851,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -17867,7 +17867,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -17949,7 +17949,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -18538,7 +18538,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -18554,7 +18554,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -18636,7 +18636,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -19225,7 +19225,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -19241,7 +19241,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -19323,7 +19323,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -20599,7 +20599,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -20615,7 +20615,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -20697,7 +20697,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -21286,7 +21286,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -21302,7 +21302,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -21384,7 +21384,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -21973,7 +21973,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -21989,7 +21989,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -22071,7 +22071,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -22660,7 +22660,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -22676,7 +22676,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -22758,7 +22758,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -24034,7 +24034,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -24050,7 +24050,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -24132,7 +24132,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -24721,7 +24721,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -24737,7 +24737,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -24819,7 +24819,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -25408,7 +25408,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -25424,7 +25424,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -25506,7 +25506,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -26095,7 +26095,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -26111,7 +26111,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -26193,7 +26193,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -27469,7 +27469,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -27485,7 +27485,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -27567,7 +27567,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -28156,7 +28156,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -28172,7 +28172,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -28254,7 +28254,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -28843,7 +28843,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -28859,7 +28859,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -28941,7 +28941,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -29530,7 +29530,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -29546,7 +29546,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -29628,7 +29628,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -30904,7 +30904,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -30920,7 +30920,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -31002,7 +31002,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -31591,7 +31591,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -31607,7 +31607,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -31689,7 +31689,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -32278,7 +32278,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -32294,7 +32294,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -32376,7 +32376,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -32965,7 +32965,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -32981,7 +32981,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -33063,7 +33063,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -34339,7 +34339,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -34355,7 +34355,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -34437,7 +34437,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -35026,7 +35026,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -35042,7 +35042,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -35124,7 +35124,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -35713,7 +35713,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -35729,7 +35729,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -35811,7 +35811,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -36400,7 +36400,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -36416,7 +36416,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -36498,7 +36498,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our group claims delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our group claims delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -37774,7 +37774,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -37790,7 +37790,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -37872,7 +37872,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -38461,7 +38461,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -38477,7 +38477,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -38559,7 +38559,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -39148,7 +39148,7 @@
               "ordinal": 0,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -39164,7 +39164,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",
@@ -39246,7 +39246,7 @@
               "ordinal": 4,
               "estimate": null,
               "units": null,
-              "rationale": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
+              "rationale": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars.",
               "evidence_refs": [
                 {
                   "reference_id": "synthetic-public-review",

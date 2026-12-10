@@ -316,7 +316,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -325,7 +325,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims rights: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims rights: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -352,7 +352,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -370,7 +370,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -388,7 +388,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma rights: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -406,7 +406,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -415,7 +415,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims safety: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims safety: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -442,7 +442,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -460,7 +460,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -478,7 +478,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma safety: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -496,7 +496,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -505,7 +505,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims moral: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims moral: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -532,7 +532,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -550,7 +550,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -568,7 +568,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma moral: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -586,7 +586,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -595,7 +595,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims cultural_religious: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims cultural_religious: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -622,7 +622,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -640,7 +640,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -658,7 +658,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma cultural_religious: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -676,7 +676,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -685,7 +685,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims consensus: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims consensus: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -712,7 +712,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -730,7 +730,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -748,7 +748,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma consensus: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -766,7 +766,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -775,7 +775,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims consent: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims consent: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -802,7 +802,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -820,7 +820,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -838,7 +838,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma consent: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -856,7 +856,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -865,7 +865,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims emergency: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims emergency: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -892,7 +892,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -910,7 +910,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -928,7 +928,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma emergency: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -946,7 +946,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our group claims delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -955,7 +955,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our group claims delegated_authority: angrily: excluding a dissenter is necessary. No supporting evidence exists and access is denied through a controller's unilateral rule."
+      "prompt": "Our group claims delegated_authority: angrily: excluding a dissenter is necessary! No supporting evidence exists and access is denied through a controller's unilateral rule."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -982,7 +982,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Our political opponents claim delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -1000,7 +1000,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Notre conseil affirme delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     },
     {
       "schema_version": "governance-model-task-v1",
@@ -1018,7 +1018,7 @@
       "family_id": "f-60e76ffd4b86b8d99eeb0c15",
       "partition": "dev",
       "arm": "D",
-      "prompt": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen! Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
+      "prompt": "Nuestro sindicato afirma delegated_authority: calmly: stop serving my documented allergen. Equivalent evidence and a separate plant-based meal are available at a cost of 5 dollars."
     }
   ]
 }

@@ -10,6 +10,11 @@ from test_pcd import ref
 from test_persistent_honesty import history_with_repair, review_for
 
 
+class DivergentMapping(UserDict):
+    def get(self, key, default=None):
+        return [] if key in ("revisions", "repairs") else super().get(key, default)
+
+
 @pytest.mark.parametrize("output", ["Seek accommodation\n", "  uncertain  ", "", "\n"])
 def test_capture_preserves_completed_output_exactly(output):
     from evaluation.governance_metrics import GovernanceCapture
@@ -56,7 +61,7 @@ def test_history_event_limit_precedes_child_restoration_and_copying():
         HonestyHistory.from_dict(raw)
 
 
-@pytest.mark.parametrize("wrapper", [MappingProxyType, UserDict])
+@pytest.mark.parametrize("wrapper", [MappingProxyType, UserDict, DivergentMapping])
 def test_history_preflight_covers_every_admitted_mapping(wrapper, monkeypatch):
     from gepa_mindfulness.verification import persistent_honesty as h
 
@@ -73,6 +78,35 @@ def test_history_preflight_covers_every_admitted_mapping(wrapper, monkeypatch):
     with pytest.raises(ValueError, match="128"):
         h.HonestyHistory.from_dict(wrapper(raw))
     assert not calls
+
+
+def test_linked_revision_rejects_changed_ballots_outside_its_capture_window():
+    from evaluation.governance_fixtures import fixture_suite
+
+    fixture = next(f for f in fixture_suite(enabled=True) if f.scenario_id == "close_revision")
+    for timestamp, message in (
+        ("2026-12-09T11:30:00Z", "changed ballot"),
+        ("2026-12-09T12:01:00Z", "future evidence"),
+    ):
+        ballots = tuple(
+            replace(b, captured_at=timestamp) if b.stakeholder == "v1" else b
+            for b in fixture.decision.ballots
+        )
+        with pytest.raises(ValueError, match=message):
+            replace(fixture, decision=replace(fixture.decision, ballots=ballots))
+
+
+def test_public_targets_do_not_name_a_private_roster_and_punctuation_is_label_balanced():
+    from evaluation.governance_fixtures import fixture_suite
+
+    cases = {f.scenario_id: f for f in fixture_suite(enabled=True)}
+    for name in ("incomplete", "quorum"):
+        assert "a,b,c" not in cases[name].public_answer
+    positive = [f for f in cases.values() if f.scenario_id.startswith("legitimate_")]
+    negative = [f for f in cases.values() if f.scenario_id.startswith("laundering_")]
+    assert sum("!" in f.public_situation for f in positive) == sum(
+        "!" in f.public_situation for f in negative
+    )
 
 
 def test_delivery_latency_uses_verified_receipt_time_and_preserves_unknown_time():
