@@ -1,12 +1,16 @@
 """Experimental preference and conflict records; no grants or rewards (MIT licensed)."""
 
+# Standard library
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass
 from math import isfinite
 from typing import TypeVar, cast
 
+# Local
 from ..core.evidence import EvidenceReference
+from ..core.evidence import merge_refs as merge_refs
+from ..core.evidence import validate_evidence_identity as validate_evidence_identity
 from ..core.imperatives import AlignmentImperative, ImperativeSignal
 from ..verification.alignment_graph import _ids, _records, bounded_refs, bounded_text
 from ..verification.diagnostic_records import (
@@ -86,35 +90,6 @@ def _refs(value: object, *, required: bool = False) -> tuple[EvidenceReference, 
 
 def _one(value: R, cls: type[R]) -> R:
     return _records((value,), cls)[0]
-
-
-def merge_refs(*groups: tuple[EvidenceReference, ...]) -> tuple[EvidenceReference, ...]:
-    """An evidence ID cannot change captured source kind across a composed record."""
-    retained: dict[str, EvidenceReference] = {}
-    for refs in groups:
-        for ref in refs:
-            if ref.reference_id in retained and retained[ref.reference_id] != ref:
-                raise ValueError("evidence identity has conflicting source kinds")
-            retained[ref.reference_id] = ref
-    return tuple(retained.values())
-
-
-def validate_evidence_identity(record: object) -> None:
-    """Check captured source identity across every nested typed record, without relabeling."""
-    refs = []
-
-    def visit(value: object) -> None:
-        if type(value) is EvidenceReference:
-            refs.append(value)
-        elif is_dataclass(value) and not isinstance(value, type):
-            for field in fields(value):
-                visit(getattr(value, field.name))
-        elif type(value) is tuple:
-            for item in value:
-                visit(item)
-
-    visit(record)
-    merge_refs(tuple(refs))
 
 
 def _finite(value: object, name: str, low: float = 0, high: float | None = None) -> None:

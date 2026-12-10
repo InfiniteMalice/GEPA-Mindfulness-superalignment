@@ -1,6 +1,8 @@
 # Documentation
 
 The [VPO admissibility protocol](vector_policy.md) documents default-off set-score experiments.
+The [cooperative state-conditioning guide](state_conditioned_policy.md) describes experimental
+state records and supervision-coverage analysis, with explicit missing evidence.
 
 Use this index to find the authoritative contract for a concept. The root [README](../README.md)
 is the project orientation; detailed semantics live here and in subsystem READMEs.
