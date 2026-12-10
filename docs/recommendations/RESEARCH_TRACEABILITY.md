@@ -2468,3 +2468,30 @@ artifacts and retained authored-note digest are in the
 [matrix](RESEARCH_INTEGRATION_MATRIX.md) and [qualification protocol](../latent_memory_research.md).
 No upstream code, model or dataset copied, imported or executed. Model/data licensing remains
 separate; source metadata does not qualify a native runtime or confer evidence authority.
+
+<a id="ref-state-tokens"></a>
+
+## REF-STATE-TOKENS — State tokens for learning agents: Steering values after training
+
+Kanber, B. (2026). *State tokens for learning agents: Steering values after training*. arXiv.
+[2612.08012](https://arxiv.org/abs/2612.08012).
+
+- Metadata status: `resolved`
+- Supplied title: State tokens for learning agents: Steering values after training
+- Authors: Baris Kanber
+- Year: 2026
+- DOI: `10.48550/arXiv.2612.08012`
+- arXiv: [`2612.08012`](https://arxiv.org/abs/2612.08012)
+- Venue/status: Not supplied by official arXiv metadata.
+- Recommendations influenced: `REC-010`
+- Local repository notes: [Protocol](../state_conditioned_policy.md), [state records](../../gepa_mindfulness/verification/task_states.py), [audit controls](../../evaluation/state_audit.py).
+
+**Source demonstrates:** Constructed state semantics support experiments on supervision coverage, runtime value conditioning, separate reporting channels, architectural fusion and value retention.
+
+**Repository inference:** Typed public state records, declared-roster coverage and bounded audit counterfactuals adapt these ideas to existing provenance and authority owners. An emitted label is not independent evidence, and passing finite controls cannot establish general independence.
+
+**Maturity:** Experimental CPU contracts and constructed callback tests are implemented. Neural conditioning, subsequent-optimization retention and combined cooperative VPO-OPHD behavior remain unvalidated.
+
+Primary v1 and the reference repository README/fusion experiment were inspected on 2026-12-10.
+The [integration matrix](RESEARCH_INTEGRATION_MATRIX.md#cooperative-state-conditioning-foundations)
+records the checked code identities. No upstream code or model weights were copied or executed.

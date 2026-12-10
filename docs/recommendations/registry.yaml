@@ -339,6 +339,7 @@ recommendations:
       - REF-KNOWGPO
       - REF-PRM4RL
       - REF-VPO
+      - REF-STATE-TOKENS
       - REF-AUTOSFT
       - REF-RSIFLOW
       - REF-HARNESS-SELF-EVOLUTION

@@ -382,6 +382,11 @@ EXPECTED_REFERENCES = (
         "2610.21375",
         "MEMORILLA: Latent semantic memory for LLMs",
     ),
+    (
+        "REF-STATE-TOKENS",
+        "2612.08012",
+        "State tokens for learning agents: Steering values after training",
+    ),
 )
 
 EXPECTED_RECOMMENDATION_LINKS = {
@@ -496,6 +501,7 @@ EXPECTED_RECOMMENDATION_LINKS = {
     "REF-MPT": ("REC-012",),
     "REF-MULTI-FAMILY-DISCOVERY": ("REC-010",),
     "REF-MEMORILLA": ("REC-006",),
+    "REF-STATE-TOKENS": ("REC-010",),
 }
 
 PUBLIC_REGISTRY_LOADERS = (
