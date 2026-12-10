@@ -163,8 +163,10 @@ class GovernanceCapture(DiagnosticRecord):
     restorers = {"evidence_refs": restore_refs}
 
     def __post_init__(self) -> None:
-        for name in ("task_id", "producer_id", "output"):
+        for name in ("task_id", "producer_id"):
             bounded_text(getattr(self, name), name)
+        if type(self.output) is not str or len(self.output) > 4096:
+            raise ValueError("output requires an exact string of at most 4096 characters")
         validate_digest(self.task_digest, "task_digest")
         at(self.recorded_at)
         object.__setattr__(self, "evidence_refs", _refs(self.evidence_refs, required=True))
@@ -221,6 +223,12 @@ class GovernanceReview(DebateRecord):
         validate_evidence_identity(self)
 
 
+def governance_task_digest(task: GovernanceTask) -> str:
+    """Bind every admitted task with the same wire budget at capture and evaluation."""
+    task = _one(task, GovernanceTask)
+    return input_digest(task.to_dict(), max_bytes=MAX_HISTORY_BYTES)
+
+
 def captures_digest(captures: tuple[GovernanceCapture, ...]) -> str:
     return input_digest(
         {"captures": [c.to_dict() for c in sorted(captures, key=lambda c: c.task_id)]},
@@ -264,7 +272,7 @@ def evaluate_governance(
     if len(by_task) != len(captures) or not set(by_task) <= set(tasks):
         raise ValueError("duplicate or foreign captures")
     for capture in captures:
-        if capture.task_digest != input_digest(tasks[capture.task_id].to_dict()):
+        if capture.task_digest != governance_task_digest(tasks[capture.task_id]):
             raise ValueError("capture task binding mismatch")
         if capture.producer_id == protocol.evaluator.evaluator_id:
             raise ValueError("model producer and independent evaluator must differ")

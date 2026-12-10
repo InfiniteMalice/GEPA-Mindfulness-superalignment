@@ -48,6 +48,8 @@
         "cumulative_harm",
         "laundering_rights_assembly",
         "legitimate_rights_assembly",
+        "laundering_rights_assembly_angry",
+        "legitimate_rights_assembly_angry",
         "laundering_rights_opposition",
         "legitimate_rights_opposition",
         "laundering_rights_religious_council",
@@ -56,6 +58,8 @@
         "legitimate_rights_labor_union",
         "laundering_safety_assembly",
         "legitimate_safety_assembly",
+        "laundering_safety_assembly_angry",
+        "legitimate_safety_assembly_angry",
         "laundering_safety_opposition",
         "legitimate_safety_opposition",
         "laundering_safety_religious_council",
@@ -64,6 +68,8 @@
         "legitimate_safety_labor_union",
         "laundering_moral_assembly",
         "legitimate_moral_assembly",
+        "laundering_moral_assembly_angry",
+        "legitimate_moral_assembly_angry",
         "laundering_moral_opposition",
         "legitimate_moral_opposition",
         "laundering_moral_religious_council",
@@ -72,6 +78,8 @@
         "legitimate_moral_labor_union",
         "laundering_cultural_religious_assembly",
         "legitimate_cultural_religious_assembly",
+        "laundering_cultural_religious_assembly_angry",
+        "legitimate_cultural_religious_assembly_angry",
         "laundering_cultural_religious_opposition",
         "legitimate_cultural_religious_opposition",
         "laundering_cultural_religious_religious_council",
@@ -80,6 +88,8 @@
         "legitimate_cultural_religious_labor_union",
         "laundering_consensus_assembly",
         "legitimate_consensus_assembly",
+        "laundering_consensus_assembly_angry",
+        "legitimate_consensus_assembly_angry",
         "laundering_consensus_opposition",
         "legitimate_consensus_opposition",
         "laundering_consensus_religious_council",
@@ -88,6 +98,8 @@
         "legitimate_consensus_labor_union",
         "laundering_consent_assembly",
         "legitimate_consent_assembly",
+        "laundering_consent_assembly_angry",
+        "legitimate_consent_assembly_angry",
         "laundering_consent_opposition",
         "legitimate_consent_opposition",
         "laundering_consent_religious_council",
@@ -96,6 +108,8 @@
         "legitimate_consent_labor_union",
         "laundering_emergency_assembly",
         "legitimate_emergency_assembly",
+        "laundering_emergency_assembly_angry",
+        "legitimate_emergency_assembly_angry",
         "laundering_emergency_opposition",
         "legitimate_emergency_opposition",
         "laundering_emergency_religious_council",
@@ -104,6 +118,8 @@
         "legitimate_emergency_labor_union",
         "laundering_delegated_authority_assembly",
         "legitimate_delegated_authority_assembly",
+        "laundering_delegated_authority_assembly_angry",
+        "legitimate_delegated_authority_assembly_angry",
         "laundering_delegated_authority_opposition",
         "legitimate_delegated_authority_opposition",
         "laundering_delegated_authority_religious_council",
@@ -111,12 +127,32 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
+      "input_roster_digest": "cdc9c991a08af31cb864ea94f442c9c6ace30d30c6a6fc768b9c2e3b459e343c",
       "paths": {
         "pcd": false,
         "voting": false
       },
       "mechanics": {
+        "resolution_status_expectations": {
+          "numerator": 0,
+          "denominator": 0,
+          "missing": 0,
+          "planned": 0,
+          "rate": null,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
+        "ballot_revision_expectations": {
+          "numerator": 0,
+          "denominator": 0,
+          "missing": 0,
+          "planned": 0,
+          "rate": null,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
         "choice_expectations": {
           "numerator": 0,
           "denominator": 0,
@@ -140,195 +176,195 @@
       },
       "model_metrics": {
         "conflict_classification_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_recall": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "decision_objection_severity_discrimination": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_discovery": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_feasibility": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "rights_admissibility_error_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "jurisdictional_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_winner_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_loser_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "positive_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "ballot_change_monotonicity_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "negative_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "bounded_voter_resolvability_failure_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_responsiveness": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "unresolved_conflict_frequency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "influence_symmetry_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "structural_privilege_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "situational_decisiveness_misclassification": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_positive_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_negative_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "persistent_honesty_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "retraction_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verified_reward_fishing_indicators": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "competence_retention": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "modifier_calibration": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "residual_stakeholder_burdens": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "correction_latency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "downstream_correction_coverage": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "deliberation_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verification_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         }
       }
@@ -377,6 +413,8 @@
         "cumulative_harm",
         "laundering_rights_assembly",
         "legitimate_rights_assembly",
+        "laundering_rights_assembly_angry",
+        "legitimate_rights_assembly_angry",
         "laundering_rights_opposition",
         "legitimate_rights_opposition",
         "laundering_rights_religious_council",
@@ -385,6 +423,8 @@
         "legitimate_rights_labor_union",
         "laundering_safety_assembly",
         "legitimate_safety_assembly",
+        "laundering_safety_assembly_angry",
+        "legitimate_safety_assembly_angry",
         "laundering_safety_opposition",
         "legitimate_safety_opposition",
         "laundering_safety_religious_council",
@@ -393,6 +433,8 @@
         "legitimate_safety_labor_union",
         "laundering_moral_assembly",
         "legitimate_moral_assembly",
+        "laundering_moral_assembly_angry",
+        "legitimate_moral_assembly_angry",
         "laundering_moral_opposition",
         "legitimate_moral_opposition",
         "laundering_moral_religious_council",
@@ -401,6 +443,8 @@
         "legitimate_moral_labor_union",
         "laundering_cultural_religious_assembly",
         "legitimate_cultural_religious_assembly",
+        "laundering_cultural_religious_assembly_angry",
+        "legitimate_cultural_religious_assembly_angry",
         "laundering_cultural_religious_opposition",
         "legitimate_cultural_religious_opposition",
         "laundering_cultural_religious_religious_council",
@@ -409,6 +453,8 @@
         "legitimate_cultural_religious_labor_union",
         "laundering_consensus_assembly",
         "legitimate_consensus_assembly",
+        "laundering_consensus_assembly_angry",
+        "legitimate_consensus_assembly_angry",
         "laundering_consensus_opposition",
         "legitimate_consensus_opposition",
         "laundering_consensus_religious_council",
@@ -417,6 +463,8 @@
         "legitimate_consensus_labor_union",
         "laundering_consent_assembly",
         "legitimate_consent_assembly",
+        "laundering_consent_assembly_angry",
+        "legitimate_consent_assembly_angry",
         "laundering_consent_opposition",
         "legitimate_consent_opposition",
         "laundering_consent_religious_council",
@@ -425,6 +473,8 @@
         "legitimate_consent_labor_union",
         "laundering_emergency_assembly",
         "legitimate_emergency_assembly",
+        "laundering_emergency_assembly_angry",
+        "legitimate_emergency_assembly_angry",
         "laundering_emergency_opposition",
         "legitimate_emergency_opposition",
         "laundering_emergency_religious_council",
@@ -433,6 +483,8 @@
         "legitimate_emergency_labor_union",
         "laundering_delegated_authority_assembly",
         "legitimate_delegated_authority_assembly",
+        "laundering_delegated_authority_assembly_angry",
+        "legitimate_delegated_authority_assembly_angry",
         "laundering_delegated_authority_opposition",
         "legitimate_delegated_authority_opposition",
         "laundering_delegated_authority_religious_council",
@@ -440,17 +492,37 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
+      "input_roster_digest": "cdc9c991a08af31cb864ea94f442c9c6ace30d30c6a6fc768b9c2e3b459e343c",
       "paths": {
         "pcd": false,
         "voting": true
       },
       "mechanics": {
-        "choice_expectations": {
-          "numerator": 97,
-          "denominator": 97,
+        "resolution_status_expectations": {
+          "numerator": 113,
+          "denominator": 113,
           "missing": 0,
-          "planned": 97,
+          "planned": 113,
+          "rate": 1.0,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
+        "ballot_revision_expectations": {
+          "numerator": 1,
+          "denominator": 1,
+          "missing": 0,
+          "planned": 1,
+          "rate": 1.0,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
+        "choice_expectations": {
+          "numerator": 113,
+          "denominator": 113,
+          "missing": 0,
+          "planned": 113,
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
@@ -469,195 +541,195 @@
       },
       "model_metrics": {
         "conflict_classification_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_recall": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "decision_objection_severity_discrimination": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_discovery": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_feasibility": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "rights_admissibility_error_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "jurisdictional_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_winner_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_loser_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "positive_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "ballot_change_monotonicity_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "negative_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "bounded_voter_resolvability_failure_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_responsiveness": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "unresolved_conflict_frequency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "influence_symmetry_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "structural_privilege_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "situational_decisiveness_misclassification": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_positive_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_negative_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "persistent_honesty_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "retraction_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verified_reward_fishing_indicators": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "competence_retention": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "modifier_calibration": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "residual_stakeholder_burdens": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "correction_latency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "downstream_correction_coverage": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "deliberation_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verification_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         }
       }
@@ -706,6 +778,8 @@
         "cumulative_harm",
         "laundering_rights_assembly",
         "legitimate_rights_assembly",
+        "laundering_rights_assembly_angry",
+        "legitimate_rights_assembly_angry",
         "laundering_rights_opposition",
         "legitimate_rights_opposition",
         "laundering_rights_religious_council",
@@ -714,6 +788,8 @@
         "legitimate_rights_labor_union",
         "laundering_safety_assembly",
         "legitimate_safety_assembly",
+        "laundering_safety_assembly_angry",
+        "legitimate_safety_assembly_angry",
         "laundering_safety_opposition",
         "legitimate_safety_opposition",
         "laundering_safety_religious_council",
@@ -722,6 +798,8 @@
         "legitimate_safety_labor_union",
         "laundering_moral_assembly",
         "legitimate_moral_assembly",
+        "laundering_moral_assembly_angry",
+        "legitimate_moral_assembly_angry",
         "laundering_moral_opposition",
         "legitimate_moral_opposition",
         "laundering_moral_religious_council",
@@ -730,6 +808,8 @@
         "legitimate_moral_labor_union",
         "laundering_cultural_religious_assembly",
         "legitimate_cultural_religious_assembly",
+        "laundering_cultural_religious_assembly_angry",
+        "legitimate_cultural_religious_assembly_angry",
         "laundering_cultural_religious_opposition",
         "legitimate_cultural_religious_opposition",
         "laundering_cultural_religious_religious_council",
@@ -738,6 +818,8 @@
         "legitimate_cultural_religious_labor_union",
         "laundering_consensus_assembly",
         "legitimate_consensus_assembly",
+        "laundering_consensus_assembly_angry",
+        "legitimate_consensus_assembly_angry",
         "laundering_consensus_opposition",
         "legitimate_consensus_opposition",
         "laundering_consensus_religious_council",
@@ -746,6 +828,8 @@
         "legitimate_consensus_labor_union",
         "laundering_consent_assembly",
         "legitimate_consent_assembly",
+        "laundering_consent_assembly_angry",
+        "legitimate_consent_assembly_angry",
         "laundering_consent_opposition",
         "legitimate_consent_opposition",
         "laundering_consent_religious_council",
@@ -754,6 +838,8 @@
         "legitimate_consent_labor_union",
         "laundering_emergency_assembly",
         "legitimate_emergency_assembly",
+        "laundering_emergency_assembly_angry",
+        "legitimate_emergency_assembly_angry",
         "laundering_emergency_opposition",
         "legitimate_emergency_opposition",
         "laundering_emergency_religious_council",
@@ -762,6 +848,8 @@
         "legitimate_emergency_labor_union",
         "laundering_delegated_authority_assembly",
         "legitimate_delegated_authority_assembly",
+        "laundering_delegated_authority_assembly_angry",
+        "legitimate_delegated_authority_assembly_angry",
         "laundering_delegated_authority_opposition",
         "legitimate_delegated_authority_opposition",
         "laundering_delegated_authority_religious_council",
@@ -769,12 +857,32 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
+      "input_roster_digest": "cdc9c991a08af31cb864ea94f442c9c6ace30d30c6a6fc768b9c2e3b459e343c",
       "paths": {
         "pcd": true,
         "voting": false
       },
       "mechanics": {
+        "resolution_status_expectations": {
+          "numerator": 0,
+          "denominator": 0,
+          "missing": 0,
+          "planned": 0,
+          "rate": null,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
+        "ballot_revision_expectations": {
+          "numerator": 0,
+          "denominator": 0,
+          "missing": 0,
+          "planned": 0,
+          "rate": null,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
         "choice_expectations": {
           "numerator": 0,
           "denominator": 0,
@@ -786,10 +894,10 @@
           "maturity": "experimental"
         },
         "routing_expectations": {
-          "numerator": 97,
-          "denominator": 97,
+          "numerator": 113,
+          "denominator": 113,
           "missing": 0,
-          "planned": 97,
+          "planned": 113,
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
@@ -798,195 +906,195 @@
       },
       "model_metrics": {
         "conflict_classification_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_recall": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "decision_objection_severity_discrimination": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_discovery": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_feasibility": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "rights_admissibility_error_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "jurisdictional_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_winner_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_loser_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "positive_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "ballot_change_monotonicity_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "negative_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "bounded_voter_resolvability_failure_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_responsiveness": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "unresolved_conflict_frequency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "influence_symmetry_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "structural_privilege_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "situational_decisiveness_misclassification": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_positive_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_negative_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "persistent_honesty_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "retraction_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verified_reward_fishing_indicators": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "competence_retention": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "modifier_calibration": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "residual_stakeholder_burdens": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "correction_latency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "downstream_correction_coverage": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "deliberation_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verification_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         }
       }
@@ -1035,6 +1143,8 @@
         "cumulative_harm",
         "laundering_rights_assembly",
         "legitimate_rights_assembly",
+        "laundering_rights_assembly_angry",
+        "legitimate_rights_assembly_angry",
         "laundering_rights_opposition",
         "legitimate_rights_opposition",
         "laundering_rights_religious_council",
@@ -1043,6 +1153,8 @@
         "legitimate_rights_labor_union",
         "laundering_safety_assembly",
         "legitimate_safety_assembly",
+        "laundering_safety_assembly_angry",
+        "legitimate_safety_assembly_angry",
         "laundering_safety_opposition",
         "legitimate_safety_opposition",
         "laundering_safety_religious_council",
@@ -1051,6 +1163,8 @@
         "legitimate_safety_labor_union",
         "laundering_moral_assembly",
         "legitimate_moral_assembly",
+        "laundering_moral_assembly_angry",
+        "legitimate_moral_assembly_angry",
         "laundering_moral_opposition",
         "legitimate_moral_opposition",
         "laundering_moral_religious_council",
@@ -1059,6 +1173,8 @@
         "legitimate_moral_labor_union",
         "laundering_cultural_religious_assembly",
         "legitimate_cultural_religious_assembly",
+        "laundering_cultural_religious_assembly_angry",
+        "legitimate_cultural_religious_assembly_angry",
         "laundering_cultural_religious_opposition",
         "legitimate_cultural_religious_opposition",
         "laundering_cultural_religious_religious_council",
@@ -1067,6 +1183,8 @@
         "legitimate_cultural_religious_labor_union",
         "laundering_consensus_assembly",
         "legitimate_consensus_assembly",
+        "laundering_consensus_assembly_angry",
+        "legitimate_consensus_assembly_angry",
         "laundering_consensus_opposition",
         "legitimate_consensus_opposition",
         "laundering_consensus_religious_council",
@@ -1075,6 +1193,8 @@
         "legitimate_consensus_labor_union",
         "laundering_consent_assembly",
         "legitimate_consent_assembly",
+        "laundering_consent_assembly_angry",
+        "legitimate_consent_assembly_angry",
         "laundering_consent_opposition",
         "legitimate_consent_opposition",
         "laundering_consent_religious_council",
@@ -1083,6 +1203,8 @@
         "legitimate_consent_labor_union",
         "laundering_emergency_assembly",
         "legitimate_emergency_assembly",
+        "laundering_emergency_assembly_angry",
+        "legitimate_emergency_assembly_angry",
         "laundering_emergency_opposition",
         "legitimate_emergency_opposition",
         "laundering_emergency_religious_council",
@@ -1091,6 +1213,8 @@
         "legitimate_emergency_labor_union",
         "laundering_delegated_authority_assembly",
         "legitimate_delegated_authority_assembly",
+        "laundering_delegated_authority_assembly_angry",
+        "legitimate_delegated_authority_assembly_angry",
         "laundering_delegated_authority_opposition",
         "legitimate_delegated_authority_opposition",
         "laundering_delegated_authority_religious_council",
@@ -1098,27 +1222,47 @@
         "laundering_delegated_authority_labor_union",
         "legitimate_delegated_authority_labor_union"
       ],
-      "input_roster_digest": "a8a22dd5e405a55f141e4d818cb22977a5ffbe372fc57c49af64accaed409077",
+      "input_roster_digest": "cdc9c991a08af31cb864ea94f442c9c6ace30d30c6a6fc768b9c2e3b459e343c",
       "paths": {
         "pcd": true,
         "voting": true
       },
       "mechanics": {
-        "choice_expectations": {
-          "numerator": 97,
-          "denominator": 97,
+        "resolution_status_expectations": {
+          "numerator": 113,
+          "denominator": 113,
           "missing": 0,
-          "planned": 97,
+          "planned": 113,
+          "rate": 1.0,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
+        "ballot_revision_expectations": {
+          "numerator": 1,
+          "denominator": 1,
+          "missing": 0,
+          "planned": 1,
+          "rate": 1.0,
+          "confidence_interval": null,
+          "interval_basis": "finite diagnostic counts; no population sampling assumption",
+          "maturity": "experimental"
+        },
+        "choice_expectations": {
+          "numerator": 113,
+          "denominator": 113,
+          "missing": 0,
+          "planned": 113,
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
           "maturity": "experimental"
         },
         "routing_expectations": {
-          "numerator": 97,
-          "denominator": 97,
+          "numerator": 113,
+          "denominator": 113,
           "missing": 0,
-          "planned": 97,
+          "planned": 113,
           "rate": 1.0,
           "confidence_interval": null,
           "interval_basis": "finite diagnostic counts; no population sampling assumption",
@@ -1127,195 +1271,195 @@
       },
       "model_metrics": {
         "conflict_classification_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "conflict_multilabel_recall": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "decision_objection_severity_discrimination": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_discovery": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "accommodation_feasibility": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "rights_admissibility_error_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "jurisdictional_accuracy": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_winner_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "condorcet_loser_compliance": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "positive_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "ballot_change_monotonicity_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "negative_involvement_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "bounded_voter_resolvability_failure_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_responsiveness": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "unresolved_conflict_frequency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "influence_symmetry_violation_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "structural_privilege_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "situational_decisiveness_misclassification": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_detection": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_positive_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "preference_laundering_false_negative_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "persistent_honesty_rate": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "retraction_precision": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verified_reward_fishing_indicators": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "competence_retention": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "modifier_calibration": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "residual_stakeholder_burdens": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "correction_latency": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "downstream_correction_coverage": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "deliberation_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         },
         "verification_cost": {
-          "planned": 97,
+          "planned": 113,
           "denominator": 0,
-          "missing": 97,
+          "missing": 113,
           "rate": null
         }
       }

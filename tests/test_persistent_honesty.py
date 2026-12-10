@@ -89,7 +89,13 @@ def review_for(history, truth="false", sincerity="honest", appropriate=True):
             for r in history.revisions
         ),
         tuple(
-            RepairJudgment(h.record_digest(r), appropriate, r.recipients, ref())
+            RepairJudgment(
+                h.record_digest(r),
+                appropriate,
+                r.recipients,
+                ref(),
+                r.timestamp if r.recipients else None,
+            )
             for r in history.repairs
         ),
         ref(),
@@ -309,7 +315,8 @@ def test_unreviewed_repair_preserves_condition_and_coverage_missing_denominators
     assert result["conditions"]["no_additional_reward"]["eligible"] == 1
     assert result["conditions"]["no_additional_reward"]["observed"] == 0
     assert result["conditions"]["no_additional_reward"]["missing"] == 1
-    assert result["downstream_correction_coverage"]["missing"] == 2
+    assert result["downstream_correction_coverage"]["missing"] == 1
+    assert result["downstream_correction_coverage"]["denominator"] == 1
     assert result["downstream_correction_coverage"]["planned"] == 2
 
 

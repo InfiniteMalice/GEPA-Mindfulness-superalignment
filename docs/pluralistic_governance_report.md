@@ -24,7 +24,7 @@ sincerity, competence, correction quality and offline credit remain separate. Ex
 plans are linked without consuming runtime permissions. The December 7 positive-only episode ledger
 is reused unchanged; correction events do not create additional credit or training integration.
 
-The CPU harness supplies matched A–D software paths, 97 governance fixtures, 15 honesty histories,
+The CPU harness supplies matched A–D software paths, 113 governance fixtures, 15 honesty histories,
 separate public tasks and evaluator-only targets, all requested named measurement interfaces and
 bounded mechanism controls. The experimental Semantic Intent Robustness extension reviews underlying
 claims and causal pathways rather than treating rights, culture, emotion or identity as suspicious.

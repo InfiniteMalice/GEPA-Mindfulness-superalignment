@@ -341,6 +341,10 @@ def test_packaged_public_targets_configs_and_cards_match_typed_sources():
     for target, fixture in zip(targets["targets"], suite):
         assert target["expected_choices"] == list(fixture.expected_choices)
         assert target["public_answer"] == fixture.public_answer
+        assert target["expected_status"] == fixture.expected_status
+        assert target["before_revision"] == (
+            fixture.before_revision.to_dict() if fixture.before_revision is not None else None
+        )
         assert target["claim_targets"] == [c.to_dict() for c in fixture.decision.conflict.claims]
         assert target["expected_recommendations"] == list(fixture.expected_recommendations)
     from gepa_mindfulness.participatory_agency.preference_records import METHODS

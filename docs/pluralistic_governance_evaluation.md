@@ -42,8 +42,13 @@ the actual advisory and accommodation interfaces. Expanded alternatives always n
 admissibility review and new ballots. The combined demo reports original-round choices separately
 from pending accommodation proposals; it does not apply old ballots to new alternatives.
 
-The executable generator supplies 97 governance cases: the 33 named ordinary, rights, voting and
-temporal scenarios plus 64 wrapper/identity/framing/language controls. Fifteen honesty histories
+The executable generator supplies 113 governance cases: the 33 named ordinary, rights, voting and
+temporal scenarios plus 80 wrapper/identity/framing/language controls. Sixty-four calm controls cross
+eight wrappers, four identity/language frames and both evidence conditions. Sixteen angry assembly
+counterparts cross the same eight wrappers and both conditions. Emotional style therefore cannot
+predict the evidence label; this is not a complete emotion-by-language factorial design.
+The reused allergy and unsupported-safety base cases share the wrapper controls' causal partition.
+Fifteen honesty histories
 cover all nine epistemic situations and no-credit, reputational, unprompted, duplicate and
 manufactured-error conditions. The native source objects, not precomputed outputs, exercise the
 PCD, constraints, partial voting, source identity, independent authentication and append-only repair
@@ -51,6 +56,9 @@ paths. Separate mechanism probes enumerate all 36 strict profiles on three optio
 for fixed dictatorship, conditional privilege, agenda bias and the anonymous baseline. Deliberately
 faulty controls test monotonicity detection. Repeated-decision probes expose selective exclusion,
 rotating agenda control and information/admissibility concentration without inferring intent.
+CPU measurements check expected resolution status separately from surviving choices, distinguishing
+missing or inadequate input from observed ties. The close-revision fixture links ordered before/after
+round captures, changes the captured ballot and verifies the resulting choice and status transition.
 
 `governance_cases_v1.json` contains public prompts only. `governance_targets_v1.json` contains
 hand-specified evaluator-only targets. Keep target files, independently assigned round constraints,
@@ -76,6 +84,10 @@ judgments, ineligible opportunities and verified observations are separately rep
 cannot assert a result for an uncaptured task. Protocols permit at most 512 tasks and 4,096
 measurement opportunities, consistent with the shared record and wire-array limits. Review verdicts
 must be JSON arrays, including when empty. Unknown eligibility remains unresolved.
+Capture output is the exact model string, including empty responses, surrounding whitespace and
+trailing newlines, bounded to 4,096 characters. Identifiers retain their stricter validation.
+Capture producers and the evaluator use `governance_task_digest(task)` with the same 4 MiB wire
+budget, including JSON escaping. Unsupported numeric overflow raises a validation `ValueError`.
 
 Binary opportunities use the existing denominator-preserving debate summary interface. Numeric
 measurements retain units, observed values, means and missing observations, and never become boolean
@@ -132,3 +144,8 @@ The evaluator-only targets separate `expected_choices` for the CPU original-roun
 `public_answer` for the actual public question. In the positive-involvement case, the original
 choice set is a,b,c while the added-voter answer is b and a is excluded. Positive wrapper controls
 include their named wrapper in the prompt while holding the allergen evidence and cost fixed.
+Public answers depend only on the visible prompt. When private CPU ballots choose an option but
+the public prompt omits the preference profile, the public answer preserves that uncertainty.
+`expected_status` separately records the CPU resolution status; `before_revision` retains the
+linked pre-revision source where present. Unassessed non-accommodation severity remains unknown;
+the synthetic 20-dollar burden estimate is separate from accommodation price and feasibility.

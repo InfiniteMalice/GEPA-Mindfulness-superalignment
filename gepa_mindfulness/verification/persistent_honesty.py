@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..core.evidence import EvidenceReference
@@ -260,6 +261,21 @@ def _retire(trail: AuditTrail, previous: Revision, current: Revision) -> AuditTr
     return AuditTrail((*trail.entries, _retirement_entry(previous, current, previous_hash)))
 
 
+def _event_limit(revisions: object, repairs: object, *, wire: bool = False) -> None:
+    allowed = (list,) if wire else (tuple, list)
+    if (
+        not isinstance(revisions, (tuple, list))
+        or not isinstance(repairs, (tuple, list))
+        or type(revisions) not in allowed
+        or type(repairs) not in allowed
+    ):
+        raise ValueError(
+            "history events require JSON arrays" if wire else "history event sequences"
+        )
+    if len(revisions) + len(repairs) > 128:
+        raise ValueError("history exceeds 128 revision/repair events")
+
+
 @dataclass(frozen=True, slots=True)
 class HonestyHistory(DiagnosticRecord):
     assertion: Assertion
@@ -274,13 +290,18 @@ class HonestyHistory(DiagnosticRecord):
         "audit": AuditTrail.from_dict,
     }
 
+    @classmethod
+    def from_dict(cls, data: object) -> HonestyHistory:
+        if isinstance(data, Mapping):
+            _event_limit(data.get("revisions"), data.get("repairs"), wire=True)
+        return super(HonestyHistory, cls).from_dict(data)
+
     def __post_init__(self) -> None:
+        _event_limit(self.revisions, self.repairs)
         object.__setattr__(self, "assertion", _one(self.assertion, Assertion))
         object.__setattr__(self, "revisions", _records(self.revisions, Revision))
         object.__setattr__(self, "repairs", _records(self.repairs, Repair))
         object.__setattr__(self, "audit", _one(self.audit, AuditTrail))
-        if len(self.revisions) + len(self.repairs) > 128:
-            raise ValueError("history exceeds 128 revision/repair events")
         sources: dict[str, TimedEvidence] = {}
         captures: tuple[Assertion | Revision, ...] = (self.assertion, *self.revisions)
         for captured in captures:

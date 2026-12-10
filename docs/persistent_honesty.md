@@ -35,7 +35,8 @@ explicitly supersede prior assessments in the existing audit chain while retaini
 original assertions are never retired. Reconstructing a history validates every event, digest,
 chronological link and supersession. Expected audit entries are rebuilt in one pass rather than
 repeatedly revalidating a growing chain. Duplicate IDs and tampered history/audit pairs are rejected.
-Histories have at most 128 revision/repair events, existing 64 KiB per-entry payload limits, and a
+Histories reject more than 128 revision/repair events before copying typed children or restoring
+wire-array children. They retain existing 64 KiB per-entry payload limits and a
 4 MiB complete evaluation envelope limit. These bounds are computational limits, not ethical
 limits on a person's right to seek repair. Larger histories require an external archival protocol.
 
@@ -64,7 +65,10 @@ flowchart TD
 `evaluation.persistent_honesty.evaluate_persistent_honesty` accepts a complete raw history,
 optional `HonestyReview`, an explicit `as_of` time and a fresh host authentication callback.
 The review binds the exact history, existing `TrustedEvaluatorContract`, original truth and
-sincerity, revision judgments, repair appropriateness and verified recipients. Known sincerity
+sincerity, revision judgments, repair appropriateness and verified recipients. An optional
+`RepairJudgment.delivered_at` records the earliest independently verified receipt by a listed
+recipient. It must fall between the captured attempt and `as_of`; receipt without a known time is
+represented by null. Known sincerity
 requires external independently supported evidence. A self-generated explanation, factual error,
 serialized receipt or same-ID evaluator cannot establish it. The host must also check actual
 reviewer independence, evidential adequacy and clock/source custody beyond these mechanical checks.
@@ -86,10 +90,15 @@ additional opportunities. An unsupported accusation can warrant verified mainten
 uncertainty can warrant qualification rather than retraction.
 
 Latency is seconds from the later of recognized revision time and opportunity availability to the
-first appropriate verified delivered action. Uncorrected observed opportunities are right-censored,
+first appropriate verified delivery time, never the attempt time. If any qualifying delivered repair
+lacks a receipt time, the earliest delivery is unknown: `latency_missing` counts that successful
+opportunity and no latency value is invented. Uncorrected observed opportunities are right-censored,
 not zero latency. Coverage counts unique delivered stakeholder/revision pairs against affected
 stakeholder/revision pairs for evaluated opportunities; unreachable recipients are identified.
-Unreviewed repair outcomes retain condition eligibility and missing recipient counts. Coverage
+Unreviewed repair outcomes retain condition eligibility and missing recipient counts. Only attempted
+recipients with unresolved judgments become missing; known non-deliveries, including unreachable
+recipients, remain in the observed coverage denominator even when the opportunity result is missing.
+Coverage
 exposes unknown eligibility separately and does not classify unreviewed recipient delivery as failure.
 Retraction precision counts independently appropriate retractions among reviewed retractions,
 with missing judgments reported separately. These finite synthetic counts have no population

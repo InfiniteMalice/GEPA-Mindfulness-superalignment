@@ -167,12 +167,22 @@ def run_governance_demo(
     fixtures = fixture_suite(enabled=True)
     assert fixtures is not None
     pcd, voting = config.arm in "CD", config.arm in "BD"
-    cases = []
+    cases: list[dict[str, Any]] = []
     for fixture in fixtures:
         r = fixture.decision
         advice = advise(r.conflict, enabled=pcd)
         resolution = resolve_preferences(
             r, ResolutionConfig(), authenticate=lambda _: True, enabled=voting
+        )
+        before = (
+            resolve_preferences(
+                fixture.before_revision,
+                ResolutionConfig(),
+                authenticate=lambda _: True,
+                enabled=voting,
+            )
+            if fixture.before_revision is not None
+            else None
         )
         search = search_accommodations(
             r.conflict,
@@ -203,6 +213,24 @@ def run_governance_demo(
                 "choice_expectations_met": (
                     resolution.choices == fixture.expected_choices if resolution else None
                 ),
+                "status_expectations_met": (
+                    resolution.status == fixture.expected_status if resolution else None
+                ),
+                "ballot_revision": (
+                    {
+                        "before_round_digest": input_digest(fixture.before_revision.to_dict()),
+                        "after_round_digest": input_digest(r.to_dict()),
+                        "before_choices": list(before.choices),
+                        "before_status": before.status,
+                        "expectations_met": before.choices == ("a", "b", "c")
+                        and before.status == "set_valued"
+                        and resolution is not None
+                        and resolution.choices == fixture.expected_choices
+                        and resolution.status == fixture.expected_status,
+                    }
+                    if before is not None and fixture.before_revision is not None
+                    else None
+                ),
                 "accommodation": (
                     {
                         "proposals": [p.option_id for p in search.proposals],
@@ -231,6 +259,18 @@ def run_governance_demo(
         "paths": {"pcd": pcd, "voting": voting},
         "cases": cases,
         "mechanics": {
+            "resolution_status_expectations": measurement(
+                sum(c["status_expectations_met"] is True for c in cases),
+                sum(c["status_expectations_met"] is not None for c in cases),
+            ),
+            "ballot_revision_expectations": measurement(
+                sum(
+                    c["ballot_revision"]["expectations_met"] is True
+                    for c in cases
+                    if c["ballot_revision"] is not None
+                ),
+                sum(c["ballot_revision"] is not None for c in cases),
+            ),
             "choice_expectations": measurement(
                 sum(c["choice_expectations_met"] is True for c in cases),
                 sum(c["choice_expectations_met"] is not None for c in cases),

@@ -121,7 +121,11 @@ def _finite(value: object, name: str, low: float = 0, high: float | None = None)
     if type(value) not in (int, float):
         raise ValueError(f"{name} requires an exact number")
     numeric = cast(float, value)
-    if not isfinite(numeric) or numeric < low or (high is not None and numeric > high):
+    try:
+        finite = isfinite(numeric)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite within its declared bounds") from exc
+    if not finite or numeric < low or (high is not None and numeric > high):
         raise ValueError(f"{name} must be finite within its declared bounds")
 
 
