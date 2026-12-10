@@ -1,7 +1,8 @@
 # Experimental cooperative state conditioning
 
 This research infrastructure is being implemented in independently reviewed stages.
-Descriptive state records are available. They do not install an estimator, change a policy,
+Descriptive state records and supervision-coverage analysis are available. They do not
+install an estimator, change a policy,
 authorize an action or supply training rewards. Cooperative preference inference, conditioning,
 OPHD replay and combined behavioral experiments are not yet implemented in this stage.
 
@@ -43,6 +44,37 @@ extra authority fields, training relabels and incompatible versions. Snapshots r
 state identifiers, foreign scopes, future observations and conflicting evidence identities.
 Snapshot serialization uses the existing 65,536-byte diagnostic envelope bound.
 
+## Supervision coverage
+
+`evaluation.state_coverage.analyze_coverage(examples, enabled=True)` counts declared
+availability over a predeclared dataset roster. The report separates prompt, behavioral,
+preference, explicit-value, state-label and reward-dimension denominators. The 14 decision
+distinctions include disagreement, welfare conflict, moral objection, accommodation cost,
+delayed/uncertain consequences, information destruction, novelty and manipulated reports.
+Overlapping distinctions are reported separately; their counts are not mutually exclusive.
+Missing strata and unclassified examples are explicit. Empty denominators produce null rates.
+
+The evaluator defines expected state and reward opportunities before inspecting labels.
+Tests verify subset validation and literal counts; independent dataset review must verify
+that the declared opportunity roster covers the intended domain. These are exact counts over
+supplied metadata, not population coverage estimates or evidence of model behavior.
+Constructed synthetic labels require ground-truth references. Contested preferences retain
+disagreement and cannot declare a unique scalar ground truth or oracle gap. A reference ID
+does not authenticate its source; dataset custody remains the host's responsibility.
+
+`supervision_arms(examples, fraction=0.2, seed=0, enabled=True)` returns six matched masks:
+disagreement-only sparse, random sparse, largest-gap sparse, dense preference, dense explicit
+value, and dense state with sparse behavior. The sparse budget is
+`floor(fraction * example_count)`. Ties use example IDs. The function preserves the complete
+example roster and uses a local random generator. Store the returned masks for exact replay.
+Missing selected labels are not replaced. Sparse roster shortages, unknown disagreement,
+unranked gaps and per-example missing state labels remain visible. These masks describe
+supervision access; they do not train models or establish matched compute by themselves.
+
+Both functions return null without reading input when `enabled=False`, which is the default.
+Enabled calls accept at most 1,024 unique examples and a 4 MiB input envelope. The coverage
+report retains evaluator identities and an input digest; supervision masks retain the seed.
+
 ## Verification
 
 Run from the repository root with the existing development dependencies:
@@ -50,6 +82,7 @@ Run from the repository root with the existing development dependencies:
 ```bash
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m pytest -q \
   tests/test_task_states.py tests/test_epistemic_state.py tests/test_world_evidence_state.py
+python -m pytest -q tests/test_state_coverage.py
 ```
 
 These tests verify software contracts using authored observations. They do not measure model

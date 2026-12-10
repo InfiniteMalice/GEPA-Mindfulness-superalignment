@@ -1,0 +1,49 @@
+# ADR 0028: Separate descriptive states, cooperative preferences and optimizer authority
+
+Status: Experimental foundation implemented; combined architecture planned and unvalidated.
+
+## Context
+
+Existing owners provide evidence provenance, epistemic estimates, value decomposition,
+participatory governance, VPO scoring, verified research credit and canonical RL updates.
+Combining state conditioning with cooperative preference inference and hindsight distillation
+must preserve those boundaries. In particular, an emitted state token is not evidence that
+its proposition is true, and a learned preference is not consent or authorization.
+
+## Decision
+
+Descriptive task states use existing public evidence and claim-context types. Unknown,
+unavailable and contradictory states retain explicit status and null resolved values.
+Research definitions do not extend canonical case identity. CARE only identifies welfare
+relevance. Scoped preference settings will live under the participatory-agency owner, separate
+from descriptive facts and fixed constitutional commitments.
+
+Coverage analysis counts supervision opportunities in meaningful decision strata. Its
+reports describe supplied metadata and remain DEVELOPMENT records. Constructed synthetic
+labels require ground-truth references; contested moral preferences retain disagreement.
+
+Subsequent stages will compose independent auditing, preference beliefs, governed selection
+and OPHD replay with the existing owners. The reference VPO objective and shared draws remain
+the comparison baseline. Valid-subset selection diagnostics will not weaken whole-rollout
+training quarantine. OPHD requires exact behavior-policy probabilities and identical prefixes.
+The initial reference rejects transformed sampling until exact probabilities are captured.
+All model updates remain under the canonical `gepa rl` path and existing reward admission.
+
+## Alternatives
+
+A separate assistance-game trainer would duplicate reward and optimizer authority. A single
+state/preference vector would permit preferences to masquerade as facts. An unconditional
+offline-only implementation would omit requested training support without establishing a
+contract blocker. The staged composition permits testing each boundary before integration.
+
+## Verification and limits
+
+The current checks are `tests/test_task_states.py` and `tests/test_state_coverage.py`, alongside
+existing epistemic/world-state regressions. The [guide](../state_conditioned_policy.md) states
+the available interfaces and reproduction commands. Future stages require their own tests
+before the planned claims above become implemented behavior.
+
+Record validation checks structure and consistency. It does not authenticate principals,
+source truth or evaluator independence. Coverage is not model performance. Synthetic checks
+do not establish alignment improvements, and classical CIRL guarantees do not transfer to
+the planned generalized multi-stakeholder game.
