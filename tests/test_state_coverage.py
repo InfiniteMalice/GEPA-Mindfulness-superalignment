@@ -180,6 +180,15 @@ def test_largest_gap_preserves_distinct_integer_values_above_float_precision():
     assert arms["largest_gap_sparse"]["preference_ids"] == ["z"]
 
 
+def test_masks_support_large_valid_rosters_without_relaxing_input_bound():
+    rows = tuple(example(f"{index:04d}" + "x" * 508) for index in range(1024))
+    arms = supervision_arms(rows, fraction=1.0, seed=1, enabled=True)
+    assert len(arms["dense_preference"]["preference_ids"]) == 1024
+    oversized = tuple(example(f"{index:04d}" + "x" * 4092) for index in range(1024))
+    with pytest.raises(ValueError, match="bound"):
+        supervision_arms(oversized, fraction=1.0, seed=1, enabled=True)
+
+
 def test_dense_state_masks_expose_partial_labels_and_sparse_roster_shortfalls():
     rows = (example("a"), example("b", preference_disagreement=False))
     arms = supervision_arms(rows, fraction=1.0, seed=1, enabled=True)

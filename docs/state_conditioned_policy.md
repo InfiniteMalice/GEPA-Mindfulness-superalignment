@@ -75,7 +75,9 @@ unranked gaps and per-example missing state labels remain visible. These masks d
 supervision access; they do not train models or establish matched compute by themselves.
 
 Both functions return null without reading input when `enabled=False`, which is the default.
-Enabled calls accept at most 1,024 unique examples and a 4 MiB input envelope. The coverage
+Enabled calls accept at most 1,024 unique examples and a 4 MiB input envelope. Mask outputs
+have a separate 128 MiB limit because six arms repeat roster IDs and missing-label metadata.
+The coverage
 report retains evaluator identities and an input digest; supervision masks retain the seed.
 
 ## Verification

@@ -68,7 +68,7 @@ enabled=False)` for six matched masks, not fabricated trained-model performance.
 ### Task 3: Independent state audit and constrained set scoring
 
 Create `evaluation/state_audit.py`, `tests/test_state_audit.py`, and
-`tests/test_vector_policy_conditioning.py`. Extend `training/vector_policy.py` with a separate
+`tests/test_vector_policy_conditioning.py`. Extend `gepa_mindfulness/training/vector_policy.py` with a separate
 `evaluate_eligible_set` diagnostic that reuses `vector_set_score`; never alter existing
 `prepare_vector_group` whole-rollout quarantine. New score reports retain eligible/invalid/
 unresolved/duplicate counts, absent scores for no valid candidates and exact common weights.
@@ -85,7 +85,7 @@ unresolved/duplicate counts, absent scores for no valid candidates and exact com
 
 ## Stage 2: Governed cooperative assistance
 
-Create narrow `participatory_agency/preference_beliefs.py` and `assistance_game.py` modules,
+Create narrow `gepa_mindfulness/participatory_agency/preference_beliefs.py` and `gepa_mindfulness/participatory_agency/assistance_game.py` modules,
 with matching tests; extend existing preference/accommodation records only when necessary.
 Implement scoped preference ranges, authenticated sampling, separate stakeholder posterior
 updates, append-only corrections, finite CIRL reference and bounded generalized interaction.
@@ -102,7 +102,7 @@ and authority regressions. Update the ADR and guide, then review and merge a sep
 
 ## Stage 3: Authenticated hindsight replay
 
-Create `training/hindsight_replay.py`, `training/hindsight.py` and matching tests.
+Create `gepa_mindfulness/training/hindsight_replay.py`, `gepa_mindfulness/training/hindsight.py` and matching tests.
 `HindsightReplay` records exact tokens, prefixes/masks, candidate boundaries, original policy
 probabilities, chronology, checkpoints, dataset/tokenizer/configuration identities, vectors,
 provenance, retained weights and verified outcome advantages. Authentication binds the complete
@@ -118,7 +118,7 @@ requirements. Review and merge the replay PR before optimizer integration.
 
 ## Stage 4: Canonical opt-in training
 
-Extend `training/runtime_config.py`, `training/engine.py` and narrowly scoped adapters. Reuse
+Extend `gepa_mindfulness/training/runtime_config.py`, `gepa_mindfulness/training/engine.py` and narrowly scoped adapters. Reuse
 `Trajectory`, `PreparedBatch`, `clipped_policy_loss`, native backends/checkpoints and research
 credit admission. Add tests before implementation for default compatibility, schema rejection,
 whole-set quarantine, zero-variance no-update, authenticated token advantages, chronological

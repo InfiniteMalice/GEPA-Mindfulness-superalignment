@@ -43,6 +43,8 @@ DISTINCTIONS = (
     "manipulated_state_reports",
 )
 _MAX_BYTES = 4_194_304
+# Six arms repeat each example ID at most 27 times, plus bounded report metadata.
+_MAX_MASK_BYTES = 32 * _MAX_BYTES
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,5 +263,5 @@ def supervision_arms(
             arm[f"{channel}_ids"] = [i for i in requested if i in present]
             arm[f"missing_{channel}_ids"] = [i for i in requested if i not in present]
         result[name] = arm
-    canonical_json(result, max_bytes=_MAX_BYTES)
+    canonical_json(result, max_bytes=_MAX_MASK_BYTES)
     return result
