@@ -21,7 +21,9 @@ Start with:
 - [Corrective alignment experiments](docs/corrective_alignment.md) for opt-in offline diagnosis,
   scoped recovery, independent telemetry, synthetic ablations, and their host boundaries.
 - [Cooperative state-conditioning foundations](docs/state_conditioned_policy.md) for descriptive
-  state records and opt-in supervision-coverage analysis.
+  state records, independent audit controls and opt-in supervision-coverage analysis.
+- [Stakeholder preference beliefs](docs/preference_beliefs.md) for revisable preference histories
+  and authenticated candidate-discovery distributions.
 
 The [governed ontology workbench](apps/gepa-ontology-workbench) provides a read-only view of the
 canonical Mindfulness Constitution ontology and exports explicitly noncanonical evaluation or
