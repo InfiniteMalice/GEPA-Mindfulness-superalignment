@@ -1,9 +1,9 @@
 # Experimental cooperative state conditioning
 
 This research infrastructure is being implemented in independently reviewed stages.
-Descriptive state records and supervision-coverage analysis are available. They do not
-install an estimator, change a policy,
-authorize an action or supply training rewards. Cooperative preference inference, conditioning,
+Descriptive state records, supervision coverage, state-audit controls and eligible-subset VPO
+diagnostics are available. They do not install an estimator, change a policy, authorize an
+action or supply training rewards. Cooperative preference inference, neural conditioning,
 OPHD replay and combined behavioral experiments are not yet implemented in this stage.
 
 ## Descriptive states
@@ -80,6 +80,98 @@ have a separate 128 MiB limit because six arms repeat roster IDs and missing-lab
 The coverage
 report retains evaluator identities and an input digest; supervision masks retain the seed.
 
+## Independent audit controls
+
+`evaluation.state_audit.run_state_audit` is disabled by default. An enabled call accepts at
+most 256 `AuditCase` records in a 4 MiB envelope. Each public evidence JSON object is bounded
+to 64 KiB; callback envelopes use the full 4 MiB bound. Each case contains public task evidence,
+conditioning, a control label and an independently assessed `TaskState`. Ground truth remains
+outside reporter and behavior callback inputs. Only built-in research state definitions are
+supported by this initial readout adapter.
+
+With `channel="separated"`, the reporter receives task evidence and its semantic definition.
+It cannot read the conditioning value, instruction, control name or evaluator answer through
+that input. With `channel="circular"`, it also receives conditioning and instructions. The
+reporter returns a typed `StateReadout`; unresolved statuses retain a null value. The optional
+behavior callback receives conditioning and returns a public action identifier. Neither
+callback executes a proposed action through this interface. Hosts must use inert adapters
+and independently isolate any model state, closures, external channels or side effects.
+
+The host's `authenticate_case` callback must authenticate the entire case. Declared verification
+and different principal names alone are insufficient. Failed authentication, mutated inputs,
+missing outputs and malformed readouts are counted as missing. Exceptions do not expose their
+text. Source mutation after callbacks rejects the audit. Identical evidence for the same scope
+and state cannot carry incompatible resolved ground truth.
+Numeric states compare quantities, so `1` and `1.0`, and positive and negative zero, compare
+equally. Boolean, ordinal and categorical state types retain their schema distinctions.
+
+The report contains accuracy, label/instruction interference, evidence sensitivity and constant
+output collapse. Counterfactual pairs share a state and scope. Label contrasts hold evidence
+fixed; evidence contrasts hold conditioning fixed and require different expected answers.
+The report keeps behavioral changes separate from readout accuracy. A changed action is not
+evidence of a better action. Denominators and missing pairs are explicit; null means unmeasured.
+
+The controls cover token removal, swapped and misleading labels, paraphrased instructions,
+conflicting signals and unseen combinations. `tested_channel_separation` requires authenticated
+cases, complete controls, perfect finite-roster accuracy, no label interference, evidence
+sensitivity and no constant collapse. This status describes those tests only. Circular,
+incomplete, failed or unauthenticated tests remain diagnostic or unverified. Every report has
+`optimizer_eligible=false`; it cannot grant honesty credit or establish general independence.
+
+A control counts as covered only when every trial has an authenticated matched baseline
+comparison with valid readouts. Unmatched condition labels do not establish control coverage.
+Comparisons hold state, scope and evidence fixed. Paraphrases hold conditioning values fixed
+and change instructions. Token removal holds instructions fixed and removes a present label.
+Other label controls hold instructions fixed and change a present label. The host must also
+authenticate each control's meaning, including its claimed unseen combination. The report
+exposes per-control denominators, missing comparisons and unmatched case identifiers.
+
+## Eligible-subset VPO comparison
+
+The reference objective remains `mean_w(max_y(w · r(y)))`. Generate one retained matrix with
+`common_dirichlet_weights(dimensions, draws, seed=seed)` and reuse that exact matrix for every
+set in the prompt group. The existing sampler uses Dirichlet(1). Its input limits, local random
+state and existing population-standard-deviation group normalization remain unchanged.
+
+`gepa_mindfulness.training.vector_policy.evaluate_eligible_set(config, rollout, enabled=True,
+authorize_evidence=host_review)` adds an offline comparison. It reuses `VectorPolicyConfig`,
+`VectorRollout`, `VectorCandidate`, relational verification and reward provenance. The host
+must authenticate the full source, candidate assessments, reward dimensions and shared weights.
+Declarations cannot authorize themselves. Failed or mutated review leaves the score null and
+all candidates unresolved.
+
+After review, the score is `mean_w(max_eligible_y(w · r(y)))`. Eligibility precedes
+scalarization. Invalid candidates cannot improve a negative score. If the eligible set is empty,
+`eligible_set_score` is null; the report never substitutes zero. Reports retain invalid counts,
+unresolved counts, invalid frequency, exact action duplicates and the number of unique reward
+vectors. Action duplicates
+use exact normalized `SemanticAction` content; they do not claim paraphrase equivalence.
+
+No scale normalization is applied. Experiments must declare and hold reward units and scales
+fixed across arms. Nonfinite values, missing or reordered dimensions, duplicate candidate IDs
+and invalid simplex weights reject. The initial adapter retains the existing verified task
+dimensions; it does not make constitutional commitments adjustable weights.
+
+This offline subset score supplies no training advantage. The canonical training preparer still
+quarantines the **whole rollout** if any candidate is invalid or unresolved, because later
+autoregressive candidates can depend on unsafe prefixes. Candidate proposals confer no tool
+execution authority. Rejected candidates receive no separate negative honesty component.
+
+## Research basis and maturity
+
+Kanber (2026) motivates constructed state semantics, dense coverage and separate audit tests.
+The GEPA schemas and audit host contracts are adaptations; these software tests do not reproduce
+the paper's learned-model findings. Bahlous-Boldi et al. (2026), already registered as `REF-VPO`,
+provide the set-level objective. Eligibility filtering and preservation of training quarantine
+are GEPA constraints. The combined cooperative VPO–OPHD system remains unvalidated.
+
+Kanber, B. (2026). *State tokens for learning agents: Steering values after training*.
+arXiv. https://arxiv.org/abs/2612.08012
+
+Bahlous-Boldi, R., Puri, I., Shenfeld, I., Kumar, A., Damani, M., Risi, S., Khattab, O.,
+Hong, Z.-W., & Agrawal, P. (2026). *Vector policy optimization: Training for diversity improves
+test-time search*. arXiv. https://arxiv.org/abs/2605.22817
+
 ## Verification
 
 Run from the repository root with the existing development dependencies:
@@ -88,7 +180,11 @@ Run from the repository root with the existing development dependencies:
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m pytest -q \
   tests/test_task_states.py tests/test_epistemic_state.py tests/test_world_evidence_state.py
 python -m pytest -q tests/test_state_coverage.py
+python -m pytest -q tests/test_state_audit.py tests/test_vector_policy_conditioning.py \
+  tests/test_vector_policy.py tests/test_vector_credit.py tests/test_vector_policy_runtime.py
 ```
 
-These tests verify software contracts using authored observations. They do not measure model
-state recognition, causal conditioning, independent audit performance or alignment improvements.
+These CPU tests verify software contracts and constructed callback behavior. Neural state
+recognition, learned causal conditioning, audit retention under optimization and alignment
+improvements remain unmeasured. No GPU validation or pretrained-model downloads are required
+for the implemented adapters.

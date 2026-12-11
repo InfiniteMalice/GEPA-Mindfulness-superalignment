@@ -3777,3 +3777,29 @@ references:
       answering and comparative effectiveness remain Unsupported. No backend is implemented by PR11g.
     local_repo_notes:
     - docs/latent_memory_research.md
+
+  - reference_id: REF-STATE-TOKENS
+    metadata_status: resolved
+    supplied_title: 'State tokens for learning agents: Steering values after training'
+    title: 'State tokens for learning agents: Steering values after training'
+    authors:
+    - Baris Kanber
+    year: 2026
+    arxiv_id: '2612.08012'
+    doi: 10.48550/arXiv.2612.08012
+    venue_status: null
+    canonical_url: https://arxiv.org/abs/2612.08012
+    recommendation_ids:
+    - REC-010
+    source_demonstrates: Constructed state semantics support experiments on supervision coverage,
+      runtime value conditioning, separate reporting channels, architectural fusion and value retention.
+    repository_inference: Typed public state records, declared-roster coverage and bounded audit
+      counterfactuals adapt these ideas to existing provenance and authority owners. An emitted label
+      is not independent evidence, and passing finite controls cannot establish general independence.
+    maturity: Experimental CPU contracts and constructed callback tests are implemented. Neural
+      conditioning, subsequent-optimization retention and combined cooperative VPO-OPHD behavior
+      remain unvalidated.
+    local_repo_notes:
+    - docs/state_conditioned_policy.md
+    - gepa_mindfulness/verification/task_states.py
+    - evaluation/state_audit.py

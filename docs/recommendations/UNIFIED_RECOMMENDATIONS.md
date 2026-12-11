@@ -141,6 +141,7 @@ PR-8 adds [skill_failure_localization.md](../skill_failure_localization.md). Add
 
 - Knowledge/progress experiment: [`REF-KNOWGPO`](RESEARCH_TRACEABILITY.md#ref-knowgpo), [`REF-PRM4RL`](RESEARCH_TRACEABILITY.md#ref-prm4rl); see the [evidence and accounting protocol](../knowledge_progress.md). Evidence review does not resolve admissibility or pay credit.
 - VPO preparation: [`REF-VPO`](RESEARCH_TRACEABILITY.md#ref-vpo); the [protocol](../vector_policy.md) quarantines unsafe whole rollouts before independent review. Set metrics remain DEVELOPMENT and grant no optimizer or runtime authority.
+- State semantics and audit controls: [`REF-STATE-TOKENS`](RESEARCH_TRACEABILITY.md#ref-state-tokens); the [experimental protocol](../state_conditioned_policy.md) separates descriptive states, conditioning and independently authenticated audit comparisons. These software contracts do not establish neural audit independence.
 - Dataset research preparation: [`REF-AUTOSFT`](RESEARCH_TRACEABILITY.md#ref-autosft); the [protocol](../dataset_research.md) preserves immutable pools and separates independent review from training-host admission. Bounded synchronous role execution and fresh host training-data admission are implemented; paper-policy reproduction, autonomous retraining and empirical qualification remain unqualified.
 
 - Additional method source: [`REF-LOCD`](RESEARCH_TRACEABILITY.md#ref-locd); see the [experimental adapter guide](../distillation_adapters.md).

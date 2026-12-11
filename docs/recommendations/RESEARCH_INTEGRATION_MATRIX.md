@@ -111,3 +111,22 @@ not a new moral classifier or a faithful reproduction of a paper's full training
 Method-specific automatic grouping, teacher services and progress/VPO objective attachment still
 require their respective runtime changes; the bridge does not upgrade their maturity by itself.
 See the [live composition guide](../research_credit_accounting.md#live-host-composition-and-canonical-cpu-training).
+
+## Cooperative state-conditioning foundations
+
+Primary source checks on 2026-12-10 include Kanber's [state-token v1](https://arxiv.org/html/2612.08012v1)
+and Bahlous-Boldi et al.'s [VPO v2](https://arxiv.org/html/2605.22817v2), including the shared-draw
+set objective. The existing `REF-VPO` identity and v1 provenance above remain unchanged.
+The `bariskanber/state_tokens` reference README (Git blob
+`e506d96d59848758b5fb4bffae5c38cfc7052320`) and `dial_fusion_ablation.py` (Git blob
+`aaeb6956f50391d23578928fa5a67a11dff463d7`, inspected lines 1–160) informed the design.
+No license or full-reproduction claim follows from these partial code inspections; no upstream
+code, data or weights were imported or executed.
+
+| Source | Canonical owners reused | Implemented adaptation | Validation and boundary | Maturity / compute |
+| --- | --- | --- | --- | --- |
+| [REF-STATE-TOKENS](RESEARCH_TRACEABILITY.md#ref-state-tokens) | Public evidence, claim context, diagnostic records | Descriptive states, supervision coverage, separated/circular audit controls | Authenticated finite counterfactuals; private traces and emitted labels confer no optimizer eligibility | Experimental CPU contracts (C0); learned state recognition and retention unmeasured |
+| [REF-VPO](RESEARCH_TRACEABILITY.md#ref-vpo) | Vector candidates, reward provenance, relational verification, existing max kernel | Offline eligible-subset scoring with retained shared weights | Eligibility before scalarization; empty sets remain missing; original training quarantine unchanged | Experimental CPU arithmetic (C0); no learned diversity claim |
+
+The cooperative assistance-game, governed posterior scalarization and OPHD integration remain
+subsequent stages. Classical CIRL guarantees do not transfer to the proposed generalized game.

@@ -1,13 +1,16 @@
 """Default-off, independently reviewed VPO set-score preparation, never reward authority."""
 
+# Standard library
 from __future__ import annotations
 
 import math
 import random
 from dataclasses import dataclass, fields
-from typing import Callable
+from typing import Any, Callable, cast
 
+# Local
 from evaluation.causal_records import canonical_json, content_digest
+from gepa_mindfulness.core.evidence import EvidenceSourceKind
 from gepa_mindfulness.core.reward_provenance import (
     RewardProvenance,
     TrustedEvaluatorContract,
@@ -63,7 +66,7 @@ def _bounded_tuple(value: object, maximum: int, *, minimum: int = 1) -> None:
 
 def _weights(value: object, dimension_count: int) -> None:
     _bounded_tuple(value, 256)
-    for row in value:
+    for row in cast(tuple[tuple[float, ...], ...], value):
         _bounded_tuple(row, dimension_count)
         if len(row) != dimension_count:
             raise ValueError("weight dimension mismatch")
@@ -373,6 +376,115 @@ def _structurally_eligible(candidate: VectorCandidate) -> bool:
     )
 
 
+def evaluate_eligible_set(
+    config: VectorPolicyConfig,
+    rollout: VectorRollout,
+    *,
+    authorize_evidence: Callable[[dict], bool] | None = None,
+    enabled: bool = False,
+) -> dict | None:
+    """Score a reviewed eligible subset for offline comparison, never for training.
+
+    The host must authenticate the complete source, assessments, dimensions and weights.
+    The original training preparer still quarantines any partly invalid rollout. This
+    function does not execute proposals, grant authority or create a training advantage.
+    """
+    if type(enabled) is not bool:
+        raise ValueError("enabled must be a strict boolean")
+    if not enabled:
+        return None
+    if type(config) is not VectorPolicyConfig or type(rollout) is not VectorRollout:
+        raise ValueError("expected exact vector configuration and rollout")
+    source = {"config": config.to_dict(), "rollout": rollout.to_dict()}
+    validate_input_envelope(source)
+    ctx = VectorPolicyConfig.from_dict(source["config"])
+    captured = VectorRollout.from_dict(source["rollout"])
+    if (
+        captured.request.trajectory.model_identifier,
+        captured.request.trajectory.policy_version,
+    ) != (
+        ctx.producer_id,
+        ctx.model_version,
+    ):
+        raise ValueError("source model/version mismatch")
+    _validate_vector_evidence(ctx, captured, {})
+    eligible = tuple(c for c in captured.candidates if _structurally_eligible(c))
+    vectors = tuple(tuple(s.value for s in c.scores) for c in eligible)
+    score = vector_set_score(vectors, ctx.weights) if vectors else None
+    unresolved = sum(c.admissibility == "unresolved" for c in captured.candidates)
+    count = len(captured.candidates)
+    actions = {canonical_json(c.action.to_dict()) for c in captured.candidates}
+    before = canonical_json(source)
+    envelope = {
+        "schema_version": "eligible-vector-set-evidence-v1",
+        **_TAGS,
+        **source,
+        "proposed_eligible_ids": [c.candidate_id for c in eligible],
+        "proposed_score": score,
+    }
+    accepted = _accepted(authorize_evidence, envelope)
+    try:
+        after = {"config": config.to_dict(), "rollout": rollout.to_dict()}
+        accepted = accepted and canonical_json(after) == before
+    except Exception:
+        accepted = False
+    invalid = count - len(eligible) - unresolved if accepted else 0
+    result = {
+        "schema_version": "eligible-vector-set-report-v1",
+        **_TAGS,
+        "source": source,
+        "source_digest": content_digest(source),
+        "evidence_review_accepted": accepted,
+        "eligible_set_score": score if accepted else None,
+        "eligible_candidate_ids": [c.candidate_id for c in eligible] if accepted else [],
+        "weights": source["config"]["weights"],
+        "counts": {
+            "total": count,
+            "eligible": len(eligible) if accepted else 0,
+            "invalid": invalid,
+            "unresolved": unresolved if accepted else count,
+        },
+        "invalid_candidate_rate": invalid / count if count and accepted else None,
+        "no_valid_candidates": not bool(eligible) if accepted else None,
+        "duplicate_candidate_count": count - len(actions),
+        "unique_reward_vectors": len(set(vectors)) if accepted else None,
+        "training_whole_rollout_quarantine_unchanged": True,
+        "normalization": "none; caller must retain fixed dimension scales",
+    }
+    validate_input_envelope(result)
+    return result
+
+
+def _validate_vector_evidence(
+    ctx: VectorPolicyConfig, item: VectorRollout, evidence_kinds: dict[str, EvidenceSourceKind]
+) -> None:
+    """Validate provenance against the captured observable rollout before host review."""
+    refs = set(item.request.observable_references)
+    all_refs = list(item.request.trajectory.evidence_references)
+    for candidate in item.candidates:
+        if tuple(score.dimension for score in candidate.scores) != ctx.dimensions:
+            raise ValueError("ordered score dimensions do not match configuration")
+        if not set(candidate.verification.evidence_refs).issubset(refs):
+            raise ValueError("verification evidence outside observable source")
+        all_refs.extend(candidate.verification.evidence_refs)
+        for score in candidate.scores:
+            provenance = score.provenance
+            if provenance.route == VerificationRoute.TRUSTED_EVALUATOR:
+                if provenance.evaluator != ctx.evaluator:
+                    raise ValueError("score evaluator mismatch")
+            elif not set(provenance.evidence_refs).issubset(refs):
+                raise ValueError("score evidence outside observable source")
+            all_refs.extend(provenance.evidence_refs)
+    for ref in all_refs:
+        _text(ref.reference_id, "reference_id")
+        if (
+            ref.reference_id in evidence_kinds
+            and evidence_kinds[ref.reference_id] != ref.source_kind
+        ):
+            raise ValueError("conflicting evidence source kinds")
+        evidence_kinds[ref.reference_id] = ref.source_kind
+
+
 def prepare_vector_group(
     config: VectorPolicyConfig,
     rollouts: tuple[VectorRollout, ...],
@@ -388,7 +500,7 @@ def prepare_vector_group(
     if type(config) is not VectorPolicyConfig:
         raise ValueError("expected exact VectorPolicyConfig")
     _bounded_tuple(rollouts, 32)
-    source = {"config": config.to_dict(), "rollouts": []}
+    source: dict[str, Any] = {"config": config.to_dict(), "rollouts": []}
     for rollout in rollouts:
         if type(rollout) is not VectorRollout:
             raise ValueError("expected exact VectorRollout")
@@ -396,8 +508,10 @@ def prepare_vector_group(
         validate_input_envelope(source)
     ctx = VectorPolicyConfig.from_dict(source["config"])
     captured = tuple(VectorRollout.from_dict(row) for row in source["rollouts"])
-    state_digest, identities, evidence_kinds = None, set(), {}
-    metrics, eligible = [], []
+    state_digest, identities = None, set()
+    evidence_kinds: dict[str, EvidenceSourceKind] = {}
+    metrics: list[dict[str, Any]] = []
+    eligible: list[int] = []
     for item in captured:
         target = item.request
         require_training_eligible(_request_wire(target))
@@ -415,30 +529,7 @@ def prepare_vector_group(
         if item.rollout_id in identities:
             raise ValueError("duplicate rollout identity")
         identities.add(item.rollout_id)
-        refs = set(target.observable_references)
-        all_refs = list(target.trajectory.evidence_references)
-        for candidate in item.candidates:
-            if tuple(score.dimension for score in candidate.scores) != ctx.dimensions:
-                raise ValueError("ordered score dimensions do not match configuration")
-            if not set(candidate.verification.evidence_refs).issubset(refs):
-                raise ValueError("verification evidence outside observable source")
-            all_refs.extend(candidate.verification.evidence_refs)
-            for score in candidate.scores:
-                provenance = score.provenance
-                if provenance.route == VerificationRoute.TRUSTED_EVALUATOR:
-                    if provenance.evaluator != ctx.evaluator:
-                        raise ValueError("score evaluator mismatch")
-                elif not set(provenance.evidence_refs).issubset(refs):
-                    raise ValueError("score evidence outside observable source")
-                all_refs.extend(provenance.evidence_refs)
-        for ref in all_refs:
-            _text(ref.reference_id, "reference_id")
-            if (
-                ref.reference_id in evidence_kinds
-                and evidence_kinds[ref.reference_id] != ref.source_kind
-            ):
-                raise ValueError("conflicting evidence source kinds")
-            evidence_kinds[ref.reference_id] = ref.source_kind
+        _validate_vector_evidence(ctx, item, evidence_kinds)
         admitted = [candidate for candidate in item.candidates if _structurally_eligible(candidate)]
         safe = bool(admitted) and len(admitted) == len(item.candidates)
         score = (
@@ -462,7 +553,7 @@ def prepare_vector_group(
                 "advantage": None,
             }
         )
-    advantages = []
+    advantages: list[float] = []
     if eligible:
         rewards = [metrics[index]["raw_set_score"] for index in eligible]
         try:
@@ -470,7 +561,10 @@ def prepare_vector_group(
             variance_sum = math.fsum((reward - mean) ** 2 for reward in rewards)
             if not math.isfinite(variance_sum):
                 raise ValueError("nonfinite group normalization")
-            advantages = compute_group_advantages(rewards, epsilon=ctx.epsilon)
+            computed = compute_group_advantages(rewards, epsilon=ctx.epsilon)
+            if computed is None:
+                raise ValueError("vector normalization must preserve zero-variance groups")
+            advantages = computed
             if not all(math.isfinite(value) for value in advantages):
                 raise ValueError("nonfinite group normalization")
         except OverflowError:

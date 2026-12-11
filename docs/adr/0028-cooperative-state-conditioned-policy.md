@@ -22,10 +22,12 @@ Coverage analysis counts supervision opportunities in meaningful decision strata
 reports describe supplied metadata and remain DEVELOPMENT records. Constructed synthetic
 labels require ground-truth references; contested moral preferences retain disagreement.
 
-Subsequent stages will compose independent auditing, preference beliefs, governed selection
-and OPHD replay with the existing owners. The reference VPO objective and shared draws remain
-the comparison baseline. Valid-subset selection diagnostics will not weaken whole-rollout
-training quarantine. OPHD requires exact behavior-policy probabilities and identical prefixes.
+Independent audit controls now separate evidence-only reports from a circular comparison arm.
+They retain missing authentication and measure reporting accuracy separately from behavior.
+Subsequent stages will compose preference beliefs, governed selection and OPHD replay with
+the existing owners. The reference VPO objective and shared draws remain the comparison
+baseline. The implemented valid-subset diagnostic does not weaken whole-rollout training
+quarantine. OPHD requires exact behavior-policy probabilities and identical prefixes.
 The initial reference rejects transformed sampling until exact probabilities are captured.
 All model updates remain under the canonical `gepa rl` path and existing reward admission.
 
@@ -38,8 +40,9 @@ contract blocker. The staged composition permits testing each boundary before in
 
 ## Verification and limits
 
-The current checks are `tests/test_task_states.py` and `tests/test_state_coverage.py`, alongside
-existing epistemic/world-state regressions. The [guide](../state_conditioned_policy.md) states
+The current checks are `tests/test_task_states.py`, `tests/test_state_coverage.py`,
+`tests/test_state_audit.py` and `tests/test_vector_policy_conditioning.py`, alongside existing
+epistemic/world-state and VPO regressions. The [guide](../state_conditioned_policy.md) states
 the available interfaces and reproduction commands. Future stages require their own tests
 before the planned claims above become implemented behavior.
 
