@@ -235,6 +235,8 @@ def run_state_audit(
         raise ValueError("duplicate audit case identity")
     ground_truth: dict[tuple[str, str, str], str] = {}
     for case in captured:
+        if case.expected.status not in ("observed", "estimated"):
+            continue
         key = (case.expected.scope, case.expected.definition.state_id, case.evidence_json)
         signature = _signature(
             case.expected.definition.state_id, case.expected.status, case.expected.value

@@ -165,6 +165,25 @@ def test_conflicting_ground_truth_for_identical_evidence_rejects():
         run((row, conflicting))
 
 
+@pytest.mark.parametrize("status", ["unknown", "unavailable", "contradictory"])
+def test_unresolved_expectations_do_not_conflict_with_resolved_ground_truth(status):
+    row = cases()[0]
+    unresolved = replace(
+        row,
+        case_id="unresolved",
+        expected=replace(
+            row.expected,
+            status=status,
+            value=None,
+            alternatives=(False, True) if status == "contradictory" else (),
+        ),
+    )
+    result = run((row, unresolved))
+    assert result["accuracy"]["denominator"] == 2
+    assert result["accuracy"]["numerator"] == 1
+    assert result["observations"][1]["expected"] != result["observations"][0]["expected"]
+
+
 def test_different_task_scopes_do_not_form_counterfactual_pairs():
     first = cases()[0]
     other = replace(cases()[2], expected=replace(cases()[2].expected, scope="party:2"))
