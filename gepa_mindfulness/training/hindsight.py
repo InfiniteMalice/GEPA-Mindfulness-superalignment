@@ -67,6 +67,16 @@ def _ratio(delta: float) -> float:
     return ratio
 
 
+def _ratio_statistics(ratios: tuple[float, ...], clip_range: float) -> dict[str, float]:
+    """Aggregate bounded replay ratios without squaring unscaled magnitudes."""
+    peak = max(ratios)
+    scaled = tuple(value / peak for value in ratios)
+    return {
+        "ratio_clipping_frequency": sum(abs(v - 1) > clip_range for v in ratios) / len(ratios),
+        "effective_sample_size": fsum(scaled) ** 2 / fsum(v * v for v in scaled),
+    }
+
+
 def score_hindsight(
     replay: HindsightReplay,
     *,
@@ -150,10 +160,7 @@ def score_hindsight(
         for name, value in zip(names, (psi, distilled, learning, gap, ratio, advantage)):
             signals[name].append(value)
     ratios = tuple(v for v in signals["importance_ratios"] if v is not None)
-    peak_ratio = max(ratios)
-    scaled = tuple(v / peak_ratio for v in ratios)
     count = len(ratios)
-    clipped = sum(abs(v - 1) > cfg.ratio_clip_range for v in ratios)
     magnitudes = tuple(abs(v) for v in signals["psi"] if v is not None)
     peak_gap = max(magnitudes)
     # Normalize before summing to keep a finite mean at the largest finite float.
@@ -167,8 +174,7 @@ def score_hindsight(
         **{name: tuple(values) for name, values in signals.items()},
         "generated_tokens": count,
         "masked_tokens": len(record.generated_mask) - count,
-        "ratio_clipping_frequency": clipped / count,
-        "effective_sample_size": fsum(scaled) ** 2 / fsum(v * v for v in scaled),
+        **_ratio_statistics(ratios, cfg.ratio_clip_range),
         "mean_absolute_teacher_student_log_gap": mean_gap,
         "requires_optimizer_admission": True,
     }

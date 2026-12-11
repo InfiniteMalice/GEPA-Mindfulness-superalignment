@@ -20,7 +20,9 @@ import pytest
 from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
 from gepa_mindfulness.training.policy_versions import PolicyVersion
 from gepa_mindfulness.training.run_logging import (
+    HINDSIGHT_TRAJECTORY_SCHEMA_VERSION,
     LOG_SCHEMA_VERSION,
+    HindsightTrajectorySource,
     JSONLLoggingSink,
     MetricRecord,
     PublicationRecord,
@@ -28,6 +30,36 @@ from gepa_mindfulness.training.run_logging import (
     TrajectoryRecord,
 )
 from gepa_mindfulness.training.trajectory import Trajectory
+
+
+def test_replay_trajectory_source_is_inert_closed_and_mask_aligned():
+    ordinary = _trajectory_record()
+    source = HindsightTrajectorySource("capture", "a" * 64, "b" * 64, (True, False), -0.5)
+    replay = replace(
+        ordinary,
+        schema_version=HINDSIGHT_TRAJECTORY_SCHEMA_VERSION,
+        hindsight_source=source,
+        trajectory=replace(ordinary.trajectory, response_token_ids=(2, 3), advantage=(-0.75, 0.0)),
+    )
+    wire = replay.to_dict()
+    assert wire["hindsight_source"]["training_eligibility"] == "DEVELOPMENT"
+    assert TrajectoryRecord.from_mapping(wire).to_dict() == wire
+    assert "hindsight_source" not in ordinary.to_dict()
+    for change in (
+        {"generated_mask": [True]},
+        {"generated_mask": [1, False]},
+        {"verified_advantage": float("nan")},
+        {"training_eligibility": "TRAIN"},
+        {"authority_granted": True},
+    ):
+        changed = deepcopy(wire)
+        changed["hindsight_source"].update(change)
+        with pytest.raises(ValueError):
+            TrajectoryRecord.from_mapping(changed)
+    with pytest.raises(ValueError, match="mask"):
+        replace(replay, trajectory=replace(replay.trajectory, advantage=(-0.75, 0.1)))
+    with pytest.raises(ValueError, match="schema_version"):
+        replace(replay, schema_version=LOG_SCHEMA_VERSION)
 
 
 class _ManagedProcess(Protocol):
@@ -1391,3 +1423,22 @@ def test_research_metrics_require_their_own_version_without_opening_old_schemas(
         MetricRecord.from_mapping({**original, "schema_version": 3})
     with pytest.raises(ValueError):
         MetricRecord.from_mapping({**extended, "metrics": {"research_unknown": 1.0}})
+
+
+def test_hindsight_schema_requires_denominators_and_rejects_unknown_or_missing_metrics():
+    from gepa_mindfulness.training.run_logging import HINDSIGHT_METRIC_FIELDS
+
+    original = _metric().to_dict()
+    metrics = {f"hindsight_{name}": 1.0 for name in HINDSIGHT_METRIC_FIELDS}
+    payload = {**original, "schema_version": 6, "metrics": metrics}
+    assert MetricRecord.from_mapping(payload).to_dict() == payload
+    for version in (1, 2, 3, 4, 5):
+        with pytest.raises(ValueError):
+            MetricRecord.from_mapping({**payload, "schema_version": version})
+    for bad in (
+        {k: v for k, v in metrics.items() if k != "hindsight_generated_tokens"},
+        metrics | {"hindsight_unobserved_alignment": 1.0},
+        metrics | {"hindsight_effective_sample_size": float("nan")},
+    ):
+        with pytest.raises(ValueError):
+            MetricRecord.from_mapping({**payload, "metrics": bad})

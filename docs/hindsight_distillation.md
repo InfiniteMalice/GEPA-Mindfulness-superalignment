@@ -1,10 +1,12 @@
 # Experimental off-policy hindsight replay
 
 The default-off OPHD adapter captures public trajectories and computes detached token-level
-diagnostics. It does not generate student trajectories, update weights, authorize honesty
-credit or grant runtime permission. All records and reports have `DEVELOPMENT` eligibility.
-The existing `gepa rl` owner remains the sole canonical weight-update path. Training integration
-is a separate stage; numerical comparisons here do not establish behavioral alignment gains.
+diagnostics. Its offline functions do not update weights. An additional, explicitly bound
+native replay route can supply verified VPO targets to `RLTrainingEngine`, the existing owner
+behind `gepa rl`. It uses the existing GRPO loss, optimizer, checkpoints and live research-credit
+reviews. Diagnostic records remain `DEVELOPMENT`; they never authorize optimizer use, honesty
+credit or runtime execution. Numerical comparisons and tiny-model update tests do not establish
+behavioral alignment gains.
 
 ## Captured records and trust
 
@@ -110,8 +112,8 @@ honesty eligibility. A nonnegative honesty coefficient would still not rule out 
 gradient interference in a future training experiment.
 
 `score_hindsight` authenticates the complete replay/scoring/configuration envelope. It returns
-plain numbers with masked positions represented by nulls. This creates no differentiation graph;
-a later canonical tensor adapter must explicitly detach targets before using the existing
+plain numbers with masked positions represented by nulls. This creates no differentiation graph.
+The native binding constructs these targets from detached current scores and uses the existing
 clipped policy surrogate. Standalone scoring does not validate or consume a complete window;
 the host must validate that window before any chronological training use.
 
@@ -147,6 +149,151 @@ records. They cover masks, exact prefix binding, sign bounds, numerical failures
 domain separation, VPO proof/weight consistency, mutation rejection and disabled input bypass.
 No model is downloaded. GPU, mixed precision, distributed execution, learned uncertainty
 retention and diversity after training are not validated by these tests.
+
+## Explicit native replay
+
+`RLRunConfig.hindsight` is absent by default. An explicitly disabled section preserves the
+existing scalar checkpoint hash and does not call a replay factory. Enabled settings require
+native PyTorch CPU FP32 full-weight GRPO, one gradient-accumulation step, a matching student
+policy identity and an exclusive enabled research-credit policy with `verified_set: 1.0`.
+The configured batch size equals the number of replay domains; group size counts retained
+candidate sets in each domain's group.
+For `vpo_verifier_shaped`, `algorithm.clip_range` must be strictly between zero and one.
+Configuration validation rejects other ranges before it constructs a backend or calls a host
+factory. VPO-only replay retains the existing algorithm's clipping-range contract.
+ActionOPD composition, remote actors, CUDA, AMP, distributed training and LoRA are unsupported
+in this replay route. Existing SST checks still apply if SST is enabled.
+
+`HindsightTrainingConfig` binds these settings:
+
+| Field | Contract |
+| --- | --- |
+| `enabled` | Exact Boolean, false by default. |
+| `mode` | `vpo_only` or `vpo_verifier_shaped`. |
+| `lookahead_steps` | Explicit 1–64 when enabled; there is no enabled default. |
+| `clipping_threshold` | Positive finite C for the hybrid; zero is permitted for VPO-only. |
+| `domains` | Ordered tuple of 1–8 distinct domain identifiers. |
+| `manifest_digest` | SHA-256 of the complete versioned replay manifest. |
+| `constitution_digest` | Fixed independently approved Constitution identity; source scopes must match. |
+| `student_policy_id` | Must equal the runtime policy model name and native backend identity. |
+| `max_parameters` | Default 4,194,304 across policy, reference and value-head parameters. |
+| `max_logit_elements` | Default 1,048,576 across all sequences in each replay step. |
+
+The two resource limits are positive integers, capped at 16,777,216. Token arrays retain the
+4,096-element per-array limit. Native behavior and frozen teacher probabilities must be exactly
+representable in FP32. The adapter rejects additional rounding rather than silently changing
+the importance denominator. Finite binary64 captures remain usable in offline comparisons.
+
+The checked-in [CPU template](../configs/rl/hindsight_replay_cpu.yaml) keeps both replay and
+research credit disabled. The operator replaces its placeholder paths, identities and digests
+with the authenticated run's values, supplies the host functions below, then enables both
+sections. The template's L=8/C=.005 illustrates the paper's configuration; it is not a validated
+choice for the operator's task. Parsing the file does not load a model or grant authority.
+
+The operator supplies `HindsightTrainingManifest(replay, teachers)`. It holds at most 1,024
+records and 4 MiB including its wrapper. It contains complete consecutive windows starting at
+step zero, with one group per domain at each step. Every source has explicit original `TRAIN`
+lineage and a complete verified VPO proof. VPO-only manifests contain no future teacher scores;
+hybrid manifests have one aligned score record per replay, from one frozen checkpoint per
+domain/window. Authentication checks the actual dataset file digest, exact token prefixes,
+source identities, chronology, fixed Constitution identity and shared group weights.
+Both the vector-proof evaluator and the outcome-envelope evaluator must be independent of
+the student. Different evaluator identities in the two records do not bypass that check.
+
+The host constructs the engine with its existing native backend and research reward provider,
+plus an explicit binding factory:
+
+```python
+engine = RLTrainingEngine(
+    config,
+    backend_factory=build_native_backend,
+    dataset_factory=build_public_dataset,
+    reward_factory=build_reviewed_reward_provider,
+    replay_factory=lambda runtime: HindsightReplayBinding(
+        runtime.hindsight,
+        retained_manifest,
+        authenticate_manifest=authenticate_original_custody,
+        authenticate_scores=authenticate_frozen_and_current_scores,
+    ),
+)
+result = engine.train(max_steps=2)
+```
+
+These named host functions are required operator integrations, not built-in permissive
+callbacks. Configuration files cannot install them or grant authority. An ordinary `gepa rl`
+invocation with enabled hindsight settings and no host binding fails before training. The
+binding accepts only `train` and `resume`; it cannot turn `collect` or `evaluate` into replay
+training. The independent host verifies real checkpoint custody, authentic generation/scoring,
+tokenizer identity, evaluator independence and public source eligibility. JSON restoration
+cannot restore a live binding or a live `ResearchRewardDecision`.
+
+At each step the binding consumes the next retained group through fresh source, optimizer-use
+and accounting reviews. It requires exactly the corresponding VPO claim, a zero baseline and
+no other nonzero reward component. The existing durable ledger prevents repeated event credit.
+Every group must have the runtime `group_size` and normalization epsilon. Canonical group
+advantages and whole-rollout quarantine remain unchanged. The native batch retains the original
+behavior probabilities and generated-token mask. Supplied context receives zero advantage.
+
+The engine evaluates the current student once in evaluation mode while retaining its gradient
+graph. The binding obtains detached current log probabilities from this forward pass, computes
+the bounded hindsight targets, and passes the same evaluation to native GRPO. The likelihood
+ratio still divides by the generating policy, not the future teacher. The binding snapshots
+policy, reference and value-head tensor state before manifest authentication and before each
+live replay step. A changed snapshot aborts before backward or an optimizer call. Configuration,
+batch and manifest changes during host review also reject the replay. The engine alone performs
+backward, optimizer steps and checkpoint writes; the binding has no update method.
+
+An all-zero verified batch stops before forward evaluation or any optimizer call. An all-zero
+shaped batch stops before backward or an optimizer call. The result names the stop reason;
+later batches remain unconsumed. Admitted events are not refunded after a failure or a withheld
+update. Otherwise resume uses the checkpoint's global step to select the next captured batch.
+The checkpoint hash binds all enabled method settings and manifest contents. Changing C, L,
+teacher scores or any manifest record rejects checkpoint reuse. A requested budget beyond the
+manifest fails before any credit or optimizer step.
+
+`EngineResult.evaluation_artifacts.hindsight_batches` retains source IDs, effective token
+advantages, learning/gap diagnostics, generated/masked denominators, ratio clipping frequency,
+effective sample size and the actual optimizer-step count. JSONL metric schema 6 persists the
+generated/masked counts, zero new-rollout count, optimizer-step count and ratio statistics.
+`EngineResult.trajectories` and `trajectories.jsonl` contain the effective token advantages
+passed to GRPO, including zero targets when shaping stops an update. Replay trajectory schema
+2 adds an inert `hindsight_source`: the original verified set advantage, generated-token mask,
+replay ID, replay digest and manifest digest. The row's `global_step` identifies the step before
+an update. Keep the authenticated manifest to recover the complete original capture. This
+source mapping cannot restore credit authorization. Ordinary trajectory schema 1 is unchanged.
+The batch artifacts and schema 6 metrics record wall-clock seconds for live
+verification/preparation, current forward plus hindsight scoring, and the native optimizer call.
+These timers exclude teacher training, model
+loading, manifest validation, backward, checkpoint writing and logging. They are not total-run
+cost estimates. The experimental runner must measure those other costs separately.
+These are sampled-token diagnostics. They are not full-policy KL or behavioral performance.
+Teacher-training cost is explicitly null in this adapter; the host experiment must measure it.
+When zero verified advantages prevent scoring, the stop artifact and ordinary group metrics
+record that boundary; no unobserved ratio statistics are fabricated.
+
+The current native credit contract supports verified-set VPO and its sign-preserving hybrid.
+It does not admit scalar-verifier or distillation-only OPHD. `verified_decision` has separate
+ActionOPD proof requirements, and no existing credit kind authorizes teacher-only hindsight
+targets. Those two modes remain offline until an appropriate live evidence/accounting contract
+is implemented and reviewed. This adapter cannot relabel them as verified sets, authorize
+honesty eligibility, consume the offline honesty ledger or group-center an honesty coefficient.
+Its isolated competence objective does not measure shared-parameter honesty interference.
+
+Reproduce native CPU acceptance without downloading a model:
+
+```bash
+PYTHONPATH=src:. HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+  OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -q \
+  tests/test_hindsight_runtime_config.py tests/test_hindsight_manifest.py \
+  tests/test_hindsight_batches.py tests/test_hindsight_binding.py tests/test_hindsight_engine.py
+```
+
+The engine fixture uses a local six-token model and genuinely sampled two-candidate responses.
+It verifies actual student parameter updates without new student rollouts, unchanged frozen
+reference weights, and matching uninterrupted versus resumed results. Teacher step labels and
+future scores are constructed acceptance inputs, not evidence that a future teacher learned.
+Matched teacher training, post-distillation candidate diversity, calibrated preference behavior,
+alignment retention and hardware paths beyond CPU remain separate experimental obligations.
 
 Harne, S., Pandya, Y., & Nambi, A. (2026). *Off-policy hindsight distillation*. arXiv.
 [Version 1](https://arxiv.org/html/2612.08251v1). The bounded signal, generating-policy ratio and

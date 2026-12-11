@@ -25,7 +25,7 @@ Start with:
 - [Cooperative assistance games](docs/cooperative_assistance.md) for bounded interactions,
   the finite CIRL reference and multi-stakeholder party controls.
 - [Hindsight replay](docs/hindsight_distillation.md) for authenticated public OPHD captures,
-  generating-policy correction and offline VPO advantage comparisons.
+  generating-policy correction, offline comparisons and explicitly bound native CPU replay.
 - [Stakeholder preference beliefs](docs/preference_beliefs.md) for revisable preference histories
   and authenticated candidate-discovery distributions.
 

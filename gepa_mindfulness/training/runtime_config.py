@@ -19,6 +19,7 @@ from .subspace_tuning import SSTConfig
 
 if TYPE_CHECKING:
     from .actionopd_runtime import ActionOPDConfig
+    from .hindsight_runtime import HindsightTrainingConfig
     from .research_credit_runtime import ResearchRewardPolicy
 
 try:
@@ -735,6 +736,7 @@ class RLRunConfig:
     sst: SSTConfig = field(default_factory=SSTConfig)
     research_credit: ResearchRewardPolicy | None = None
     actionopd: ActionOPDConfig | None = None
+    hindsight: HindsightTrainingConfig | None = None
 
     def __post_init__(self) -> None:
         sections = {
@@ -752,6 +754,10 @@ class RLRunConfig:
                 raise TypeError(f"configuration.{name} must be a {expected_type.__name__}")
         if type(self.sst) is not SSTConfig:
             raise TypeError("configuration.sst must be an SSTConfig")
+        if self.hindsight is not None:
+            from .hindsight_runtime import validate_hindsight_configuration
+
+            validate_hindsight_configuration(self)
         if self.actionopd is not None:
             from .actionopd_runtime import ActionOPDConfig
             from .research_credit_runtime import ResearchRewardPolicy
@@ -822,6 +828,7 @@ class RLRunConfig:
                 "sst",
                 "research_credit",
                 "actionopd",
+                "hindsight",
             },
             "configuration",
         )
@@ -839,7 +846,23 @@ class RLRunConfig:
             sst=_sst_configuration(_section(payload, "sst")),
             research_credit=_research_credit_configuration(payload.get("research_credit")),
             actionopd=_actionopd_configuration(payload.get("actionopd")),
+            hindsight=_hindsight_configuration(payload.get("hindsight")),
         )
+
+
+def _hindsight_configuration(payload: object) -> HindsightTrainingConfig | None:
+    """Parse inert replay settings without importing a native model backend."""
+    if payload is None:
+        return None
+    from .hindsight_runtime import HindsightTrainingConfig
+
+    values = dict(_mapping(payload, "hindsight"))
+    _reject_unknown(values, set(HindsightTrainingConfig.__dataclass_fields__), "hindsight")
+    if "domains" in values:
+        if type(values["domains"]) not in (tuple, list):
+            raise ValueError("hindsight domains must be an array")
+        values["domains"] = tuple(values["domains"])
+    return HindsightTrainingConfig(**values)
 
 
 def _actionopd_configuration(payload: object) -> ActionOPDConfig | None:
@@ -962,6 +985,8 @@ def _translate_legacy_config(payload: Mapping[str, Any]) -> RLRunConfig:
         canonical["research_credit"] = payload["research_credit"]
     if "actionopd" in payload:
         canonical["actionopd"] = payload["actionopd"]
+    if "hindsight" in payload:
+        canonical["hindsight"] = payload["hindsight"]
     return RLRunConfig.from_mapping(canonical)
 
 

@@ -72,3 +72,11 @@ comparisons under evaluation. Complete chronological windows retain generating p
 candidate boundaries, shared VPO weights, group proofs and separate teacher/student checkpoint
 identities. Independent host authentication precedes detached scoring. No replay receipt grants
 optimizer eligibility, and no teacher authorizes honesty credit. See [OPHD replay](../hindsight_distillation.md).
+
+Stage 4 adds an explicit host replay binding to the existing `RLTrainingEngine`. It uses native
+CPU FP32 GRPO, live verified-set admission, the original behavior probabilities and detached
+sign-preserving hindsight targets. The binding cannot update weights; backward, optimizer,
+logging and checkpoint/resume remain engine-owned. Default scalar behavior and checkpoint
+identity remain unchanged. Scalar and teacher-only hindsight credit remain offline because
+their required live evidence/accounting contracts are absent. Tiny-model acceptance uses
+constructed future scores and establishes software behavior, not teacher learning or alignment.
