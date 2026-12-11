@@ -3,8 +3,10 @@
 This research infrastructure is being implemented in independently reviewed stages.
 Descriptive state records, supervision coverage, state-audit controls and eligible-subset VPO
 diagnostics are available. They do not install an estimator, change a policy, authorize an
-action or supply training rewards. Cooperative preference inference, neural conditioning,
-OPHD replay and combined behavioral experiments are not yet implemented in this stage.
+action or supply training rewards. Separate [preference beliefs](preference_beliefs.md),
+[cooperative interactions](cooperative_assistance.md) and [offline OPHD replay](hindsight_distillation.md)
+are now available. Neural conditioning and combined learned behavioral experiments remain
+subsequent stages.
 
 ## Descriptive states
 

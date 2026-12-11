@@ -5,6 +5,8 @@ The [cooperative state-conditioning guide](state_conditioned_policy.md) describe
 state records and supervision-coverage analysis, with explicit missing evidence.
 The [cooperative assistance guide](cooperative_assistance.md) covers bounded interactions,
 classical CIRL reference planning, party controls and reward-space metrics.
+The [hindsight replay guide](hindsight_distillation.md) covers exact public OPHD capture,
+chronological windows and detached, independently reviewed token shaping.
 The [stakeholder preference guide](preference_beliefs.md) covers uncertain beliefs, corrections
 and authenticated discovery distributions under participatory-agency ownership.
 
