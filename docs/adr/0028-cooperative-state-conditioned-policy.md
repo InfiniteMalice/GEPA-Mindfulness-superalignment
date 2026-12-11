@@ -58,3 +58,11 @@ Record validation checks structure and consistency. It does not authenticate pri
 source truth or evaluator independence. Coverage is not model performance. Synthetic checks
 do not establish alignment improvements, and classical CIRL guarantees do not transfer to
 the planned generalized multi-stakeholder game.
+
+Stage 2b composes cooperative turns with existing semantic actions, accommodation search,
+collective resolution and live runtime authorization. The finite CIRL reference keeps the
+realized preference index evaluator-only and shares the same payoff between its two agents.
+Its myopic information-value and exhaustive candidate planners are reference controls, not
+training or generalized-game guarantees. The party fixture preserves separate impacts and
+unknown contamination; oracle regret remains unavailable without complete authenticated
+utilities. See [cooperative assistance](../cooperative_assistance.md).

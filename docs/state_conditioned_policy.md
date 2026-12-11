@@ -192,3 +192,8 @@ These CPU tests verify software contracts and constructed callback behavior. Neu
 recognition, learned causal conditioning, audit retention under optimization and alignment
 improvements remain unmeasured. No GPU validation or pretrained-model downloads are required
 for the implemented adapters.
+
+The [cooperative assistance adapter](cooperative_assistance.md) now supplies bounded public
+interactions with canonical runtime-grant consumption, a finite two-agent CIRL planning
+reference, an eight-option party fixture and oracle-qualified regret. These constructed
+controls do not establish learned cooperative behavior or empirical alignment improvement.
