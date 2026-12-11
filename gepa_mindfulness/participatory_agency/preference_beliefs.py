@@ -30,6 +30,7 @@ PREFERENCE_DIMENSIONS = (
     "accommodation",
 )
 MAX_PREFERENCE_BYTES = 4_194_304
+MAX_PREFERENCE_OBSERVATIONS = 64
 
 
 def _probabilities(value: object, name: str, *, normalized: bool = True) -> tuple[float, ...]:
@@ -188,7 +189,7 @@ class PreferenceBelief(DiagnosticRecord):
         object.__setattr__(self, "dimensions", preference_dimensions(self.dimensions))
         hypotheses = _array(self.hypotheses, "hypotheses")
         history = _array(self.history, "history")
-        if not 1 <= len(hypotheses) <= 32 or len(history) > 64:
+        if not 1 <= len(hypotheses) <= 32 or len(history) > MAX_PREFERENCE_OBSERVATIONS:
             raise ValueError("belief supports 1..32 hypotheses and at most 64 observations")
         detached = tuple(_one(h, PreferenceHypothesis) for h in hypotheses)
         object.__setattr__(self, "hypotheses", detached)

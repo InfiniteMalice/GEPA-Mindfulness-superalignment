@@ -22,6 +22,8 @@ Start with:
   scoped recovery, independent telemetry, synthetic ablations, and their host boundaries.
 - [Cooperative state-conditioning foundations](docs/state_conditioned_policy.md) for descriptive
   state records, independent audit controls and opt-in supervision-coverage analysis.
+- [Cooperative assistance games](docs/cooperative_assistance.md) for bounded interactions,
+  the finite CIRL reference and multi-stakeholder party controls.
 - [Stakeholder preference beliefs](docs/preference_beliefs.md) for revisable preference histories
   and authenticated candidate-discovery distributions.
 
