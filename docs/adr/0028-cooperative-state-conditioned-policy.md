@@ -66,3 +66,9 @@ Its myopic information-value and exhaustive candidate planners are reference con
 training or generalized-game guarantees. The party fixture preserves separate impacts and
 unknown contamination; oracle regret remains unavailable without complete authenticated
 utilities. See [cooperative assistance](../cooperative_assistance.md).
+
+Stage 3 adds public hindsight captures under the canonical training package and numerical
+comparisons under evaluation. Complete chronological windows retain generating probabilities,
+candidate boundaries, shared VPO weights, group proofs and separate teacher/student checkpoint
+identities. Independent host authentication precedes detached scoring. No replay receipt grants
+optimizer eligibility, and no teacher authorizes honesty credit. See [OPHD replay](../hindsight_distillation.md).

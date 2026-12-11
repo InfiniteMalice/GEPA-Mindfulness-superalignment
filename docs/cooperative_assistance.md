@@ -208,5 +208,6 @@ PYTHONPATH=src:. python -m pytest -q \
 
 The implementation uses standard-library numerics and existing repository dependencies. Local
 validation uses Python 3.12 on CPU; no accelerator path or learned-model behavior is validated
-by these tests. Learned conditioning, OPHD replay, matched training arms, retention and broader
-behavioral metrics remain subsequent stages of the [architecture](state_conditioned_policy.md).
+by these tests. [Offline OPHD replay](hindsight_distillation.md) is available as a separate adapter.
+Learned conditioning, matched training arms, retention and broader behavioral metrics remain
+subsequent stages of the [architecture](state_conditioned_policy.md).
