@@ -2,6 +2,7 @@
 
 # Standard library
 from dataclasses import replace
+from struct import pack, unpack
 
 # Third-party
 import pytest
@@ -30,7 +31,11 @@ def test_disabled_batch_adapter_does_not_inspect_sources_or_decisions():
 
 
 def setup_batch(tmp_path, *, baseline=0.0, values=(0.2, 0.8), admit=True, score=True, records=None):
-    records = captures(steps=1, values=values) if records is None else records
+    records = (
+        captures(steps=1, values=values, backend_name="torch_portable")
+        if records is None
+        else records
+    )
     source = HindsightTrainingManifest(records, ())
     scope = records[0].vector_config
     policy = ResearchRewardPolicy(
@@ -100,7 +105,8 @@ def test_live_replay_batch_retains_generating_probabilities_masks_and_verified_a
         assert trained.old_log_probs == source.trajectory.old_log_probs
         assert trained.prompt_token_ids == source.trajectory.prompt_token_ids
         assert trained.response_token_ids == source.trajectory.response_token_ids
-        assert trained.advantage == (source.outcome.advantage, 0, source.outcome.advantage)
+        target = unpack("f", pack("f", source.outcome.advantage))[0]
+        assert trained.advantage == (target, 0, target)
         assert trained.returns is None
     assert prepared.trajectories[0].advantage[0] < 0 < prepared.trajectories[1].advantage[0]
 

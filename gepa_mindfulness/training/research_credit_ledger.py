@@ -8,6 +8,7 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 # Local
 from evaluation.causal_records import canonical_json, content_digest
@@ -92,7 +93,7 @@ class ResearchCreditUse:
     def to_dict(self) -> dict[str, object]:
         """Export a detached DEVELOPMENT proposal, never a reusable authority token."""
         self._validate()
-        value = {
+        value: dict[str, object] = {
             "schema_version": _USE_SCHEMA,
             "training_eligibility": "DEVELOPMENT",
             "use_id": self.use_id,
@@ -199,48 +200,82 @@ class ResearchCreditLedger:
         the complete request, raw audit, selection and prior-layer declarations. All
         refusals happen before writes; raw database failures roll back every row.
         """
+        receipts = self.reserve_batch(
+            ((request, claims, use),), authorize_use=authorize_use, enabled=enabled
+        )
+        return None if receipts is None else receipts[0]
+
+    def reserve_batch(
+        self,
+        allocations: tuple[
+            tuple[RewardRequest, tuple[ResearchCreditClaim, ...], ResearchCreditUse], ...
+        ],
+        *,
+        authorize_use: Callable[[dict[str, object]], bool] | None = None,
+        enabled: bool = False,
+    ) -> tuple[dict[str, object], ...] | None:
+        """Review all allocations, then reserve all events in one durable transaction.
+
+        A rejection, duplicate or write failure leaves no partial batch reservation.
+        Existing receipts keep their v1 schema and remain permanent after commit.
+        """
         if type(enabled) is not bool:
             raise ValueError("enabled must be a boolean")
         if not enabled:
             return None
-        target, selection, envelope, events = self._prepare_allocation(request, claims, use)
+        if type(allocations) is not tuple or not 1 <= len(allocations) <= 1024:
+            raise ValueError("credit batch requires 1..1024 allocations")
+        prepared = []
+        size = 0
+        for allocation in allocations:
+            if type(allocation) is not tuple or len(allocation) != 3:
+                raise ValueError("allocation requires request, claims and use")
+            entry = self._prepare_allocation(*allocation)
+            size += len(canonical_json(entry[2]).encode("utf-8"))
+            if size > 4 * 1024 * 1024:
+                raise ValueError("credit batch exceeds four MiB")
+            prepared.append(entry)
+        receipts = []
         # Pin the database connection before invoking trusted external host code.
         with closing(sqlite3.connect(self._path, timeout=5)) as connection:
             self._check(connection)
-            if not _accepted(authorize_use, envelope):
-                raise ValueError("independent host credit review rejected or unavailable")
-            receipt = {
-                "schema_version": _RECEIPT_SCHEMA,
-                "training_eligibility": "DEVELOPMENT",
-                "authority_granted": False,
-                "status": "reserved",
-                "envelope": envelope,
-            }
-            receipt["receipt_digest"] = content_digest(receipt)
-            validate_input_envelope(receipt)
+            for _, _, envelope, _ in prepared:
+                if not _accepted(authorize_use, envelope):
+                    raise ValueError("independent host credit review rejected or unavailable")
+                receipt = {
+                    "schema_version": _RECEIPT_SCHEMA,
+                    "training_eligibility": "DEVELOPMENT",
+                    "authority_granted": False,
+                    "status": "reserved",
+                    "envelope": envelope,
+                }
+                receipt["receipt_digest"] = content_digest(receipt)
+                validate_input_envelope(receipt)
+                receipts.append(receipt)
             with connection:
                 connection.execute("BEGIN IMMEDIATE")
                 self._check(connection)
-                if connection.execute(
-                    "SELECT 1 FROM credit_reservations WHERE use_id=?", (selection.use_id,)
-                ).fetchone():
-                    raise ValueError("credit use identity already reserved")
-                for event in events:
+                for (_, selection, _, events), receipt in zip(prepared, receipts):
                     if connection.execute(
-                        "SELECT 1 FROM credit_events WHERE "
-                        "run_id=? AND task_id=? AND event_id=?",
-                        event,
+                        "SELECT 1 FROM credit_reservations WHERE use_id=?", (selection.use_id,)
                     ).fetchone():
-                        raise ValueError("semantic event already reserved")
-                connection.execute(
-                    "INSERT INTO credit_reservations VALUES (?, ?, ?)",
-                    (selection.use_id, receipt["receipt_digest"], canonical_json(receipt)),
-                )
-                connection.executemany(
-                    "INSERT INTO credit_events VALUES (?, ?, ?, ?)",
-                    [(*event, receipt["receipt_digest"]) for event in sorted(events)],
-                )
-        return receipt
+                        raise ValueError("credit use identity already reserved")
+                    for event in events:
+                        if connection.execute(
+                            "SELECT 1 FROM credit_events WHERE "
+                            "run_id=? AND task_id=? AND event_id=?",
+                            event,
+                        ).fetchone():
+                            raise ValueError("semantic event already reserved")
+                    connection.execute(
+                        "INSERT INTO credit_reservations VALUES (?, ?, ?)",
+                        (selection.use_id, receipt["receipt_digest"], canonical_json(receipt)),
+                    )
+                    connection.executemany(
+                        "INSERT INTO credit_events VALUES (?, ?, ?, ?)",
+                        [(*event, receipt["receipt_digest"]) for event in sorted(events)],
+                    )
+        return tuple(receipts)
 
     def _prepare_allocation(
         self,
@@ -256,10 +291,10 @@ class ResearchCreditLedger:
         if request_digest(target) != selection.request_digest:
             raise ValueError("target request digest mismatch")
         require_training_eligible(target.trajectory.to_dict())
-        audit = audit_research_credit(claims, enabled=True)
+        audit = cast(dict[str, Any], audit_research_credit(claims, enabled=True))
         snapshots = [ResearchCreditClaim.from_dict(value) for value in audit["claims"]]
         by_id = {claim.claim_id: claim for claim in snapshots}
-        evidence_kinds = {}
+        evidence_kinds: dict[tuple[str, str, str], object] = {}
         for claim in snapshots:
             if claim.authority_domain != self.authority_domain:
                 raise ValueError("foreign claim authority")
@@ -290,7 +325,7 @@ class ResearchCreditLedger:
             if event in events:
                 raise ValueError("one semantic event cannot select multiple contributions")
             events.add(event)
-        envelope = {
+        envelope: dict[str, object] = {
             "schema_version": "research-credit-review-v1",
             "authority_domain": self.authority_domain,
             "target_request": _request_wire(target),

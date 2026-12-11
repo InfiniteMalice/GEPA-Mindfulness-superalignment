@@ -134,6 +134,20 @@ receipt = ledger.reserve(
 )
 ```
 
+`ResearchCreditLedger.reserve_batch(allocations, authorize_use=review, enabled=True)` accepts
+a tuple of 1–1024 `(request, claims, use)` allocations. It snapshots all inputs and reviews each
+allocation before one SQLite transaction reserves the complete batch. The cumulative serialized
+review envelopes must fit within 4 MiB. A refusal, duplicate event (including a duplicate within
+the batch), or transaction failure leaves no partial reservation. Per-row receipt schemas and
+already committed reservations remain unchanged. The method is disabled by default.
+
+The live provider's `score_batch(requests, enabled=True)` requires an enabled research policy.
+It snapshots the complete request tuple, prepares each source-bound contribution, and completes
+semantic and optimizer-use reviews before calling `reserve_batch`. Requests and prepared reports
+each have a cumulative 4 MiB limit. Any declined review raises `ValueError` without partial
+credit. Successful calls return the existing live per-row decisions. The ordinary `score` method
+preserves its single-row behavior. Neither API refunds committed events after downstream failure.
+
 The journal pins its schema and authority domain. SQLite `BEGIN IMMEDIATE` and unique run/task/event
 keys reserve all selected events atomically across connections and reopenings. Changing method,
 use or policy labels cannot reserve the same recorded event again. Conflicting capture kinds for

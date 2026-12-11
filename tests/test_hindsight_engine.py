@@ -74,7 +74,7 @@ class SampledTinyModel(TinyLocalCausalLM):
         return result
 
 
-def native_fixture(tmp_path, *, hybrid=False, equal=False):
+def native_fixture(tmp_path, *, hybrid=False, equal=False, zero_second=False):
     path = tmp_path / "public.jsonl"
     path.write_text(json.dumps({"prompt": PROMPT, "training_eligibility": "TRAIN"}) + "\n")
     dataset_digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -103,6 +103,7 @@ def native_fixture(tmp_path, *, hybrid=False, equal=False):
             )[0]
             source = replace(
                 template.trajectory,
+                backend_name=sampled.backend_name,
                 prompt=sampled.prompt,
                 response=sampled.response,
                 prompt_token_ids=sampled.prompt_token_ids,
@@ -112,7 +113,11 @@ def native_fixture(tmp_path, *, hybrid=False, equal=False):
             members = tuple(
                 candidate(
                     f"c{i}",
-                    values=(0.5, 0.5) if equal else (token / 5, (5 - token) / 5),
+                    values=(
+                        (0.5, 0.5)
+                        if equal or (zero_second and step == 1)
+                        else (token / 5, (5 - token) / 5)
+                    ),
                     action=action(token),
                 )
                 for i, token in enumerate(source.response_token_ids)
@@ -301,8 +306,11 @@ def test_zero_shaped_advantage_does_not_apply_momentum_or_weight_decay(tmp_path)
     assert all(row["hindsight_source"]["verified_advantage"] != 0 for row in saved)
 
 
-def test_replay_logs_exact_optimizer_targets_with_separate_verified_sources(tmp_path, monkeypatch):
-    config, kwargs, manifest, _, _ = native_fixture(tmp_path, hybrid=True)
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_replay_logs_exact_optimizer_targets_with_separate_verified_sources(
+    tmp_path, monkeypatch, hybrid
+):
+    config, kwargs, manifest, _, _ = native_fixture(tmp_path, hybrid=hybrid)
     seen = []
     original = GRPOAlgorithm.compute_loss
 
@@ -318,12 +326,16 @@ def test_replay_logs_exact_optimizer_targets_with_separate_verified_sources(tmp_
     ]
     assert len(saved) == len(seen) == len(manifest.replay) == 4
     assert result.trajectories == tuple(seen)
-    assert any(
-        row.advantage != (source.outcome.advantage,) * 2
-        for row, source in zip(seen, manifest.replay)
-    )
+    if hybrid:
+        assert any(
+            row.advantage != (source.outcome.advantage,) * 2
+            for row, source in zip(seen, manifest.replay)
+        )
     for actual, logged, source in zip(seen, saved, manifest.replay):
         assert logged["trajectory"] == actual.to_dict()
+        assert actual.advantage == tuple(
+            torch.tensor(actual.advantage, dtype=torch.float32).tolist()
+        )
         assert logged["hindsight_source"]["verified_advantage"] == source.outcome.advantage
         assert logged["hindsight_source"]["generated_mask"] == list(source.generated_mask)
         assert logged["hindsight_source"]["replay_id"] == source.replay_id
@@ -385,3 +397,39 @@ def test_resume_rejects_incompatible_method_or_excess_budget_before_credit(tmp_p
         config = replace(config, hindsight=replace(config.hindsight, clipping_threshold=0.5))
     resumed = RLTrainingEngine(config, **kwargs).resume(first.checkpoint.path, max_steps=1)
     assert resumed.global_step == 2 and backends[-1].policy_parameter_checksum()
+
+
+@pytest.mark.parametrize("shaped", [False, True])
+@pytest.mark.parametrize("cadence", [1, 10])
+def test_replay_stop_preserves_last_completed_update(tmp_path, shaped, cadence):
+    config, kwargs, source, _, _ = native_fixture(tmp_path, hybrid=shaped, zero_second=not shaped)
+    config = replace(config, checkpoint=replace(config.checkpoint, save_steps=cadence))
+    if shaped:
+        teachers = tuple(
+            (
+                score
+                if row.batch_index == 0
+                else scores(
+                    row,
+                    score.checkpoint,
+                    (-50.0 if row.outcome.advantage > 0 else 0.0,) * len(row.generated_mask),
+                )
+            )
+            for row, score in zip(source.replay, source.teachers)
+        )
+        source = HindsightTrainingManifest(source.replay, teachers)
+        config = replace(config, hindsight=replace(config.hindsight, manifest_digest=source.digest))
+        kwargs["replay_factory"] = lambda runtime: HindsightReplayBinding(
+            runtime.hindsight,
+            source,
+            authenticate_manifest=lambda _: True,
+            authenticate_scores=lambda _: True,
+        )
+    result = RLTrainingEngine(config, **kwargs).train(max_steps=2)
+    assert result.global_step == 1 and result.policy_parameters_updated
+    expected = "zero_shaped_advantage" if shaped else "zero_verified_advantage"
+    assert result.evaluation_artifacts["hindsight_stop_reason"] == expected
+    assert result.checkpoint is not None
+    restored = RLTrainingEngine(config, **kwargs).resume(result.checkpoint.path, max_steps=0)
+    assert restored.global_step == 1
+    assert restored.policy_parameter_checksum_after == result.policy_parameter_checksum_after

@@ -13,7 +13,7 @@ from ..participatory_agency.pcd_records import _one
 from ..participatory_agency.preference_records import _integer
 from ..verification.diagnostic_evaluation import Authenticator, input_digest
 from .hindsight import HindsightConfig, _ratio, _ratio_statistics, score_hindsight
-from .hindsight_batches import prepare_hindsight_batch
+from .hindsight_batches import _fp32_target, prepare_hindsight_batch
 from .hindsight_manifest import HindsightTrainingManifest, authenticate_training_manifest
 from .hindsight_replay import MAX_REPLAY_BYTES, ReplayCheckpoint, TokenScores
 from .hindsight_runtime import HindsightTrainingConfig, validate_hindsight_configuration
@@ -110,6 +110,8 @@ class HindsightReplayBinding:
         logit_sizes: dict[int, int] = {}
         for record in captured.replay:
             source = record.trajectory
+            if source.backend_name != backend.backend_name:
+                raise ValueError("captured backend differs from the native replay backend")
             prompt, response = source.prompt_token_ids, source.response_token_ids
             assert prompt is not None and response is not None and source.old_log_probs is not None
             encoded_prompt = backend.tokenizer.encode(source.prompt, add_special_tokens=False)
@@ -154,22 +156,20 @@ class HindsightReplayBinding:
         if self.manifest.digest != self.config.manifest_digest:
             raise ValueError("replay manifest changed after authentication")
         self._check_settings()
-        self._next_step += 1
         source = tuple(r for r in self.manifest.replay if r.batch_index == step)
         before = _state_digest(self._backend)
-        approved = []
+        requests = []
         for record in source:
             assert record.vector_rollout is not None
-            decision = self._provider.score(record.vector_rollout.request)
-            if not isinstance(decision, ResearchRewardDecision):
-                raise ValueError("replay requires a live research credit decision")
-            approved.append(decision)
-        decisions = tuple(approved)
+            requests.append(record.vector_rollout.request)
+        decisions = self._provider.score_batch(tuple(requests), enabled=True)
+        assert decisions is not None
         prepared = prepare_hindsight_batch(source, decisions, config=self._runtime)
         assert prepared is not None
         if _state_digest(self._backend) != before:
             raise ValueError("native student changed during live credit review")
         self._check_settings()
+        self._next_step += 1
         self._pending = step, prepared, _batch_digest(prepared), before
         return prepared, decisions
 
@@ -271,7 +271,9 @@ class HindsightReplayBinding:
                     enabled=True,
                 )
                 assert report is not None
-                advantage = tuple(0.0 if v is None else v for v in report["advantages"])
+                advantage = tuple(
+                    0.0 if v is None else _fp32_target(v) for v in report["advantages"]
+                )
                 row = replace(row, advantage=advantage)
                 diagnostics.append(report)
             rows.append(row)

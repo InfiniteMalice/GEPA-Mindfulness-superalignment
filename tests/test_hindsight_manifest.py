@@ -18,7 +18,9 @@ from tests.test_hindsight_replay import scores, vector_replay_group
 from tests.test_hindsight_runtime_config import method
 
 
-def captures(steps=2, domains=("food",), values=(0.2, 0.8), *, evaluator_as_teacher=False):
+def captures(
+    steps=2, domains=("food",), values=(0.2, 0.8), *, evaluator_as_teacher=False, backend_name=""
+):
     result = []
     for step in range(steps):
         for domain in domains:
@@ -44,6 +46,7 @@ def captures(steps=2, domains=("food",), values=(0.2, 0.8), *, evaluator_as_teac
                 source = replace(
                     record.trajectory,
                     trajectory_id=identity,
+                    backend_name=backend_name,
                     model_identifier=teacher.policy_id,
                     policy_version=teacher.checkpoint_id,
                     trace_references=("vpo-event:" + identity,),

@@ -253,3 +253,72 @@ def test_generated_token_underflow_still_rejects_before_loss(tmp_path):
         current[0, 0] = -110.0
         with pytest.raises(ValueError, match="importance ratios"):
             binding.shape(prepared, replace(evaluation, log_probs=current), step=0)
+
+
+def test_capture_backend_mismatch_rejects_before_credit(tmp_path):
+    binding, args, source = setup_binding(tmp_path)
+    records = tuple(
+        replace(
+            row,
+            trajectory=replace(row.trajectory, backend_name="torch_cuda"),
+            vector_rollout=replace(
+                row.vector_rollout,
+                request=replace(
+                    row.vector_rollout.request,
+                    trajectory=replace(row.trajectory, backend_name="torch_cuda"),
+                ),
+            ),
+        )
+        for row in source.replay
+    )
+    # Recompute the verified proof after changing its exact source request.
+    from gepa_mindfulness.training.vector_policy import prepare_vector_group
+
+    proof = prepare_vector_group(
+        records[0].vector_config,
+        tuple(row.vector_rollout for row in records),
+        authorize_evidence=lambda _: True,
+        enabled=True,
+    )
+    records = tuple(
+        replace(
+            row,
+            outcome=replace(
+                row.outcome, source_digest=proof["source_digest"], advantage=item["advantage"]
+            ),
+        )
+        for row, item in zip(records, proof["rollouts"])
+    )
+    binding.manifest = HindsightTrainingManifest(records, ())
+    binding.config = replace(binding.config, manifest_digest=binding.manifest.digest)
+    args["config"] = replace(args["config"], hindsight=binding.config)
+    calls = []
+    args["provider"].authenticate_claims = lambda packet: calls.append(packet) or True
+    with pytest.raises(ValueError, match="backend"):
+        binding.start(**args)
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "stage", ["authenticate_claims", "authorize_optimizer_use", "authorize_accounting"]
+)
+def test_rejected_second_row_can_retry_entire_batch_without_partial_reservations(tmp_path, stage):
+    binding, args, source = setup_binding(tmp_path)
+    provider = args["provider"]
+    calls = []
+
+    def review(packet):
+        calls.append(packet)
+        return len(calls) != 2
+
+    setattr(provider, stage, review)
+    binding.start(**args)
+    with pytest.raises(ValueError):
+        binding.prepare(0)
+    assert len(calls) == 2
+    setattr(provider, stage, lambda _: True)
+    prepared, decisions = binding.prepare(0)
+    assert prepared.batch is not None and len(decisions) == len(source.replay)
+    for row in source.replay:
+        with pytest.raises(ValueError, match="already reserved"):
+            provider.score(row.vector_rollout.request)

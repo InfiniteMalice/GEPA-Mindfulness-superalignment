@@ -1020,6 +1020,9 @@ class RLTrainingEngine:
         rollout_cursor: int,
         replay_binding: HindsightReplayBinding | None = None,
     ) -> tuple[int, int, tuple[Trajectory, ...], object | None, dict[str, object]]:
+        initial_step = global_step
+        last_saved_step = global_step
+        completed_cursors = (batch_cursor, rollout_cursor)
         trajectory_count = 0
         next_parent = parent_checkpoint
         latest_checkpoint: object | None = None
@@ -1198,6 +1201,7 @@ class RLTrainingEngine:
             if actual_step != expected_step:
                 raise ValueError("backend optimizer step does not match engine global step")
             global_step = expected_step
+            completed_cursors = (batch_cursor, rollout_cursor)
             if replay_binding is not None:
                 replay_reports[-1]["optimizer_steps"] = 1
                 getattr(logger, "hindsight")(replay_reports[-1], global_step)
@@ -1231,6 +1235,7 @@ class RLTrainingEngine:
                         global_step,
                     )
                 latest_checkpoint = saved
+                last_saved_step = global_step
                 if hybrid_state is not None:
                     assert saved_checkpoint_id is not None
                     next_parent = saved_checkpoint_id
@@ -1251,6 +1256,19 @@ class RLTrainingEngine:
                     hybrid_state.learner_version = published.policy_version
                 else:
                     next_parent = getattr(saved, "checkpoint_id", next_parent)
+        if (
+            replay_binding is not None
+            and "hindsight_stop_reason" in artifacts
+            and global_step > initial_step
+            and last_saved_step != global_step
+        ):
+            _configure_checkpoint_state(
+                checkpoint,
+                algorithm,
+                batch_cursor=completed_cursors[0],
+                rollout_cursor=completed_cursors[1],
+            )
+            latest_checkpoint = checkpoint.save(global_step, next_parent)
         if replay_binding is not None:
             artifacts["hindsight_batches"] = tuple(replay_reports)
         return (

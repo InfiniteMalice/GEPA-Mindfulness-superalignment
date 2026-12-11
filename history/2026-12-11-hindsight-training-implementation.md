@@ -163,3 +163,20 @@ requiring a lossy text re-encoding. Importance-ratio checks select generated pos
 the canonical clipped surrogate and GRPO reverse-KL mask context before exponentiation to
 prevent excluded overflow gradients. Regression tests cover each rejection/acceptance boundary,
 unchanged original probabilities, finite native gradients, and unchanged scalar PPO/GRPO cases.
+
+## Atomic admission and completed-update persistence
+
+The remaining PR review findings require four local corrections. The canonical credit
+provider will prepare and review a bounded batch before the existing ledger reserves every
+event in one SQLite transaction. Any declined review or duplicate event leaves the entire
+batch unreserved. Existing committed reservations remain permanent; no refund or authority
+token is introduced. The single-row provider and receipt schemas remain compatible. Replay
+advances its cursor only after successful admission. Tests cover declines at each review
+layer, retry, foreign reservations, and same-batch duplicate events.
+
+Native admission will reject capture/backend mismatches before live credit review. Native
+token targets will be rounded to FP32 before attachment and logging while verified source
+advantages retain their original precision. On a zero-advantage stop after an update, the
+engine saves the last completed step with its completed cursors unless already checkpointed.
+A stop before any update creates no checkpoint. CPU tests cover both zero-stop causes,
+checkpoint restoration, no duplicate save, and exact loss/log target equality.

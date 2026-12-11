@@ -338,6 +338,69 @@ class ResearchCreditLedgerTests(unittest.TestCase):
                 ),
             )
 
+    def batch(self):
+        """Two independent claims keep their existing per-row wire schema."""
+        second = replace(proposal(), claim_id="claim-2", event_id="second-fact")
+        selection = use(
+            use_id="use-2",
+            selected_claim_ids=("claim-2",),
+            layers=(("claim-2", use().layers[0][1]),),
+        )
+        return ((request(), (proposal(),), use()), (request(), (second,), selection))
+
+    def test_batch_disabled_does_not_inspect_input(self):
+        self.assertIsNone(self.ledger.reserve_batch(object()))
+
+    def test_batch_decline_leaves_every_event_available(self):
+        calls = []
+
+        def review(packet):
+            calls.append(packet)
+            return len(calls) != 2
+
+        with self.assertRaises(ValueError):
+            self.ledger.reserve_batch(self.batch(), authorize_use=review, enabled=True)
+        receipts = self.ledger.reserve_batch(
+            self.batch(), authorize_use=lambda _: True, enabled=True
+        )
+        self.assertEqual(len(receipts), 2)
+        for receipt in receipts:
+            self.assertEqual(self.ledger.read(receipt["receipt_digest"]), receipt)
+            self.assertEqual(receipt["schema_version"], "research-credit-reservation-v1")
+
+    def test_foreign_reserved_event_rolls_back_other_batch_rows(self):
+        batch = self.batch()
+        self.ledger.reserve(*batch[1], authorize_use=lambda _: True, enabled=True)
+        with self.assertRaisesRegex(ValueError, "already reserved"):
+            self.ledger.reserve_batch(batch, authorize_use=lambda _: True, enabled=True)
+        self.assertEqual(self.reserve()["status"], "reserved")
+
+    def test_same_batch_overlap_rolls_back_every_row(self):
+        first = self.batch()[0]
+        duplicate = (first[0], first[1], replace(first[2], use_id="distinct-use"))
+        with self.assertRaisesRegex(ValueError, "already reserved"):
+            self.ledger.reserve_batch(
+                (first, duplicate), authorize_use=lambda _: True, enabled=True
+            )
+        self.assertEqual(self.reserve()["status"], "reserved")
+
+    def test_concurrent_batch_reservations_preserve_single_event_use(self):
+        barrier = Barrier(2)
+
+        def reserve_batch(_):
+            ledger = ResearchCreditLedger(self.path, authority_domain="host")
+            barrier.wait()
+            try:
+                return ledger.reserve_batch(
+                    self.batch(), authorize_use=lambda _: True, enabled=True
+                )
+            except ValueError:
+                return None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(reserve_batch, range(2)))
+        self.assertEqual(sum(result is not None for result in results), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

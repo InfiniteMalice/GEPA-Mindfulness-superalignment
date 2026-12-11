@@ -182,7 +182,8 @@ in this replay route. Existing SST checks still apply if SST is enabled.
 The two resource limits are positive integers, capped at 16,777,216. Token arrays retain the
 4,096-element per-array limit. Native behavior and frozen teacher probabilities must be exactly
 representable in FP32. The adapter rejects additional rounding rather than silently changing
-the importance denominator. Finite binary64 captures remain usable in offline comparisons.
+the importance denominator. Capture backend names must match the native learner before live
+credit review. Finite binary64 captures remain usable in offline comparisons.
 
 The checked-in [CPU template](../configs/rl/hindsight_replay_cpu.yaml) keeps both replay and
 research credit disabled. The operator replaces its placeholder paths, identities and digests
@@ -256,8 +257,13 @@ backward, optimizer steps and checkpoint writes; the binding has no update metho
 
 An all-zero verified batch stops before forward evaluation or any optimizer call. An all-zero
 shaped batch stops before backward or an optimizer call. The result names the stop reason;
-later batches remain unconsumed. Admitted events are not refunded after a failure or a withheld
-update. Otherwise resume uses the checkpoint's global step to select the next captured batch.
+later batches remain unconsumed. If earlier optimizer updates completed after the last saved
+checkpoint, the engine saves the last completed step and its cursors. A stop before any update
+creates no checkpoint. Live per-row reviews precede one atomic batch reservation in the existing
+ledger. A declined review or duplicate event leaves no partial batch reservation, so the host can
+retry the whole batch. Committed events are not refunded after a downstream failure or a withheld
+update; the saved weights remain restorable, but a stopped batch cannot be credited again.
+Otherwise resume uses the checkpoint's global step to select the next captured batch.
 The checkpoint hash binds all enabled method settings and manifest contents. Changing C, L,
 teacher scores or any manifest record rejects checkpoint reuse. A requested budget beyond the
 manifest fails before any credit or optimizer step.
@@ -267,7 +273,8 @@ advantages, learning/gap diagnostics, generated/masked denominators, ratio clipp
 effective sample size and the actual optimizer-step count. JSONL metric schema 6 persists the
 generated/masked counts, zero new-rollout count, optimizer-step count and ratio statistics.
 `EngineResult.trajectories` and `trajectories.jsonl` contain the effective token advantages
-passed to GRPO, including zero targets when shaping stops an update. Replay trajectory schema
+passed to GRPO, rounded to native FP32 before attachment and logging, including zero targets
+when shaping stops an update. Replay trajectory schema
 2 adds an inert `hindsight_source`: the original verified set advantage, generated-token mask,
 replay ID, replay digest and manifest digest. The row's `global_step` identifies the step before
 an update. Keep the authenticated manifest to recover the complete original capture. This

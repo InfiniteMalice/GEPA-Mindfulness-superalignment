@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from itertools import groupby
 from math import fsum, sqrt
+from struct import pack, unpack
 from typing import TYPE_CHECKING, Any, cast
 
 # Local
@@ -99,7 +100,7 @@ def prepare_hindsight_batch(
             }
         )
         offset += len(group)
-    if not any(_advantage(record) for record in captured):
+    if not any(any(row.advantage or ()) for row in trained):
         return PreparedBatch(None, trained, trained, tuple(metrics))
     batch = _trajectory_batch(trained)
     assert batch.response_token_masks is not None
@@ -147,8 +148,14 @@ def _admitted_trajectory(
     return replace(
         trained,
         advantage=tuple(
-            record.outcome.advantage if generated else 0.0 for generated in record.generated_mask
+            _fp32_target(record.outcome.advantage) if generated else 0.0
+            for generated in record.generated_mask
         ),
         returns=None,
         value_predictions=None,
     )
+
+
+def _fp32_target(value: float) -> float:
+    """Retain the CPU loss dtype in logs without changing source evidence precision."""
+    return unpack("f", pack("f", value))[0]
