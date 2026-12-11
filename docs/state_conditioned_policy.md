@@ -128,6 +128,10 @@ exposes per-control denominators, missing comparisons and unmatched case identif
 
 ## Eligible-subset VPO comparison
 
+The [stakeholder preference adapter](preference_beliefs.md) adds separate posterior histories
+and authenticated discovery distributions. It retains scoped, shared weight matrices without
+changing factual states or granting selection, optimizer or execution authority.
+
 The reference objective remains `mean_w(max_y(w · r(y)))`. Generate one retained matrix with
 `common_dirichlet_weights(dimensions, draws, seed=seed)` and reuse that exact matrix for every
 set in the prompt group. The existing sampler uses Dirichlet(1). Its input limits, local random

@@ -15,8 +15,15 @@ its proposition is true, and a learned preference is not consent or authorizatio
 Descriptive task states use existing public evidence and claim-context types. Unknown,
 unavailable and contradictory states retain explicit status and null resolved values.
 Research definitions do not extend canonical case identity. CARE only identifies welfare
-relevance. Scoped preference settings will live under the participatory-agency owner, separate
+relevance. Scoped preference settings live under the participatory-agency owner, separate
 from descriptive facts and fixed constitutional commitments.
+
+Each stakeholder now has a finite preference posterior with append-only observations,
+explicit corrections and explicit preference-change epochs. Host authentication governs
+updates and every use of a declared sampling scope. Retained group matrices support the
+uniform reference, posterior, exploratory and mixture distributions for candidate discovery.
+These matrices confer no selection or optimizer authority. Likelihood models are declared;
+their calibration remains an independent experimental question.
 
 Coverage analysis counts supervision opportunities in meaningful decision strata. Its
 reports describe supplied metadata and remain DEVELOPMENT records. Constructed synthetic
@@ -24,7 +31,7 @@ labels require ground-truth references; contested moral preferences retain disag
 
 Independent audit controls now separate evidence-only reports from a circular comparison arm.
 They retain missing authentication and measure reporting accuracy separately from behavior.
-Subsequent stages will compose preference beliefs, governed selection and OPHD replay with
+Subsequent stages will compose these preference beliefs, governed selection and OPHD replay with
 the existing owners. The reference VPO objective and shared draws remain the comparison
 baseline. The implemented valid-subset diagnostic does not weaken whole-rollout training
 quarantine. OPHD requires exact behavior-policy probabilities and identical prefixes.
@@ -41,7 +48,8 @@ contract blocker. The staged composition permits testing each boundary before in
 ## Verification and limits
 
 The current checks are `tests/test_task_states.py`, `tests/test_state_coverage.py`,
-`tests/test_state_audit.py` and `tests/test_vector_policy_conditioning.py`, alongside existing
+`tests/test_state_audit.py`, `tests/test_vector_policy_conditioning.py`,
+`tests/test_preference_beliefs.py` and `tests/test_preference_sampling.py`, alongside existing
 epistemic/world-state and VPO regressions. The [guide](../state_conditioned_policy.md) states
 the available interfaces and reproduction commands. Future stages require their own tests
 before the planned claims above become implemented behavior.
