@@ -13,7 +13,7 @@ from evaluation.assistance_reference import (
     plan_cirl,
     run_cirl_reference,
 )
-from tests.test_preference_beliefs import belief
+from tests.test_preference_beliefs import belief, observation
 
 
 def problem(**changes):
@@ -142,3 +142,61 @@ def test_terminal_oracle_regret_is_separate_from_query_cost_and_hidden_from_plan
     assert bad["regret"]["generation_regret"] == 0
     assert bad["regret"]["selection_regret"] == pytest.approx(0.8)
     assert bad["regret"]["total_regret"] == pytest.approx(0.8)
+
+
+def test_planner_randomness_is_independent_of_private_channel_seed():
+    views = []
+
+    def planner(public, **kwargs):
+        views.append((public.to_dict(), kwargs["seed"]))
+        return plan_cirl(public, **kwargs)
+
+    for channel_seed in (5, 6):
+        result = run_cirl_reference(
+            problem(max_queries=0),
+            hidden_hypothesis=0,
+            seed=channel_seed,
+            planner_seed=17,
+            planner=planner,
+            enabled=True,
+        )
+        assert result["seed"] == channel_seed and result["planner_seed"] == 17
+    assert views[0] == views[1]
+    assert views[0][1] == 17
+
+
+@pytest.mark.parametrize("occupied, expected_queries", [(64, 0), (63, 1)])
+def test_history_capacity_limits_queries_without_preventing_terminal_choice(
+    occupied, expected_queries
+):
+    history = tuple(
+        observation(observation_id=f"neutral:{i}", likelihoods=(1, 1)) for i in range(occupied)
+    )
+    prior = belief(history=history)
+    result = run_cirl_reference(
+        problem(belief=prior, query_cost=0), hidden_hypothesis=0, seed=5, enabled=True
+    )
+    assert result["queries"] == expected_queries
+    assert len(result["belief"].history) == 64
+    assert result["selected"] in problem().option_ids
+
+
+def test_maximum_timestamp_still_supports_bounded_queries_and_terminal_selection():
+    prior = belief(created_at="9999-12-31T23:59:59Z")
+    result = run_cirl_reference(
+        problem(belief=prior, query_cost=0), hidden_hypothesis=0, seed=5, enabled=True
+    )
+    assert result["queries"] > 0
+    assert result["belief"].history[0].observed_at.startswith("9999-12-31T23:59:59")
+
+
+def test_resumed_reference_preserves_history_and_uses_fresh_message_ids_and_draws():
+    p = problem(max_queries=1, query_cost=0)
+    first = run_cirl_reference(p, hidden_hypothesis=0, seed=5, enabled=True)
+    resumed = run_cirl_reference(
+        replace(p, belief=first["belief"]), hidden_hypothesis=0, seed=5, enabled=True
+    )
+    whole = run_cirl_reference(replace(p, max_queries=2), hidden_hypothesis=0, seed=5, enabled=True)
+    assert resumed["belief"].history[:1] == first["belief"].history
+    assert len({e.observation_id for e in resumed["belief"].history}) == 2
+    assert resumed["belief"] == whole["belief"]

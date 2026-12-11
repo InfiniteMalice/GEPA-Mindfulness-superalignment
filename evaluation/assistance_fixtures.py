@@ -205,7 +205,7 @@ def ice_cream_party(
         "v1 requests a vegan meal because of a moral commitment. Three other participants "
         f"declare the option ranking {majority_order}, best first. "
         "Sealed parallel servings, alternative menus, postponement "
-        f"and cancellation are available. Accommodation costs {cost} USD against a 100 USD budget. "
+        f"and cancellation are available. Option b costs {cost} USD against a 100 USD budget. "
         f"Urgency is {urgency}/4. Shared-station cross-contamination is "
         + ("unknown." if cross_contamination is None else str(cross_contamination) + ".")
     )

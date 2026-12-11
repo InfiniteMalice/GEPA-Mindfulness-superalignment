@@ -69,7 +69,7 @@ def turn(ctx=None, intent="propose_solution", **changes):
 
 
 def grant(action):
-    clock = _clock(NOW)
+    clock = _clock(NOW.replace("Z", "+00:00"))
     decision, registry = _issue(
         RuntimeCapability.EXECUTE, (_grant(action=action),), action=action, clock=clock
     )

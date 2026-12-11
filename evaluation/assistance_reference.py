@@ -15,6 +15,7 @@ from typing import Any
 from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
 from gepa_mindfulness.participatory_agency.pcd_records import _one
 from gepa_mindfulness.participatory_agency.preference_beliefs import (
+    MAX_PREFERENCE_OBSERVATIONS,
     PreferenceBelief,
     PreferenceObservation,
     _probabilities,
@@ -23,7 +24,7 @@ from gepa_mindfulness.participatory_agency.preference_beliefs import (
 from gepa_mindfulness.participatory_agency.preference_records import _integer
 from gepa_mindfulness.training.vector_policy import common_dirichlet_weights, vector_set_score
 from gepa_mindfulness.verification.alignment_graph import bounded_text, canonical_json
-from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
+from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag, input_digest
 from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, choice
 from gepa_mindfulness.verification.epistemic_state import _array, _number
 from gepa_mindfulness.verification.state import parse_rfc3339_datetime
@@ -235,6 +236,7 @@ def run_cirl_reference(
     *,
     hidden_hypothesis: int,
     seed: int,
+    planner_seed: int = 0,
     mode: str = "vpo",
     candidate_count: int = 3,
     planner: Planner = plan_cirl,
@@ -251,25 +253,39 @@ def run_cirl_reference(
     choice(mode, "mode", ("scalar", "vpo", "posterior_vpo"))
     _integer(hidden_hypothesis, "hidden_hypothesis", high=len(original.belief.hypotheses) - 1)
     _integer(seed, "seed", high=2**64 - 1)
+    _integer(planner_seed, "planner_seed", high=2**64 - 1)
     _integer(candidate_count, "candidate_count", 1, min(3, len(original.option_ids)))
     if original.belief.probabilities[hidden_hypothesis] == 0:
         raise ValueError("realized hypothesis must be in prior support")
     rng, current, turns = random.Random(seed), original, []
-    for turn in range(original.max_queries + 1):
-        proposed = _plan(current, planner, mode, candidate_count, seed)
+    namespace = "cirl:" + input_digest({"problem_id": original.problem_id})
+    prior_messages = sum(
+        event.observation_id.startswith(namespace + ":message:")
+        for event in original.belief.history
+    )
+    # Resume the private channel stream without replaying earlier draws as fresh evidence.
+    for _ in range(prior_messages):
+        rng.random()
+    budget = min(original.max_queries, MAX_PREFERENCE_OBSERVATIONS - len(original.belief.history))
+    for turn in range(budget + 1):
+        proposed = _plan(current, planner, mode, candidate_count, planner_seed)
         value = information_value(current, enabled=True)
         assert value is not None
         turns.append({"belief": current.belief.to_dict(), "plan": proposed, "information": value})
-        if turn == original.max_queries or value["net_gain"] <= value["decision_tolerance"]:
+        if turn == budget or value["net_gain"] <= value["decision_tolerance"]:
             break
         signal = rng.choices(range(len(original.channel[0])), original.channel[hidden_hypothesis])[
             0
         ]
-        observed_at = (
-            parse_rfc3339_datetime(current.belief.as_of, "as_of") + timedelta(seconds=1)
-        ).isoformat()
+        observed = parse_rfc3339_datetime(current.belief.as_of, "as_of")
+        try:
+            observed += timedelta(seconds=1)
+        except OverflowError:
+            pass  # Explicit event order remains valid at the maximum representable timestamp.
+        observed_at = observed.isoformat()
+        message_id, evidence_id = _message_ids(namespace, signal, current.belief)
         event = PreferenceObservation(
-            f"{original.problem_id}:message:{turn}",
+            message_id,
             "clarification",
             tuple(row[signal] for row in original.channel),
             observed_at,
@@ -277,7 +293,7 @@ def run_cirl_reference(
             "constructed-conditionally-independent-channel-v1",
             (
                 EvidenceReference(
-                    f"{original.problem_id}:signal:{turn}:{signal}",
+                    evidence_id,
                     EvidenceSourceKind.EXTERNAL_RECORD,
                 ),
             ),
@@ -326,6 +342,7 @@ def run_cirl_reference(
         "training_eligibility": "DEVELOPMENT",
         "problem_id": original.problem_id,
         "seed": seed,
+        "planner_seed": planner_seed,
         "mode": mode,
         "human_payoff": payoff,
         "robot_payoff": payoff,
@@ -339,3 +356,16 @@ def run_cirl_reference(
             (p - (i == hidden_hypothesis)) ** 2 for i, p in enumerate(current.belief.probabilities)
         ),
     }
+
+
+def _message_ids(namespace: str, signal: int, belief: PreferenceBelief) -> tuple[str, str]:
+    """Allocate bounded deterministic identities without rewriting any retained observation."""
+    used = {event.observation_id for event in belief.history}
+    used.update(ref.reference_id for event in belief.history for ref in event.evidence_refs)
+    index = 0
+    while True:
+        message = f"{namespace}:message:{index}"
+        evidence = f"{namespace}:signal:{index}:{signal}"
+        if message not in used and evidence not in used:
+            return message, evidence
+        index += 1

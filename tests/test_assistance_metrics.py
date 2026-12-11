@@ -66,6 +66,10 @@ def test_incomplete_vectors_and_unauthorized_shapes_do_not_become_favorable_zero
         with pytest.raises(ValueError):
             candidate_metrics(**(args | change))
     assert candidate_metrics(vectors=object(), eligibility=object()) is None
+    with pytest.raises(ValueError, match="inconsistent reward dimensions"):
+        candidate_metrics(
+            vectors=((1, 0), (1,)), eligibility=("eligible", "eligible"), enabled=True
+        )
     assert (
         selection_regret(
             utilities=object(),
@@ -93,3 +97,13 @@ def test_missing_reward_groups_keep_retained_weights_without_favorable_zero_scor
     assert result["set_score"] is None
     assert result["no_valid_candidate"] is True
     assert result["reward_missing"] == len(vectors)
+
+
+def test_numeric_conversion_never_precedes_declared_size_limits():
+    args = dict(vectors=(), eligibility=(), enabled=True)
+    with pytest.raises(ValueError, match="1..7"):
+        candidate_metrics(vectors=((object(),) * 8,), eligibility=("invalid",), enabled=True)
+    with pytest.raises(ValueError, match="256"):
+        candidate_metrics(**args, reference=((object(),),) * 257)
+    with pytest.raises(ValueError, match="256"):
+        candidate_metrics(**args, weights=((object(),),) * 257)

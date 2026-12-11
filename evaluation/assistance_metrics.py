@@ -108,10 +108,13 @@ def selection_regret(
 
 
 def _vector(value: object) -> tuple[float, ...]:
-    result = tuple(_reward(v) for v in _array(value, "reward vector"))
-    if not 1 <= len(result) <= 7:
-        raise ValueError("reward vector requires 1..7 dimensions")
-    return result
+    return tuple(_reward(v) for v in _bounded_array(value, "reward vector", 1, 7))
+
+
+def _bounded_array(value: Any, name: str, minimum: int, maximum: int) -> tuple:
+    if type(value) not in (list, tuple) or not minimum <= len(value) <= maximum:
+        raise ValueError(f"{name} requires {minimum}..{maximum} items")
+    return _array(value, name)
 
 
 def _front(vectors: tuple[tuple[float, ...], ...]) -> tuple[tuple[float, ...], ...]:
@@ -150,16 +153,19 @@ def candidate_metrics(
     if any(row is None and label == "eligible" for row, label in zip(rows, status)):
         raise ValueError("eligible candidates require complete reward vectors")
     ref = (
-        None if reference is None else tuple(_vector(row) for row in _array(reference, "reference"))
+        None
+        if reference is None
+        else tuple(_vector(row) for row in _bounded_array(reference, "reference", 0, 256))
     )
-    if ref is not None and len(ref) > 256:
-        raise ValueError("reference supports at most 256 vectors")
     widths = {len(row) for row in (*rows, *(ref or ())) if row is not None}
     if len(widths) > 1:
         raise ValueError("inconsistent reward dimensions")
     matrix = None
     if weights is not None:
-        matrix = tuple(_probabilities(w, "weight row") for w in _array(weights, "weights"))
+        matrix = tuple(
+            _probabilities(_bounded_array(w, "weight row", 1, 7), "weight row")
+            for w in _bounded_array(weights, "weights", 1, 256)
+        )
         matrix_widths = {len(w) for w in matrix}
         if (
             not 1 <= len(matrix) <= 256

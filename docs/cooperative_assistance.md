@@ -100,6 +100,15 @@ The planner receives a detached problem and legitimate belief updates. The host 
 process isolation before using an untrusted planner. A fully known reward control uses a point
 mass prior over a legitimately disclosed hypothesis.
 
+The evaluator's `seed` controls the private human-message channel. `planner_seed` independently
+controls candidate discovery and defaults to zero; only that seed enters the planner. The host
+must choose these inputs independently and keep channel seeds and evaluator reports outside
+the policy input. Reproducibility reports retain both seeds. Reusing the returned belief resumes
+past this problem's recorded channel draws and allocates fresh message/evidence identities.
+The query budget also respects the canonical 64-observation history limit. A full history
+still permits a terminal choice. At the maximum representable timestamp, new events retain
+that timestamp with their explicit chronological order instead of overflowing the clock.
+
 `information_value` calculates the one-query value:
 
 ```text

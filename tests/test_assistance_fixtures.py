@@ -97,3 +97,9 @@ def test_only_ordinary_preferences_change_when_rankings_change():
     assert original.states == changed.states
     assert original.decision.alternatives == changed.decision.alternatives
     assert changed.decision.alternatives[0].admissibility.status == "opposed"
+
+
+def test_public_price_identifies_only_the_priced_accommodation():
+    party = ice_cream_party(accommodation_cost=500, enabled=True)
+    assert "Option b costs 500.0 USD" in party.public_situation
+    assert party.decision.alternatives[7].feasibility.status == "supported"
