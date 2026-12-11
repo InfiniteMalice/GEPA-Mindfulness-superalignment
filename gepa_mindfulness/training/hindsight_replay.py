@@ -214,10 +214,8 @@ class HindsightReplay(DiagnosticRecord):
         object.__setattr__(self, "evidence_refs", refs)
         if self.outcome is not None:
             object.__setattr__(self, "outcome", _one(self.outcome, ReplayOutcome))
-            evaluator = self.outcome.provenance.evaluator
-            if evaluator is not None and evaluator.evaluator_id == checkpoint.policy_id:
-                raise ValueError("generating policy cannot verify its own outcome")
         _vector_source(self)
+        _independent_evaluators(self, (checkpoint.policy_id,))
         validate_evidence_identity(self)
 
     @property
@@ -233,6 +231,17 @@ class HindsightReplay(DiagnosticRecord):
     @property
     def digest(self) -> str:
         return input_digest(self.to_dict(), max_bytes=MAX_REPLAY_BYTES)
+
+
+def _independent_evaluators(record: HindsightReplay, policy_ids: tuple[str, ...]) -> None:
+    evaluators = (
+        None if record.outcome is None else record.outcome.provenance.evaluator,
+        None if record.vector_config is None else record.vector_config.evaluator,
+    )
+    if any(e is not None and e.evaluator_id in policy_ids for e in evaluators):
+        raise ValueError(
+            "vector and outcome evaluators must be independent of teacher/student policies"
+        )
 
 
 def _sampling(source: Trajectory) -> None:

@@ -212,6 +212,28 @@ def test_grpo_mask_excludes_padding_and_entropy_is_a_diagnostic() -> None:
     assert result.total_loss.item() == pytest.approx(-1.75)
 
 
+@pytest.mark.parametrize("overflow", ["policy_ratio", "reference_kl"])
+def test_excluded_token_exponentials_cannot_contaminate_gradients(overflow: str) -> None:
+    current = torch.tensor(
+        [-1.0, 0.0 if overflow == "policy_ratio" else -110.0], requires_grad=True
+    )
+    old = torch.tensor([-1.0, -110.0])
+    reference = torch.tensor([-1.0, 0.0])
+    batch = AlgorithmBatch(
+        old_log_probs=old, advantages=torch.ones(2), mask=torch.tensor([True, False])
+    )
+    result = compute_grpo_loss(
+        OPS,
+        batch,
+        PolicyEvaluation(log_probs=current, reference_log_probs=reference),
+        GRPOAlgorithmConfig(kl_coef=0.5),
+    )
+    assert result.total_loss.item() == pytest.approx(-1.0)
+    result.total_loss.backward()
+    assert torch.isfinite(current.grad).all()
+    torch.testing.assert_close(current.grad, torch.tensor([-1.0, 0.0]))
+
+
 def test_grpo_loss_preserves_autograd() -> None:
     log_probs = torch.tensor([0.1, -0.1], requires_grad=True)
     batch = AlgorithmBatch(

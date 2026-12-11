@@ -198,7 +198,18 @@ hybrid manifests have one aligned score record per replay, from one frozen check
 domain/window. Authentication checks the actual dataset file digest, exact token prefixes,
 source identities, chronology, fixed Constitution identity and shared group weights.
 Both the vector-proof evaluator and the outcome-envelope evaluator must be independent of
-the student. Different evaluator identities in the two records do not bypass that check.
+the generating teacher, look-ahead teacher and student. Replay construction rejects either
+evaluator matching the generating policy. Manifest validation additionally checks the student,
+and offline scoring checks both scored policies before host review. The look-ahead teacher
+must retain the generating policy identity. Different evaluator identities or a separate
+capture-service identity do not bypass these checks.
+Native replay validates retained response token IDs by decoding them with the capture
+convention. It does not re-encode response text: EOS removal and noncanonical tokenization
+make that round trip lossy. Prompt encoding must still match the original prompt IDs.
+Importance-ratio representability checks select generated tokens only. The shared clipped
+surrogate and GRPO reverse-KL formulas mask excluded positions before exponentiation, so
+unused context cannot introduce overflow gradients. Original behavior probabilities stay
+unchanged in replay and trajectory records.
 
 The host constructs the engine with its existing native backend and research reward provider,
 plus an explicit binding factory:

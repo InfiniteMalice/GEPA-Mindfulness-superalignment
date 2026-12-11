@@ -27,6 +27,7 @@ from .hindsight_replay import (
     ReplayCheckpoint,
     TokenScores,
     _domain_chronology,
+    _independent_evaluators,
     authenticate_replay_window,
 )
 from .hindsight_runtime import HindsightTrainingConfig
@@ -143,12 +144,7 @@ def _source_windows(captured: tuple[HindsightReplay, ...], cfg: HindsightTrainin
             raise ValueError("live replay requires complete verified-set VPO sources")
         if record.vector_config.constitution_digest != cfg.constitution_digest:
             raise ValueError("replay must preserve the operator-fixed constitution digest")
-        evaluators = (record.vector_config.evaluator, record.outcome.provenance.evaluator)
-        if any(
-            evaluator is not None and evaluator.evaluator_id == cfg.student_policy_id
-            for evaluator in evaluators
-        ):
-            raise ValueError("vector and outcome evaluators must be independent of the student")
+        _independent_evaluators(record, (cfg.student_policy_id,))
     length = cfg.lookahead_steps
     windows = tuple(
         tuple(rows) for _, rows in groupby(captured, key=lambda r: r.batch_index // length)

@@ -153,3 +153,13 @@ Regressions cover distinct outcome and vector evaluators, policy/reference/value
 and buffers, resume rollback, rejected configuration, exact optimizer/log target equality,
 zero-shaped logs, and unchanged scalar logging. The initial full-suite run was interrupted
 after 2,547 passes to apply the review fixes; it is not a completed validation run.
+
+## Pull-request review corrections
+
+PR #879 identified three additional boundaries. Shared replay validation now rejects vector
+or outcome evaluators matching the generating/future teacher or current student, including
+capture-service wrappers. Native replay compares decoded retained response tokens instead of
+requiring a lossy text re-encoding. Importance-ratio checks select generated positions only;
+the canonical clipped surrogate and GRPO reverse-KL mask context before exponentiation to
+prevent excluded overflow gradients. Regression tests cover each rejection/acceptance boundary,
+unchanged original probabilities, finite native gradients, and unchanged scalar PPO/GRPO cases.

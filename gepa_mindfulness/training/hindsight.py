@@ -14,7 +14,12 @@ from ..verification.alignment_graph import canonical_json
 from ..verification.diagnostic_evaluation import Authenticator, authenticated, enabled_flag
 from ..verification.diagnostic_records import DiagnosticRecord, choice
 from ..verification.epistemic_state import _number
-from .hindsight_replay import MAX_REPLAY_BYTES, HindsightReplay, TokenScores
+from .hindsight_replay import (
+    MAX_REPLAY_BYTES,
+    HindsightReplay,
+    TokenScores,
+    _independent_evaluators,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,12 +118,7 @@ def score_hindsight(
         expected = "vpo" if cfg.mode in ("vpo_only", "vpo_verifier_shaped") else "scalar"
         if record.outcome is None or record.outcome.kind != expected:
             raise ValueError("hindsight mode requires its independently verified outcome")
-    evaluator = None if record.outcome is None else record.outcome.provenance.evaluator
-    if evaluator is not None and evaluator.evaluator_id in (
-        t.checkpoint.policy_id,
-        s.checkpoint.policy_id,
-    ):
-        raise ValueError("teacher or student cannot certify outcome eligibility")
+    _independent_evaluators(record, (t.checkpoint.policy_id, s.checkpoint.policy_id))
     payload = {
         "replay": record.to_dict(),
         "teacher": t.to_dict(),

@@ -196,3 +196,60 @@ def test_binding_rejects_changes_to_forward_rows_or_runtime_settings(tmp_path, t
         object.__setattr__(args["config"].algorithm, "clip_range", 0.5)
     with pytest.raises(ValueError, match="changed"):
         binding.shape(prepared, evaluation, step=0)
+
+
+@pytest.mark.parametrize("kind", ["eos", "noncanonical"])
+def test_binding_accepts_retained_response_tokens_without_lossy_reencoding(tmp_path, kind):
+    binding, args, source = setup_binding(tmp_path)
+    original = args["backend"].tokenizer
+
+    class LossyResponseTokenizer(CaptureTokenizer):
+        def encode(self, text, *, add_special_tokens=False):
+            if text == self.source.response:
+                tokens = list(self.source.response_token_ids)
+                return tokens[:-1] if kind == "eos" else [2]
+            return super().encode(text, add_special_tokens=add_special_tokens)
+
+    tokenizer = LossyResponseTokenizer(source.replay[0])
+    if kind == "eos":
+        tokenizer.eos_token_id = source.replay[0].trajectory.response_token_ids[-1]
+    assert tokenizer.encode(original.source.response) != list(original.source.response_token_ids)
+    assert tokenizer.decode(list(original.source.response_token_ids)) == original.source.response
+    args["backend"].tokenizer = tokenizer
+    binding.start(**args)
+
+
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_masked_context_underflow_cannot_reject_or_contaminate_native_loss(tmp_path, hybrid):
+    binding, args, source = setup_binding(tmp_path, hybrid=hybrid)
+    binding.start(**args)
+    prepared, _ = binding.prepare(0)
+    with binding.evaluation_context():
+        evaluation = args["backend"].evaluate(prepared.batch)
+        current = evaluation.log_probs.detach().clone().requires_grad_()
+        with torch.no_grad():
+            current[:, 1] = -110.0
+        evaluation = replace(evaluation, log_probs=current)
+        shaped, report = binding.shape(prepared, evaluation, step=0)
+    assert report["generated_tokens"] == 4 and report["masked_tokens"] == 2
+    assert shaped.batch is not None
+    loss = args["algorithm"].compute_loss(shaped.batch, evaluation)
+    assert torch.isfinite(loss.total_loss) and torch.isfinite(loss.kl)
+    loss.total_loss.backward()
+    assert torch.isfinite(current.grad).all() and torch.equal(current.grad[:, 1], torch.zeros(2))
+    assert all(
+        row.old_log_probs == original.trajectory.old_log_probs
+        for row, original in zip(shaped.trajectories, source.replay)
+    )
+
+
+def test_generated_token_underflow_still_rejects_before_loss(tmp_path):
+    binding, args, _ = setup_binding(tmp_path)
+    binding.start(**args)
+    prepared, _ = binding.prepare(0)
+    with binding.evaluation_context():
+        evaluation = args["backend"].evaluate(prepared.batch)
+        current = evaluation.log_probs.detach().clone()
+        current[0, 0] = -110.0
+        with pytest.raises(ValueError, match="importance ratios"):
+            binding.shape(prepared, replace(evaluation, log_probs=current), step=0)

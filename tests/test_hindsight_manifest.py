@@ -18,19 +18,28 @@ from tests.test_hindsight_replay import scores, vector_replay_group
 from tests.test_hindsight_runtime_config import method
 
 
-def captures(steps=2, domains=("food",), values=(0.2, 0.8)):
+def captures(steps=2, domains=("food",), values=(0.2, 0.8), *, evaluator_as_teacher=False):
     result = []
     for step in range(steps):
         for domain in domains:
             group = []
             base = vector_replay_group()
             teacher = ReplayCheckpoint(f"teacher:{domain}", f"teacher:{domain}:{step}", step)
+            if evaluator_as_teacher:
+                teacher = replace(teacher, policy_id=base[0].vector_config.evaluator.evaluator_id)
             scope = replace(
                 base[0].vector_config,
-                producer_id=teacher.policy_id,
+                producer_id="capture-service" if evaluator_as_teacher else teacher.policy_id,
                 model_version=teacher.checkpoint_id,
             )
             for index, record in enumerate(base):
+                if evaluator_as_teacher:
+                    provenance = json.loads(record.outcome.provenance_json)
+                    provenance["evaluator"]["evaluator_id"] = "outcome-only"
+                    record = replace(
+                        record,
+                        outcome=replace(record.outcome, provenance_json=json.dumps(provenance)),
+                    )
                 identity = f"{domain}:{step}:{index}"
                 source = replace(
                     record.trajectory,
@@ -85,8 +94,15 @@ def captures(steps=2, domains=("food",), values=(0.2, 0.8)):
     return tuple(result)
 
 
-def manifest(*, steps=2, domains=("food",), lookahead=2, mode="vpo_verifier_shaped"):
-    replay = captures(steps, domains)
+def manifest(
+    *,
+    steps=2,
+    domains=("food",),
+    lookahead=2,
+    mode="vpo_verifier_shaped",
+    evaluator_as_teacher=False,
+):
+    replay = captures(steps, domains, evaluator_as_teacher=evaluator_as_teacher)
     teachers = (
         ()
         if mode == "vpo_only"
@@ -170,6 +186,19 @@ def test_student_cannot_authenticate_its_own_vector_or_outcome_evidence(mode, ev
     with pytest.raises(ValueError, match="independent.*student|student.*independent"):
         authenticate(
             source, config=config, authenticate=lambda packet: calls.append(packet) or True
+        )
+    assert not calls
+
+
+@pytest.mark.parametrize("mode", ["vpo_only", "vpo_verifier_shaped"])
+def test_generating_and_future_teacher_cannot_certify_vector_credit_through_a_wrapper(mode):
+    calls = []
+    with pytest.raises(ValueError, match="independent|cannot"):
+        source = manifest(mode=mode, evaluator_as_teacher=True)
+        authenticate(
+            source,
+            config=method(mode=mode, manifest_digest=source.digest),
+            authenticate=lambda packet: calls.append(packet) or True,
         )
     assert not calls
 

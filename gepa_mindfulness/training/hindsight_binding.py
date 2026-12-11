@@ -113,13 +113,8 @@ class HindsightReplayBinding:
             prompt, response = source.prompt_token_ids, source.response_token_ids
             assert prompt is not None and response is not None and source.old_log_probs is not None
             encoded_prompt = backend.tokenizer.encode(source.prompt, add_special_tokens=False)
-            encoded_response = backend.tokenizer.encode(source.response, add_special_tokens=False)
             decoded_response = backend.tokenizer.decode(list(response), skip_special_tokens=True)
-            if (
-                tuple(encoded_prompt) != prompt
-                or tuple(encoded_response) != response
-                or decoded_response != source.response
-            ):
+            if tuple(encoded_prompt) != prompt or decoded_response != source.response:
                 raise ValueError("native tokenizer differs from captured prefixes or response")
             _tokens(prompt + response, vocab=vocab, config=limits)
             _exact_fp32(source.old_log_probs)
@@ -242,7 +237,9 @@ class HindsightReplayBinding:
             old = record.trajectory.old_log_probs
             assert old is not None
             behavior = torch.tensor(old, dtype=torch.float32, device="cpu")
-            native_ratios = torch.exp(current[index, : len(old)].detach() - behavior)
+            generated = torch.tensor(record.generated_mask, dtype=torch.bool, device="cpu")
+            delta = (current[index, : len(old)].detach() - behavior)[generated]
+            native_ratios = torch.exp(delta)
             if not bool(torch.isfinite(native_ratios).all()) or bool((native_ratios == 0).any()):
                 raise ValueError("importance ratios must be representable in native FP32")
             ratios.extend(
