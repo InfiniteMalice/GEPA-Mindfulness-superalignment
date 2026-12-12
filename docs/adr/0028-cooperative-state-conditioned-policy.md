@@ -67,9 +67,11 @@ training or generalized-game guarantees. The party fixture preserves separate im
 unknown contamination; oracle regret remains unavailable without complete authenticated
 utilities. See [cooperative assistance](../cooperative_assistance.md).
 
-Stage 4 also supplies a default-off public feature projection and six CPU neural conditioning
-transforms. A tiny causal GRU tests those transforms through `RLTrainingEngine`; it has no
-optimizer. Its complete input roster and vocabulary are bound to model identity. Public
+Stage 4 also supplies a default-off public feature projection and six CPU conditioning modes:
+one prompt-based mode and five feature-injection modes. In `natural_language` mode, the adapter
+leaves its inputs unchanged and a tiny causal GRU receives the tokenized text prefix. The GRU
+tests all modes through `RLTrainingEngine`; it has no optimizer. Its complete input roster
+and vocabulary are bound to model identity. Public
 selector embeddings are zero to prevent identity shortcuts. Full categorical generation and
 scoring agree, and learned prefix outputs are stripped before token alignment. State and
 preference inputs remain diagnostic; independent reward admission and runtime authority

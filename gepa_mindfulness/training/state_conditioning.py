@@ -177,7 +177,7 @@ def _preference_features(belief: PreferenceBelief, samples: PreferenceSamples) -
         result[f"{dimension}.variance"] = fsum((v - mean) ** 2 for v in values) / len(values)
     probabilities = belief.probabilities
     result["posterior_entropy"] = (
-        -fsum(p * log(p) for p in probabilities if p > 0) / log(len(probabilities))
+        min(1.0, -fsum(p * log(p) for p in probabilities if p > 0) / log(len(probabilities)))
         if len(probabilities) > 1
         else 0.0
     )

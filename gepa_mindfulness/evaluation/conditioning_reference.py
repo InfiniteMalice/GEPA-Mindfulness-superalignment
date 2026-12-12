@@ -16,12 +16,16 @@ from torch import nn
 from ..participatory_agency.pcd_records import _one
 from ..participatory_agency.preference_beliefs import MAX_PREFERENCE_BYTES
 from ..participatory_agency.preference_records import _integer
-from ..training.backends.torch_conditioning import TorchConditioningAdapter
+from ..training.backends.torch_conditioning import (
+    MAX_CONDITIONING_ELEMENTS,
+    TorchConditioningAdapter,
+)
 from ..training.state_conditioning import ConditioningConfig, ConditioningFeatures
 from ..verification.diagnostic_evaluation import Authenticator, authenticated, input_digest
 
 _VERSION = "tiny-conditioned-gru-v1"
 _OPTIONS = tuple(f"option_{letter}" for letter in "abcdefgh")
+_MAX_OUTPUT_LOGITS = 2_097_152
 
 
 class LocalConditioningTokenizer:
@@ -202,6 +206,16 @@ class ConditionedCausalGRU(nn.Module):
                 raise ValueError("checkpoint feature bank and source identity must match")
         return super().load_state_dict(state_dict, strict=strict, assign=assign)
 
+    def _check_output_size(self, batch_size: int, token_count: int) -> None:
+        """Bound embedding, prefixed hidden states and scored logits before allocation."""
+        length = token_count + self.adapter.prefix_length
+        if length > self.conditioning.max_tokens:
+            raise ValueError("local reference exceeds the total token budget")
+        if batch_size * length * self.conditioning.hidden_size > MAX_CONDITIONING_ELEMENTS:
+            raise ValueError("local reference hidden element budget exceeded")
+        if batch_size * token_count * self.embedding.num_embeddings > _MAX_OUTPUT_LOGITS:
+            raise ValueError("local reference output budget exceeds 2097152 logits")
+
     def forward(
         self,
         input_ids: torch.Tensor,
@@ -221,8 +235,7 @@ class ConditionedCausalGRU(nn.Module):
             or bool((input_ids >= self.embedding.num_embeddings).any())
         ):
             raise ValueError("local reference requires bounded CPU integer token batches")
-        if input_ids.numel() * self.embedding.num_embeddings > 2_097_152:
-            raise ValueError("local reference output budget exceeds 2097152 logits")
+        self._check_output_size(input_ids.shape[0], input_ids.shape[1])
         if attention_mask is not None and (
             attention_mask.shape != input_ids.shape or not bool((attention_mask == 1).all())
         ):
@@ -263,11 +276,7 @@ class ConditionedCausalGRU(nn.Module):
         self.forward(input_ids, attention_mask=attention_mask)
         if any(tuple(row.tolist()) not in self._registered_prompts for row in input_ids):
             raise ValueError("generation requires an exact registered public prompt")
-        if (
-            input_ids.shape[1] + max_new_tokens + self.adapter.prefix_length
-            > self.conditioning.max_tokens
-        ):
-            raise ValueError("generation exceeds the total token budget")
+        self._check_output_size(input_ids.shape[0], input_ids.shape[1] + max_new_tokens)
         result = input_ids
         for _ in range(max_new_tokens):
             logits = self.forward(result).logits[:, -1]

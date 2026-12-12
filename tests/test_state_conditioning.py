@@ -121,6 +121,21 @@ def test_stakeholders_retain_separate_distributions_and_uncertainty():
     assert prepared().to_dict() == uncertain.to_dict()
 
 
+def test_uniform_five_hypothesis_entropy_stays_within_feature_bounds():
+    prior = belief()
+    prior = replace(
+        prior,
+        hypotheses=tuple(
+            replace(prior.hypotheses[0], hypothesis_id=f"hypothesis:{index}") for index in range(5)
+        ),
+        prior=(0.2,) * 5,
+    )
+    ctx, preferences = inputs(prior=prior)
+    config = ConditioningConfig(enabled=True, state_ids=("care",), stakeholders=("alice",))
+    result = prepare_conditioning(ctx, preferences, config=config, authenticate=lambda _: True)
+    assert dict(zip(result.names, result.values))["stakeholder.alice.posterior_entropy"] == 1.0
+
+
 @pytest.mark.parametrize(
     "changes",
     [

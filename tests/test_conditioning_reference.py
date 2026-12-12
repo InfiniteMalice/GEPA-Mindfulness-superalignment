@@ -9,7 +9,10 @@ import pytest
 import torch
 
 # Local
-from gepa_mindfulness.evaluation.conditioning_reference import create_conditioned_reference
+from gepa_mindfulness.evaluation.conditioning_reference import (
+    ConditionedCausalGRU,
+    create_conditioned_reference,
+)
 from gepa_mindfulness.training.backends import TorchPolicyBackend
 from gepa_mindfulness.training.engine import RLTrainingEngine
 from gepa_mindfulness.training.state_conditioning import CONDITIONING_MODES, ConditioningConfig
@@ -196,6 +199,48 @@ def test_output_budget_rejects_before_model_forward_allocation(monkeypatch):
     monkeypatch.setattr(bundle.model.embedding, "forward", forbidden)
     with pytest.raises(ValueError, match="output budget"):
         bundle.model(ids)
+
+
+@pytest.mark.parametrize("mode", ["film", "learned_tokens"])
+def test_hidden_budget_rejects_before_embedding_including_prefix(monkeypatch, mode):
+    config, rows = bank(mode)
+    config = replace(config, hidden_size=128, max_tokens=4096)
+    rows = tuple(replace(row, configuration=config) for row in rows)
+    bundle = create_conditioned_reference(rows, config=config, authenticate=lambda _: True)
+    prefix = bundle.model.adapter.prefix_length
+    tokens = 4096 if not prefix else 2048 - prefix + 1
+    batch = 32 if not prefix else 8
+    ids = torch.ones((batch, tokens), dtype=torch.long)
+    # A smaller valid batch still passes through the actual embedding and GRU.
+    assert bundle.model(ids[:1, :8]).logits.shape[:2] == (1, 8)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("embedding allocation preceded the hidden budget guard")
+
+    monkeypatch.setattr(bundle.model.embedding, "forward", forbidden)
+    with pytest.raises(ValueError, match="hidden.*budget"):
+        bundle.model(ids)
+
+
+@pytest.mark.parametrize("prompt_length", [2047, 2048])
+def test_generation_preflights_final_scoring_budget(monkeypatch, prompt_length):
+    config, rows = bank()
+    config = replace(config, max_tokens=4096)
+    rows = tuple(replace(row, configuration=config) for row in rows)
+    prompt = (1,) + (0,) * (prompt_length - 1)
+    model = ConditionedCausalGRU(config, rows, 1024, "test:" + "a" * 64, (prompt,))
+    inputs = torch.tensor([prompt])
+    if prompt_length == 2047:
+        generated = model.generate(inputs, max_new_tokens=1)
+        assert model(generated).logits.numel() == 2_097_152
+    else:
+
+        def forbidden(*args, **kwargs):
+            raise AssertionError("sampling preceded the final scoring budget guard")
+
+        monkeypatch.setattr(torch, "multinomial", forbidden)
+        with pytest.raises(ValueError, match="output.*budget"):
+            model.generate(inputs, max_new_tokens=1)
 
 
 @pytest.mark.parametrize("mode", CONDITIONING_MODES)
