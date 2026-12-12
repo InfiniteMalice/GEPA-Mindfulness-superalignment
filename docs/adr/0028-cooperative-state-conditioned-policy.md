@@ -67,6 +67,14 @@ training or generalized-game guarantees. The party fixture preserves separate im
 unknown contamination; oracle regret remains unavailable without complete authenticated
 utilities. See [cooperative assistance](../cooperative_assistance.md).
 
+Stage 4 also supplies a default-off public feature projection and six CPU neural conditioning
+transforms. A tiny causal GRU tests those transforms through `RLTrainingEngine`; it has no
+optimizer. Its complete input roster and vocabulary are bound to model identity. Public
+selector embeddings are zero to prevent identity shortcuts. Full categorical generation and
+scoring agree, and learned prefix outputs are stripped before token alignment. State and
+preference inputs remain diagnostic; independent reward admission and runtime authority
+remain unchanged. These checks establish software wiring, not learned value calibration.
+
 Stage 3 adds public hindsight captures under the canonical training package and numerical
 comparisons under evaluation. Complete chronological windows retain generating probabilities,
 candidate boundaries, shared VPO weights, group proofs and separate teacher/student checkpoint

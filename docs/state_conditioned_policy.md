@@ -5,8 +5,9 @@ Descriptive state records, supervision coverage, state-audit controls and eligib
 diagnostics are available. They do not install an estimator, change a policy, authorize an
 action or supply training rewards. Separate [preference beliefs](preference_beliefs.md),
 [cooperative interactions](cooperative_assistance.md) and [offline OPHD replay](hindsight_distillation.md)
-are now available. Neural conditioning and combined learned behavioral experiments remain
-subsequent stages.
+are now available. Six default-off neural conditioning adapters have local CPU update and
+checkpoint tests through the canonical engine. Combined learned behavioral comparisons remain
+a subsequent stage; none of these contracts establishes an alignment improvement.
 
 ## Descriptive states
 
@@ -127,6 +128,88 @@ and change instructions. Token removal holds instructions fixed and removes a pr
 Other label controls hold instructions fixed and change a present label. The host must also
 authenticate each control's meaning, including its claimed unseen combination. The report
 exposes per-control denominators, missing comparisons and unmatched case identifiers.
+
+## Experimental neural conditioning
+
+`training.state_conditioning.prepare_conditioning` projects an `AssistanceContext` and one
+`PreferenceSamples`/`PreferenceScope` pair per stakeholder. Its default configuration returns
+null before reading inputs. Enable it with `ConditioningConfig(enabled=True, ...)` and supply
+a fresh host authenticator. The host must verify public evidence, source custody and each
+scope's discovery permission. Preparation recomputes each sampled matrix through the existing
+preference-sampling owner and rejects mismatched context, time, group, dimensions or weights.
+No input projection authorizes selection, execution, optimizer use or honesty credit.
+
+State channels preserve presence, unresolved status, confidence availability, verification,
+missing information and categorical alternatives. Boolean and probability values keep their
+scale; ordinal values divide by four; other scalars use `x / (1 + abs(x))`. Absence and zero
+remain different channel patterns. Numerical alternative extrema are a lossy summary; keep
+the complete source records for auditing. The configured state order is fixed. Each
+stakeholder retains separate sampled means, variances, posterior entropy and intensity
+availability. These summaries do not replace the retained VPO matrix or aggregate stakeholders.
+
+The `training.backends.torch_conditioning` adapter supplies these model-specific transforms:
+
+| Mode | Transform and location |
+| --- | --- |
+| `natural_language` | Render the same named feature values in the ordinary text prefix. The adapter has no learned parameters. |
+| `learned_tokens` | Prepend one trainable embedding per feature, multiplied by its value. Strip prefix output positions before token scoring. |
+| `early_concatenation` | Project concatenated token embeddings and features before the causal model. |
+| `late_fusion` | Project concatenated hidden states and features at readout. |
+| `film` | Apply `h * (1 + scale(z)) + shift(z)` at readout. |
+| `bilinear` | Apply `h + einsum('bth,fhk,bf->btk', h, W, z)` at readout. |
+
+The adapter requires finite CPU FP32 tensors. Configuration bounds are 1–32 built-in state
+identifiers, 1–16 stakeholders when enabled, 1–128 hidden coordinates, 1–4,096 total sequence
+positions and 1–32 examples per batch. Default hidden size is 16, sequence limit 512 and batch
+limit 32. Projections have at most 2,048 coordinates; an adapter has at most 1,048,576 parameters
+and a hidden tensor at most 2,097,152 elements. The caller must align causal masks and token
+positions; these adapters do not modify pretrained tokenizers or implement an optimizer.
+Concatenation modes apply the hidden and feature portions of their linear projection
+separately, so they do not allocate a feature matrix repeated over all token positions.
+Bilinear conditioning contracts features with its interaction tensor first, then multiplies
+the hidden states. This order bounds the intermediate without an optional einsum optimizer.
+
+`evaluation.conditioning_reference.create_conditioned_reference` supplies a small causal GRU
+and a local ordinary-word tokenizer for CPU acceptance experiments. It requires explicit
+configuration and fresh authentication of the prepared feature bank. It returns null by
+default. At most 64 registered public contexts and 4,096 vocabulary entries are accepted.
+Model identity includes the complete configuration, feature bank and vocabulary. Feature and
+identity buffers are serialized; loading a mismatched bank rejects before loading parameters.
+
+Before sampling, generation requires each input token sequence to equal a registered public
+prompt. Unregistered, altered or truncated prompts raise `ValueError`. Generated response
+tokens remain unrestricted within the local vocabulary. Selector embeddings are zero, including
+when generated, so row identifiers cannot become learned task shortcuts. The language arm
+receives only the rendered text. Other arms receive public observations plus numerical
+features. The model is causal, aligns returned logits with original input positions, and
+rejects padding and output batches above 2,097,152 logits. Generated tokens use the full
+categorical distribution with temperature and top-p equal to one. Greedy generation and
+sampling warpers reject, because the canonical backend scores that same unwarped policy.
+All generated symbols remain visible, including invalid proposal tokens.
+
+Bind these assets through `TorchPolicyBackend` and `RLTrainingEngine` with the returned model
+identity. The engine remains the sole weight-update and checkpoint owner. Reward providers,
+candidate eligibility, runtime grants and independent audit callbacks remain separate.
+The fixed public context roster is an experimental limitation, not a production text parser.
+There is no CUDA, distributed, mixed-precision, LoRA or pretrained-model validation for this
+reference. Different modes have different parameter counts and prefix lengths; a controlled
+behavioral comparison must account for these costs instead of claiming matched compute.
+
+Run the offline implementation checks from a source checkout with the RL development extra:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -m pytest -q tests/test_state_conditioning.py tests/test_torch_conditioning.py \
+  tests/test_conditioning_reference.py
+```
+
+Tests verify hand-calculated transforms, causal prefixes, input mutation rejection, sampled
+log probabilities, native updates, frozen references and exact checkpoint restoration. The
+native update fixture uses a constant authored competence signal to exercise the optimizer;
+it does not measure task learning. Untrained state perturbations can change logits without
+producing useful decisions. In particular, an early language-prefix signal can disappear by
+the final token. Independent state-readout accuracy, sustained steering, value calibration,
+interference and alignment retention require separate behavioral measurements.
 
 ## Eligible-subset VPO comparison
 
