@@ -25,11 +25,16 @@ from typing import BinaryIO, Iterator, Literal, Protocol, cast
 from gepa_mindfulness.training._windows_file_lock import windows_byte_lock
 from gepa_mindfulness.training.policy_versions import PolicyVersion
 from gepa_mindfulness.training.trajectory import Trajectory
+from gepa_mindfulness.verification.alignment_graph import bounded_text, validate_digest
+from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord
+from gepa_mindfulness.verification.epistemic_state import _array, _number
 
 LOG_SCHEMA_VERSION = 1
 RESEARCH_METRIC_SCHEMA_VERSION = 3
 ACTIONOPD_METRIC_SCHEMA_VERSION = 4
 VPO_METRIC_SCHEMA_VERSION = 5
+HINDSIGHT_METRIC_SCHEMA_VERSION = 6
+HINDSIGHT_TRAJECTORY_SCHEMA_VERSION = 2
 SST_METRIC_SCHEMA_VERSION = 2
 MetricScope = Literal["aggregate", "group", "response"]
 
@@ -102,6 +107,18 @@ _ACTIONOPD_METRIC_NAMES = frozenset(
     }
 )
 _VPO_METRIC_NAMES = frozenset({"research_verified_set_raw", "research_verified_set_weighted"})
+HINDSIGHT_METRIC_FIELDS = (
+    "generated_tokens",
+    "masked_tokens",
+    "new_rollouts",
+    "optimizer_steps",
+    "ratio_clipping_frequency",
+    "effective_sample_size",
+    "verification_seconds",
+    "scoring_seconds",
+    "optimizer_seconds",
+)
+_HINDSIGHT_METRIC_NAMES = frozenset(f"hindsight_{name}" for name in HINDSIGHT_METRIC_FIELDS)
 _RUN_MANIFEST_FIELDS = frozenset(
     {
         "actor_backend",
@@ -196,7 +213,9 @@ _TRAJECTORY_PAYLOAD_REQUIRED_FIELDS = frozenset(
         "value_predictions",
     }
 )
-_TRAJECTORY_PAYLOAD_OPTIONAL_FIELDS = frozenset({"adapter_sha256", "evidence_references"})
+_TRAJECTORY_PAYLOAD_OPTIONAL_FIELDS = frozenset(
+    {"adapter_sha256", "evidence_references", "reward_component_provenance"}
+)
 
 
 @dataclass
@@ -319,9 +338,11 @@ class MetricRecord:
             RESEARCH_METRIC_SCHEMA_VERSION,
             ACTIONOPD_METRIC_SCHEMA_VERSION,
             VPO_METRIC_SCHEMA_VERSION,
+            HINDSIGHT_METRIC_SCHEMA_VERSION,
         ):
             raise ValueError(
-                "metric schema_version must be 1, 2 (SST), 3 (credit), 4 (decisions) or 5 (sets)"
+                "metric schema_version must be 1, 2 (SST), 3 (credit), 4 (decisions), "
+                "5 (sets) or 6 (hindsight)"
             )
         if not isinstance(self.metrics, Mapping) or not self.metrics:
             raise ValueError("metrics must be a non-empty mapping")
@@ -346,6 +367,10 @@ class MetricRecord:
             ):
                 raise ValueError("metric schema_version 5 requires verified set diagnostics")
             allowed = allowed | _RESEARCH_METRIC_NAMES | _ACTIONOPD_METRIC_NAMES | _VPO_METRIC_NAMES
+        if self.schema_version == HINDSIGHT_METRIC_SCHEMA_VERSION:
+            if not _HINDSIGHT_METRIC_NAMES.issubset(self.metrics):
+                raise ValueError("metric schema_version 6 requires complete hindsight diagnostics")
+            allowed = allowed | _HINDSIGHT_METRIC_NAMES
         metrics: dict[str, float] = {}
         for name, value in self.metrics.items():
             _required_string(name, "metric name")
@@ -384,6 +409,28 @@ class MetricRecord:
         return cls(**dict(payload))
 
 
+@dataclass(frozen=True, slots=True)
+class HindsightTrajectorySource(DiagnosticRecord):
+    """Inert source mapping for logged targets; it cannot restore optimizer admission."""
+
+    replay_id: str
+    replay_digest: str
+    manifest_digest: str
+    generated_mask: tuple[bool, ...]
+    verified_advantage: float
+    schema_version = "hindsight-trajectory-source-v1"
+
+    def __post_init__(self) -> None:
+        bounded_text(self.replay_id, "replay_id")
+        validate_digest(self.replay_digest, "replay_digest")
+        validate_digest(self.manifest_digest, "manifest_digest")
+        mask = tuple(_array(self.generated_mask, "generated_mask"))
+        if not mask or any(type(value) is not bool for value in mask) or not any(mask):
+            raise ValueError("hindsight source requires a nonempty exact generated-token mask")
+        object.__setattr__(self, "generated_mask", mask)
+        _number(self.verified_advantage, "verified_advantage")
+
+
 @dataclass(frozen=True)
 class TrajectoryRecord:
     """One trajectory plus run, backend, learner, and policy identity."""
@@ -398,6 +445,7 @@ class TrajectoryRecord:
     policy_version: str
     trajectory: Trajectory
     schema_version: int = LOG_SCHEMA_VERSION
+    hindsight_source: HindsightTrajectorySource | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -420,12 +468,29 @@ class TrajectoryRecord:
             and self.trajectory.policy_version != self.policy_version
         ):
             raise ValueError("trajectory policy_version must match the record policy_version")
-        if self.schema_version != LOG_SCHEMA_VERSION:
-            raise ValueError(f"trajectory schema_version must be {LOG_SCHEMA_VERSION}")
+        expected = LOG_SCHEMA_VERSION
+        if self.hindsight_source is not None:
+            expected = HINDSIGHT_TRAJECTORY_SCHEMA_VERSION
+            if type(self.hindsight_source) is not HindsightTrajectorySource:
+                raise ValueError("typed hindsight source required")
+            self.hindsight_source.__post_init__()
+            mask = self.hindsight_source.generated_mask
+            targets = self.trajectory.advantage
+            tokens = self.trajectory.response_token_ids
+            if (
+                targets is None
+                or tokens is None
+                or len(targets) != len(mask)
+                or len(tokens) != len(mask)
+                or any(value != 0 for value, generated in zip(targets, mask) if not generated)
+            ):
+                raise ValueError("hindsight targets must match the source token mask")
+        if type(self.schema_version) is not int or self.schema_version != expected:
+            raise ValueError(f"trajectory schema_version must be {expected}")
         _validate_json_value(self.trajectory.to_dict(), "trajectory")
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        payload: dict[str, object] = {
             "actor_backend": self.actor_backend,
             "backend": self.backend,
             "global_step": self.global_step,
@@ -437,12 +502,24 @@ class TrajectoryRecord:
             "timestamp": self.timestamp,
             "trajectory": self.trajectory.to_dict(),
         }
+        if self.hindsight_source is not None:
+            payload["hindsight_source"] = self.hindsight_source.to_dict()
+        return payload
 
     @classmethod
     def from_mapping(cls, payload: object) -> "TrajectoryRecord":
-        if not isinstance(payload, Mapping) or set(payload) != _TRAJECTORY_FIELDS:
+        if not isinstance(payload, Mapping):
+            raise ValueError("trajectory record must be a mapping")
+        expected = _TRAJECTORY_FIELDS
+        if payload.get("schema_version") == HINDSIGHT_TRAJECTORY_SCHEMA_VERSION:
+            expected = expected | {"hindsight_source"}
+        if set(payload) != expected:
             raise ValueError("trajectory record fields are missing or unrecognized")
         values = dict(payload)
+        if "hindsight_source" in values:
+            values["hindsight_source"] = HindsightTrajectorySource.from_dict(
+                values["hindsight_source"]
+            )
         trajectory_payload = values["trajectory"]
         if not isinstance(trajectory_payload, Mapping) or (
             not _TRAJECTORY_PAYLOAD_REQUIRED_FIELDS.issubset(trajectory_payload)

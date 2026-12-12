@@ -19,6 +19,7 @@ from difflib import SequenceMatcher
 from enum import Enum
 from importlib import import_module, metadata
 from pathlib import Path
+from time import perf_counter
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal, Protocol, cast
 
@@ -60,6 +61,9 @@ if TYPE_CHECKING:
     from .actionopd_runtime import ActionOPDConfig
     from .backends.base import BackendCheckpointResult, TokenizerLike
     from .checkpointing import RankRNGState
+    from .hindsight_binding import HindsightReplayBinding
+    from .hindsight_manifest import HindsightTrainingManifest
+    from .run_logging import HindsightTrajectorySource
 
 EngineMode = Literal["train", "resume", "collect", "evaluate"]
 
@@ -468,6 +472,7 @@ class RLTrainingEngine:
         logger_factory: LoggerFactory | None = None,
         actor_factory: ActorFactory | None = None,
         publisher_factory: PublisherFactory | None = None,
+        replay_factory: Callable[[RLRunConfig], HindsightReplayBinding] | None = None,
     ) -> None:
         if not isinstance(config, RLRunConfig):
             raise TypeError("config must be an RLRunConfig")
@@ -485,6 +490,12 @@ class RLTrainingEngine:
                 "runtime.backend='mojo-vulkan-llamacpp' requires an actor and adapter publisher"
             )
         self.config = config
+        if config.hindsight is not None and config.hindsight.enabled:
+            if replay_factory is None:
+                raise ValueError("hindsight training requires an explicit host replay binding")
+            if batch_preparer_factory is not None:
+                raise ValueError("hindsight replay requires its native batch preparation")
+        self.replay_factory = replay_factory
         self.capability_provider = capability_provider or SystemCapabilityProvider()
         self.backend_factory = backend_factory or _default_backend_factory
         self.algorithm_factory = algorithm_factory or _default_algorithm_factory
@@ -527,6 +538,12 @@ class RLTrainingEngine:
         checkpoint: Path | None = None,
         max_steps: int | None = None,
     ) -> EngineResult:
+        if (
+            self.config.hindsight is not None
+            and self.config.hindsight.enabled
+            and mode not in {"train", "resume"}
+        ):
+            raise ValueError("hindsight replay supports only train and resume")
         step_budget = self._step_budget(max_steps)
         sample_count = (
             self.config.algorithm.group_size if self.config.algorithm.name == "grpo" else 1
@@ -814,6 +831,32 @@ class RLTrainingEngine:
                     if self._default_logger
                     else cast(LoggerFactory, self.logger_factory)(self.config)
                 )
+            replay_binding = None
+            if self.config.hindsight is not None and self.config.hindsight.enabled:
+                from .algorithms.grpo import GRPOAlgorithm
+                from .backends.torch_policy import TorchPolicyBackend
+                from .hindsight_binding import HindsightReplayBinding
+
+                assert self.replay_factory is not None
+                replay_binding = self.replay_factory(self.config)
+                if type(replay_binding) is not HindsightReplayBinding:
+                    raise ValueError("hindsight requires the native live replay binding")
+                replay_binding.start(
+                    config=self.config,
+                    backend=cast(TorchPolicyBackend, backend),
+                    algorithm=cast(GRPOAlgorithm, algorithm),
+                    provider=cast(ResearchRewardProvider, reward_provider),
+                    dataset_digest=snapshot.sha256,
+                    start_step=global_step,
+                    target_step=target_step,
+                )
+                if any(
+                    not callable(getattr(logger, name, None))
+                    for name in ("hindsight", "hindsight_trajectories")
+                ):
+                    raise ValueError(
+                        "hindsight replay requires persistent replay metrics and targets"
+                    )
             resume_initializing = False
             logger.start(mode, global_step, resume_parent, detected)
             checksum_before = _parameter_checksum(backend)
@@ -915,6 +958,7 @@ class RLTrainingEngine:
                     target_step=target_step,
                     batch_cursor=batch_cursor,
                     rollout_cursor=rollout_cursor,
+                    replay_binding=replay_binding,
                 )
             checksum_after = _parameter_checksum(backend)
             policy_checksum_after = _policy_parameter_checksum(backend)
@@ -974,12 +1018,17 @@ class RLTrainingEngine:
         target_step: int,
         batch_cursor: int,
         rollout_cursor: int,
+        replay_binding: HindsightReplayBinding | None = None,
     ) -> tuple[int, int, tuple[Trajectory, ...], object | None, dict[str, object]]:
+        initial_step = global_step
+        last_saved_step = global_step
+        completed_cursors = (batch_cursor, rollout_cursor)
         trajectory_count = 0
         next_parent = parent_checkpoint
         latest_checkpoint: object | None = None
         all_trajectories: list[Trajectory] = []
         artifacts: dict[str, object] = {}
+        replay_reports: list[dict[str, object]] = []
         batches = tuple(_chunks(requests, self.config.algorithm.batch_size))
         skipped_optimizer_retries = 0
         while global_step < target_step:
@@ -990,62 +1039,76 @@ class RLTrainingEngine:
             window_limit = len(batches) * accumulation_steps
             step_losses: list[object] = []
             step_evaluations: list[PolicyEvaluation] = []
+            rewards: tuple[object, ...]
             while accumulated < accumulation_steps and attempts < window_limit:
                 request_batch = batches[batch_cursor % len(batches)]
                 batch_cursor += 1
                 attempts += 1
-                selected = self._rollout_requests(
-                    request_batch,
-                    global_step,
-                    rollout_index=rollout_cursor,
-                    actor_manifest=(None if hybrid_state is None else hybrid_state.actor_manifest),
-                )
-                rollout_cursor += 1
-                trajectories = tuple(generation_backend.generate(selected))
-                if hybrid_state is not None:
-                    _validate_hybrid_rollout_output(
+                if replay_binding is not None:
+                    verification_start = perf_counter()
+                    prepared, rewards = replay_binding.prepare(global_step)
+                    verification_seconds = perf_counter() - verification_start
+                    scored = prepared.trajectories
+                    rollout_cursor += 1
+                else:
+                    selected = self._rollout_requests(
+                        request_batch,
+                        global_step,
+                        rollout_index=rollout_cursor,
+                        actor_manifest=(
+                            None if hybrid_state is None else hybrid_state.actor_manifest
+                        ),
+                    )
+                    rollout_cursor += 1
+                    trajectories = tuple(generation_backend.generate(selected))
+                    if hybrid_state is not None:
+                        _validate_hybrid_rollout_output(
+                            self.config,
+                            selected,
+                            trajectories,
+                            hybrid_state,
+                        )
+                        generation_backend.capabilities().require({Capability.SUPPORTS_GENERATION})
+                    else:
+                        _validate_rollout_output(self.config, selected, trajectories)
+                    if self.config.actionopd is not None and self.config.actionopd.enabled:
+                        from .actionopd_runtime import capture_actionopd_sources
+
+                        trajectories = capture_actionopd_sources(
+                            self.config.actionopd, reward_provider, selected, trajectories
+                        )
+                    decisions = _hybrid_staleness_decisions(
                         self.config,
-                        selected,
                         trajectories,
                         hybrid_state,
                     )
-                    generation_backend.capabilities().require({Capability.SUPPORTS_GENERATION})
-                else:
-                    _validate_rollout_output(self.config, selected, trajectories)
-                if self.config.actionopd is not None and self.config.actionopd.enabled:
-                    from .actionopd_runtime import capture_actionopd_sources
-
-                    trajectories = capture_actionopd_sources(
-                        self.config.actionopd, reward_provider, selected, trajectories
+                    _log_staleness(
+                        logger,
+                        decisions,
+                        global_step=global_step,
+                        rollout_index=rollout_cursor - 1,
                     )
-                decisions = _hybrid_staleness_decisions(
-                    self.config,
-                    trajectories,
-                    hybrid_state,
-                )
-                _log_staleness(
-                    logger,
-                    decisions,
-                    global_step=global_step,
-                    rollout_index=rollout_cursor - 1,
-                )
-                rejected = next((item for item in decisions if not item.accepted), None)
-                if rejected is not None:
-                    raise ValueError(f"stale actor policy rejected: {rejected.reason}")
-                scored, rewards = self._score(
-                    trajectories,
-                    reward_provider,
-                    research_policy=self.config.research_credit,
-                    actionopd_config=self.config.actionopd,
-                    weights=(
-                        None if hybrid_state is None else tuple(item.weight for item in decisions)
-                    ),
-                )
-                prepared = _as_prepared(
-                    batch_preparer.prepare(scored, rewards, algorithm),
-                    scored,
-                )
-                logger.trajectories(scored, global_step)
+                    rejected = next((item for item in decisions if not item.accepted), None)
+                    if rejected is not None:
+                        raise ValueError(f"stale actor policy rejected: {rejected.reason}")
+                    scored, rewards = self._score(
+                        trajectories,
+                        reward_provider,
+                        research_policy=self.config.research_credit,
+                        actionopd_config=self.config.actionopd,
+                        weights=(
+                            None
+                            if hybrid_state is None
+                            else tuple(item.weight for item in decisions)
+                        ),
+                    )
+                    prepared = _as_prepared(
+                        batch_preparer.prepare(scored, rewards, algorithm),
+                        scored,
+                    )
+                if replay_binding is None:
+                    logger.trajectories(scored, global_step)
+                    all_trajectories.extend(scored)
                 logger.metrics(rewards, global_step)
                 _log_group_metrics(
                     logger,
@@ -1054,8 +1117,14 @@ class RLTrainingEngine:
                     rollout_index=rollout_cursor - 1,
                 )
                 trajectory_count += len(scored)
-                all_trajectories.extend(scored)
                 batch_available = prepared.batch is not None
+                if replay_binding is not None and not batch_available:
+                    getattr(logger, "hindsight_trajectories")(
+                        prepared.trajectories, global_step, replay_binding.manifest
+                    )
+                    all_trajectories.extend(prepared.trajectories)
+                    artifacts["hindsight_stop_reason"] = "zero_verified_advantage"
+                    break
                 if not _batch_available_on_all_ranks(
                     backend,
                     batch_available,
@@ -1065,8 +1134,29 @@ class RLTrainingEngine:
                 if prepared.batch is None:  # pragma: no cover - agreement preserves local truth
                     raise RuntimeError("distributed batch agreement returned inconsistent evidence")
                 sync = accumulated + 1 == accumulation_steps
-                with _gradient_sync_context(backend, sync):
+                replay_context = (
+                    nullcontext() if replay_binding is None else replay_binding.evaluation_context()
+                )
+                with _gradient_sync_context(backend, sync), replay_context:
+                    scoring_start = perf_counter() if replay_binding is not None else 0.0
                     evaluation = backend.evaluate(prepared.batch)
+                    if replay_binding is not None:
+                        prepared, replay_report = replay_binding.shape(
+                            prepared, evaluation, step=global_step
+                        )
+                        replay_report["scoring_seconds"] = perf_counter() - scoring_start
+                        getattr(logger, "hindsight_trajectories")(
+                            prepared.trajectories, global_step, replay_binding.manifest
+                        )
+                        all_trajectories.extend(prepared.trajectories)
+                        replay_report["verification_seconds"] = verification_seconds
+                        replay_report["optimizer_seconds"] = 0.0
+                        replay_reports.append(replay_report)
+                        if prepared.batch is None:
+                            artifacts["hindsight_stop_reason"] = "zero_shaped_advantage"
+                            getattr(logger, "hindsight")(replay_report, global_step)
+                            break
+                    assert prepared.batch is not None
                     loss = algorithm.compute_loss(prepared.batch, evaluation)
                     total_loss = getattr(loss, "total_loss", loss)
                     scaled_loss = total_loss / accumulation_steps
@@ -1082,12 +1172,17 @@ class RLTrainingEngine:
                 raise ValueError(
                     "hybrid optimizer step requires policy checksum evidence before update"
                 )
+            optimizer_start = perf_counter() if replay_binding is not None else 0.0
             step_result = backend.optimizer_step()
+            if replay_binding is not None:
+                replay_reports[-1]["optimizer_seconds"] = perf_counter() - optimizer_start
             updated = getattr(step_result, "updated", True)
             if not isinstance(updated, bool):
                 raise ValueError("backend optimizer updated evidence must be a boolean")
             if not updated:
                 backend.zero_grad()
+                if replay_binding is not None:
+                    raise RuntimeError("native replay optimizer skipped its chronological update")
                 skipped_optimizer_retries += 1
                 if skipped_optimizer_retries > _MAX_SKIPPED_OPTIMIZER_RETRIES:
                     raise RuntimeError(
@@ -1106,6 +1201,10 @@ class RLTrainingEngine:
             if actual_step != expected_step:
                 raise ValueError("backend optimizer step does not match engine global step")
             global_step = expected_step
+            completed_cursors = (batch_cursor, rollout_cursor)
+            if replay_binding is not None:
+                replay_reports[-1]["optimizer_steps"] = 1
+                getattr(logger, "hindsight")(replay_reports[-1], global_step)
             _log_training_step(
                 logger,
                 losses=tuple(step_losses),
@@ -1136,6 +1235,7 @@ class RLTrainingEngine:
                         global_step,
                     )
                 latest_checkpoint = saved
+                last_saved_step = global_step
                 if hybrid_state is not None:
                     assert saved_checkpoint_id is not None
                     next_parent = saved_checkpoint_id
@@ -1156,6 +1256,21 @@ class RLTrainingEngine:
                     hybrid_state.learner_version = published.policy_version
                 else:
                     next_parent = getattr(saved, "checkpoint_id", next_parent)
+        if (
+            replay_binding is not None
+            and "hindsight_stop_reason" in artifacts
+            and global_step > initial_step
+            and last_saved_step != global_step
+        ):
+            _configure_checkpoint_state(
+                checkpoint,
+                algorithm,
+                batch_cursor=completed_cursors[0],
+                rollout_cursor=completed_cursors[1],
+            )
+            latest_checkpoint = checkpoint.save(global_step, next_parent)
+        if replay_binding is not None:
+            artifacts["hindsight_batches"] = tuple(replay_reports)
         return (
             global_step,
             trajectory_count,
@@ -2919,9 +3034,53 @@ class _JSONLRunLogger:
         self.sink.start_run(manifest)
 
     def trajectories(self, values: tuple[Trajectory, ...], global_step: int) -> None:
+        self._write_trajectories(values, global_step)
+
+    def hindsight_trajectories(
+        self,
+        values: tuple[Trajectory, ...],
+        global_step: int,
+        manifest: HindsightTrainingManifest,
+    ) -> None:
+        """Persist effective targets separately from source advantages and public capture IDs."""
+        from .hindsight_manifest import HindsightTrainingManifest
+        from .run_logging import HindsightTrajectorySource
+
+        if type(manifest) is not HindsightTrainingManifest:
+            raise ValueError("hindsight trajectory logging requires its source manifest")
+        captured = tuple(r for r in manifest.replay if r.batch_index == global_step)
+        if tuple(r.trajectory.trajectory_id for r in captured) != tuple(
+            row.trajectory_id for row in values
+        ):
+            raise ValueError("logged hindsight targets must match the source batch identities")
+        sources = {}
+        digest = manifest.digest
+        for record in captured:
+            if record.outcome is None:
+                raise ValueError("logged hindsight targets require a verified outcome")
+            sources[record.trajectory.trajectory_id] = HindsightTrajectorySource(
+                record.replay_id,
+                record.digest,
+                digest,
+                record.generated_mask,
+                record.outcome.advantage,
+            )
+        self._write_trajectories(values, global_step, sources=sources)
+
+    def _write_trajectories(
+        self,
+        values: tuple[Trajectory, ...],
+        global_step: int,
+        *,
+        sources: Mapping[str, HindsightTrajectorySource] | None = None,
+    ) -> None:
         from datetime import datetime, timezone
 
-        from .run_logging import TrajectoryRecord
+        from .run_logging import (
+            HINDSIGHT_TRAJECTORY_SCHEMA_VERSION,
+            LOG_SCHEMA_VERSION,
+            TrajectoryRecord,
+        )
 
         timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         for index, trajectory in enumerate(values):
@@ -2940,6 +3099,10 @@ class _JSONLRunLogger:
                 learner_backend=self.learner_backend,
                 policy_version=policy_version,
                 trajectory=trajectory,
+                schema_version=(
+                    LOG_SCHEMA_VERSION if sources is None else HINDSIGHT_TRAJECTORY_SCHEMA_VERSION
+                ),
+                hindsight_source=(None if sources is None else sources[trajectory.trajectory_id]),
             )
             self.sink.log_trajectory(record)
 
@@ -3074,6 +3237,36 @@ class _JSONLRunLogger:
                     metrics=response_metrics,
                 )
             )
+
+    def hindsight(self, report: Mapping[str, object], global_step: int) -> None:
+        """Persist native replay denominators and off-policy statistics in the closed schema."""
+        from datetime import datetime, timezone
+
+        from .run_logging import (
+            HINDSIGHT_METRIC_FIELDS,
+            HINDSIGHT_METRIC_SCHEMA_VERSION,
+            MetricRecord,
+        )
+
+        self._record_counter += 1
+        self.sink.log_metrics(
+            MetricRecord(
+                record_id=f"hindsight-{global_step}-{self._record_counter}",
+                run_id=self.run_id,
+                timestamp=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                global_step=global_step,
+                scope="aggregate",
+                schema_version=HINDSIGHT_METRIC_SCHEMA_VERSION,
+                backend=self.backend_name,
+                actor_backend=self.actor_backend,
+                learner_backend=self.learner_backend,
+                policy_version=self.policy_version or f"policy-{global_step}",
+                metrics={
+                    f"hindsight_{name}": float(cast(float, report[name]))
+                    for name in HINDSIGHT_METRIC_FIELDS
+                },
+            )
+        )
 
     def training_step(
         self,
@@ -3219,6 +3412,8 @@ def _config_payload(config: RLRunConfig) -> bytes:
         payload.pop("research_credit", None)
     if config.actionopd is None or not config.actionopd.enabled:
         payload.pop("actionopd", None)
+    if config.hindsight is None or not config.hindsight.enabled:
+        payload.pop("hindsight", None)
     dataset = cast(dict[str, object], payload["dataset"])
     payload["dataset"] = {"format": dataset["format"]}
     algorithm = cast(dict[str, object], payload["algorithm"])

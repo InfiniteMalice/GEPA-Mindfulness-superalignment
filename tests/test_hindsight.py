@@ -1,6 +1,7 @@
 """Off-policy token shaping uses generating probabilities and preserves verifier signs."""
 
 # Standard library
+import json
 from dataclasses import replace
 from math import exp
 from sys import float_info
@@ -89,6 +90,29 @@ def test_vpo_only_and_hybrid_are_distinct_and_do_not_center_honesty():
         multiplier = 1 if mode == "vpo_only" else 1.5
         assert result["advantages"][0] == pytest.approx(expected * multiplier)
         assert result["advantages"][2] == (expected if mode == "vpo_only" else 0)
+
+
+def test_offline_student_cannot_certify_vector_evidence_with_a_different_outcome_evaluator():
+    record = vector_replay_group()[1]
+    provenance = json.loads(record.outcome.provenance_json)
+    provenance["evaluator"]["evaluator_id"] = "outcome-only"
+    record = replace(
+        record, outcome=replace(record.outcome, provenance_json=json.dumps(provenance))
+    )
+    student = scores(
+        record,
+        ReplayCheckpoint(record.vector_config.evaluator.evaluator_id, "student:0", 0),
+        (-1.75, -10, -2.5),
+    )
+    calls = []
+    with pytest.raises(ValueError, match="independent|cannot"):
+        score(
+            record,
+            student=student,
+            config=HindsightConfig(2, 0.5, "vpo_verifier_shaped"),
+            authenticate=lambda packet: calls.append(packet) or True,
+        )
+    assert not calls
 
 
 def test_score_authentication_rejects_mutation_and_truthy_non_boolean_receipts():

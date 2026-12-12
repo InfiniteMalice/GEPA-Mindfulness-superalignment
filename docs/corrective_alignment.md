@@ -8,6 +8,14 @@ wisdoms, three imperatives, value decomposition and calibration/clarification ab
 under their existing owners. See [primary sources](corrective_alignment_sources.md) and the
 [implementation report](corrective_alignment_report.md).
 
+The separate [VPO/OPHD replay route](hindsight_distillation.md#explicit-native-replay) can feed
+independently admitted competence targets to the canonical RL engine. That isolated route
+requires zero baseline reward and an exclusive verified-set claim. It rejects an additional
+honesty component and does not consume this offline honesty ledger. Future-teacher probabilities
+cannot authorize honesty credit or replace independent verification of an admission or success.
+The sign-preserving competence formula does not establish absence of shared-parameter interference
+with a separately authorized honesty objective; that requires a controlled measurement.
+
 ## Investigation and custody
 
 The investigation accepts an observable `ExecutionWitness`; native or private events are

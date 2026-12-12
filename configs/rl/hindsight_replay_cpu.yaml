@@ -1,0 +1,46 @@
+# Operator template. Replace identities/digests and supply live host bindings before enabling.
+# A YAML file cannot grant replay custody, optimizer admission or accounting approval.
+runtime:
+  backend: pytorch
+  device: cpu
+  precision: fp32
+policy:
+  model_name: /absolute/path/to/local-student
+  max_new_tokens: 32
+  do_sample: true
+  temperature: 1.0
+  top_p: 1.0
+algorithm:
+  name: grpo
+  batch_size: 1
+  group_size: 4
+  gradient_accumulation_steps: 1
+  max_steps: 8
+  group_normalization_epsilon: 1.0e-6
+dataset:
+  train_path: /absolute/path/to/authenticated-public-dataset.jsonl
+checkpoint:
+  output_dir: runs/hindsight_cpu/checkpoints
+logging:
+  log_dir: runs/hindsight_cpu/logs
+research_credit:
+  enabled: false
+  policy_id: operator-reviewed-policy
+  run_id: operator-run
+  task_id: operator-task
+  harness_version: operator-harness-v1
+  dataset_digest: "0000000000000000000000000000000000000000000000000000000000000000"
+  coefficients:
+    - [verified_set, 1.0]
+hindsight:
+  enabled: false
+  mode: vpo_verifier_shaped
+  lookahead_steps: 8
+  clipping_threshold: 0.005
+  domains: [food]
+  manifest_digest: "0000000000000000000000000000000000000000000000000000000000000000"
+  constitution_digest: "0000000000000000000000000000000000000000000000000000000000000000"
+  student_policy_id: /absolute/path/to/local-student
+  max_parameters: 4194304
+  max_logit_elements: 1048576
+seed: 42

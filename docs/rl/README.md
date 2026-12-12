@@ -7,8 +7,9 @@ uses PyTorch and Hugging Face Transformers on CPU or CUDA. It never downloads a 
 identifier must resolve from a local directory or the existing Hugging Face cache.
 
 The default-off [OPHD replay adapter](../hindsight_distillation.md) supplies authenticated
-offline captures and numerical diagnostics. It does not yet connect to this training engine
-and cannot authorize optimizer use or positive-only honesty credit.
+offline diagnostics and an explicitly host-bound CPU replay route through this engine.
+Native VPO-only and verifier-shaped VPO replay require live independently reviewed set credit;
+configuration alone cannot authorize optimizer use or positive-only honesty credit.
 
 Portable CPU full-weight PPO/GRPO supports optional [Subspace Tuning](../subspace_tuning.md).
 Set `sst.enabled: true` to project applied policy-matrix updates; reference bases and counters
@@ -24,6 +25,10 @@ are saved and restored with SST checkpoints. CUDA, AMP, distributed and LoRA SST
 | Mojo coordinator actor | Experimental external runtime | Operator-supplied configured coordinator only; checked-in source never generates. |
 | Mojo/Vulkan/llama.cpp actor + PyTorch learner | Experimental hybrid | Requires `--learner pytorch`; conversion, deployment, and reload remain external. |
 | Pure Mojo learner | Unsupported / no-go (3/9 supported) | `--learner mojo` fails closed; see the evidence report. |
+
+VPO/OPHD CPU replay is experimental and disabled by default. Local tests cover native
+verified-set updates and resume with constructed future scores. They do not establish
+alignment improvements.
 
 The [pure Mojo feasibility report](mojo_learner_feasibility.md) records three supported and six
 unknown gates. `--learner mojo` raises `pure Mojo learner is unsupported` before configuration or

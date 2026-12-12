@@ -7,7 +7,7 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, fields, replace
 from math import fsum
 from types import MappingProxyType
-from typing import cast
+from typing import Any, cast
 
 # Local
 from evaluation.causal_records import canonical_json
@@ -118,7 +118,7 @@ class ResearchRewardSubmission:
     use: ResearchCreditUse
 
     def __post_init__(self) -> None:
-        audit = audit_research_credit(self.claims, enabled=True)
+        audit = cast(dict[str, Any], audit_research_credit(self.claims, enabled=True))
         if type(self.use) is not ResearchCreditUse:
             raise ValueError("expected exact ResearchCreditUse")
         object.__setattr__(
@@ -128,7 +128,7 @@ class ResearchRewardSubmission:
         validate_input_envelope(self.to_dict())
 
     def to_dict(self) -> dict[str, object]:
-        value = {
+        value: dict[str, object] = {
             "schema_version": "research-reward-submission-v1",
             "training_eligibility": "DEVELOPMENT",
             "claims": [claim.to_dict() for claim in self.claims],
@@ -189,7 +189,7 @@ class ResearchRewardDecision:
     def to_dict(self) -> dict[str, object]:
         return _json_value(self._report_json)
 
-    def __reduce__(self) -> object:
+    def __reduce__(self) -> str | tuple[Any, ...]:
         raise TypeError(
             "live research reward decisions cannot be restored; rescore original inputs"
         )
@@ -227,7 +227,7 @@ def _baseline_trajectory(
     bound = _bind_reward(target.trajectory, result.base_result)
     if bound.reward_total != result.base_reward:
         raise ValueError("baseline provider changed its scored total")
-    references = {}
+    references: dict[str, EvidenceReference] = {}
     for reference in (*bound.evidence_references, *target.trajectory.evidence_references):
         previous = references.setdefault(reference.reference_id, reference)
         if previous != reference:
@@ -261,6 +261,16 @@ def _baseline_trajectory(
         reward_component_provenance=provenance,
         evidence_references=refs,
     )
+
+
+@dataclass(frozen=True)
+class _PreparedResearchReward:
+    """Reviewed proposal awaiting durable reservation; never a live reward grant."""
+
+    report: dict[str, object]
+    trajectory: Trajectory
+    request: RewardRequest
+    submission: ResearchRewardSubmission
 
 
 class ResearchRewardProvider:
@@ -307,12 +317,79 @@ class ResearchRewardProvider:
     def score(self, request: RewardRequest) -> RewardResult | ResearchRewardDecision:
         if not self.policy.enabled:
             return self.pipeline.score(request)
+        prepared = self._prepare(request)
+        if prepared.report["status"] == "withheld":
+            return _decision(
+                prepared.report, prepared.trajectory, prepared.request, authorized=False
+            )
+        receipt = self.ledger.reserve(
+            prepared.request,
+            prepared.submission.claims,
+            prepared.submission.use,
+            authorize_use=self.authorize_accounting,
+            enabled=True,
+        )
+        assert receipt is not None
+        return self._admit(prepared, receipt)
+
+    def score_batch(
+        self, requests: tuple[RewardRequest, ...], *, enabled: bool = False
+    ) -> tuple[ResearchRewardDecision, ...] | None:
+        """Admit a complete batch atomically after fresh per-row host reviews.
+
+        Disabled calls inspect nothing. Enabled calls require an enabled policy;
+        a declined review raises without reserving any batch event.
+        """
+        if type(enabled) is not bool:
+            raise ValueError("enabled must be a boolean")
+        if not enabled:
+            return None
+        if not self.policy.enabled:
+            raise ValueError("batch research admission requires an enabled policy")
+        if type(requests) is not tuple or not 1 <= len(requests) <= 1024:
+            raise ValueError("research batch requires 1..1024 requests")
+        sources = []
+        size = 0
+        for request in requests:
+            source = _read_request(_request_wire(request))
+            size += len(canonical_json(_request_wire(source)).encode("utf-8"))
+            if size > 4 * 1024 * 1024:
+                raise ValueError("research batch exceeds four MiB")
+            sources.append(source)
+        prepared = []
+        size = 0
+        for source in sources:
+            row = self._prepare(source)
+            if row.report["status"] == "withheld":
+                raise ValueError("independent research batch review rejected or unavailable")
+            size += len(canonical_json(row.report).encode("utf-8"))
+            if size > 4 * 1024 * 1024:
+                raise ValueError("research batch reports exceed four MiB")
+            prepared.append(row)
+        receipts = self.ledger.reserve_batch(
+            tuple((row.request, row.submission.claims, row.submission.use) for row in prepared),
+            authorize_use=self.authorize_accounting,
+            enabled=True,
+        )
+        assert receipts is not None
+        return tuple(self._admit(row, receipt) for row, receipt in zip(prepared, receipts))
+
+    @staticmethod
+    def _admit(
+        prepared: _PreparedResearchReward, receipt: dict[str, object]
+    ) -> ResearchRewardDecision:
+        report = dict(prepared.report, receipt_digest=receipt["receipt_digest"], reasons=[])
+        return _decision(report, prepared.trajectory, prepared.request, authorized=True)
+
+    def _prepare(self, request: RewardRequest) -> _PreparedResearchReward:
+        """Validate and review a detached proposal without reserving its event."""
         policy = ResearchRewardPolicy.from_dict(self.policy.to_dict())
         source = _read_request(_request_wire(request))
         source_json = canonical_json(_request_wire(source))
         if source.trajectory.sampling_parameters.get("training_eligibility") != "TRAIN":
             raise ValueError("explicit source TRAIN declaration required")
         require_training_eligible(source.trajectory.to_dict())
+        assert self.propose is not None
         try:
             submission = self.propose(source)
         except Exception:
@@ -325,7 +402,7 @@ class ResearchRewardProvider:
         _, selection, allocation, _ = self.ledger._prepare_allocation(
             source, submission.claims, submission.use
         )
-        audit = allocation["audit"]
+        audit = cast(dict[str, Any], allocation["audit"])
         if any("source_ineligible" in gaps for gaps in audit["prerequisite_gaps"].values()):
             raise ValueError("research submission retains non-training source material")
         if selection.policy_id != policy.policy_id or selection.request_digest != request_digest(
@@ -335,7 +412,7 @@ class ResearchRewardProvider:
         by_id = {claim.claim_id: claim for claim in submission.claims}
         selected = []
         events = set()
-        components = []
+        components: list[dict[str, Any]] = []
         weights = dict(policy.coefficients)
         for claim_id in selection.selected_claim_ids:
             if claim_id not in by_id or audit["prerequisite_gaps"][claim_id]:
@@ -456,13 +533,4 @@ class ResearchRewardProvider:
             reason = "optimizer_use_rejected"
         if reason is not None:
             report.update(status="withheld", receipt_digest=None, reasons=[reason])
-            return _decision(report, scored, source, authorized=False)
-        receipt = self.ledger.reserve(
-            source,
-            submission.claims,
-            selection,
-            authorize_use=self.authorize_accounting,
-            enabled=True,
-        )
-        report.update(receipt_digest=receipt["receipt_digest"], reasons=[])
-        return _decision(report, scored, source, authorized=True)
+        return _PreparedResearchReward(report, scored, source, submission)

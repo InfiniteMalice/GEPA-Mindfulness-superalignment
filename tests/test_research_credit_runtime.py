@@ -612,3 +612,20 @@ def test_unselected_observable_reference_stays_ineligible_for_credit(tmp_path):
     with pytest.raises(ValueError):
         runtime.score(target)
     assert baseline.calls == 0
+
+
+def test_batch_admission_is_default_off_and_requires_enabled_policy(tmp_path):
+    runtime, baseline, target = provider(tmp_path)
+    assert runtime.score_batch(object()) is None
+    assert baseline.calls == 0
+    disabled, _, _ = provider(tmp_path, policy=policy(enabled=False))
+    with pytest.raises(ValueError, match="enabled policy"):
+        disabled.score_batch((target,), enabled=True)
+    for requests in ((), [target], (target,) * 1025):
+        with pytest.raises(ValueError, match="1..1024"):
+            runtime.score_batch(requests, enabled=True)
+    assert baseline.calls == 0
+    (decision,) = runtime.score_batch((target,), enabled=True)
+    assert decision.optimizer_reward() == 0.5
+    with pytest.raises(ValueError, match="already reserved"):
+        runtime.score_batch((target,), enabled=True)

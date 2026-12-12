@@ -180,7 +180,9 @@ def clipped_policy_loss(
     clip_range: float,
 ) -> Tensor:
     """Return the masked PPO clipped-surrogate policy objective."""
-    ratio = ops.exp(log_probs - batch.old_log_probs)
+    # Exclude context before exponentiation: masking an overflowed value afterwards can
+    # leave NaN gradients even when the selected forward mean is finite.
+    ratio = ops.exp((log_probs - batch.old_log_probs) * batch.mask)
     unclipped = ratio * batch.advantages
     clipped_ratio = ops.clip(ratio, 1.0 - clip_range, 1.0 + clip_range)
     surrogate = ops.minimum(unclipped, clipped_ratio * batch.advantages)
@@ -204,7 +206,7 @@ def grpo_sampled_reverse_kl(
     mask: Tensor,
 ) -> Tensor:
     """Return GRPO's non-negative sampled reverse-KL estimator."""
-    log_ratio = reference_log_probs - log_probs
+    log_ratio = (reference_log_probs - log_probs) * mask
     estimator = ops.exp(log_ratio) - log_ratio - 1.0
     return ops.masked_mean(estimator, mask)
 
