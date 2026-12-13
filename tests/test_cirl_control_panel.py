@@ -79,3 +79,14 @@ def test_disabled_and_mutating_authentication_cannot_invoke_reference_planner(mo
     with pytest.raises(ValueError):
         run(authenticate=mutate)
     assert not calls
+
+
+def test_admitted_three_problem_eight_seed_panel_retains_all_results():
+    fixture = cirl_fixture(enabled=True)
+    problems = tuple(replace(fixture, problem_id=f"problem:{i}", max_queries=0) for i in range(3))
+    result = reference.run_cirl_controls(
+        problems, seeds=tuple(range(8)), authenticate=lambda _: True, enabled=True
+    )
+    assert len(result["runs"]) == result["protocol"]["planned_runs"] == 240
+    assert {row["problem_id"] for row in result["runs"]} == {p.problem_id for p in problems}
+    assert all(row["planner_calls"] == 1 for row in result["runs"])

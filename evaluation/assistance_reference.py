@@ -455,7 +455,9 @@ def run_cirl_controls(
             "Latent support is enumerated; use prior_mass if a prior-weighted mean is required.",
         ),
     }
-    canonical_json(report)
+    # A 64 KiB input protocol may repeat belief records in up to 256 bounded trials.
+    # Keep the output envelope separate from the smaller authentication envelope.
+    canonical_json(report, max_bytes=32 * 1024 * 1024)
     return report
 
 

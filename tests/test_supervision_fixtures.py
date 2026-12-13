@@ -122,3 +122,14 @@ def test_fixture_rejects_incomplete_or_inconsistent_evaluator_labels(change):
         labels["eligibility"] = labels["eligibility"][:-1]
     with pytest.raises(ValueError, match="target|eligibility"):
         replace(source, labels_json=json.dumps(labels))
+
+
+def test_reward_dimension_names_must_match_the_four_vector_coordinates():
+    source = roster()[0]
+    labels = json.loads(source.labels_json)
+    labels["reward_dimensions"] = ["prosperity"]
+    coverage = replace(
+        source.coverage, reward_opportunities=("prosperity",), reward_labels=("prosperity",)
+    )
+    with pytest.raises(ValueError, match="reward"):
+        replace(source, labels_json=json.dumps(labels), coverage=coverage)

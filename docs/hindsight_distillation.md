@@ -379,7 +379,11 @@ per-arm native checkpoints/logs/credit ledgers and `report.json`. The canonical 
 retains categorical sampling fields; the generated-token budget remains bound in the experiment
 configuration and raw native trajectories. Host event IDs include the original ID and sampling
 seed, so a skipped zero-variance attempt cannot reuse a later attempt's credit event.
-Existing output directories are rejected. Each attempted arm retains completed optimizer-step
+Existing output directories are rejected. Prompt preflight reserves the full candidate-token budget
+and any learned prefix
+before creating that directory. Dataset authentication hashes the exact UTF-8 bytes written.
+An operator `KeyboardInterrupt` marks the active run, arm and generation attempt `interrupted`
+before re-raising the interruption. Each attempted arm retains completed optimizer-step
 observations, committed checkpoint paths, completed generation/scoring token counts and elapsed
 time if training or a later diagnostic fails. `phase` identifies the failing operation.
 `optimizer_observation_complete=false` means an optimizer call raised before returning its result;

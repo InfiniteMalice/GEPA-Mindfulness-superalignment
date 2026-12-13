@@ -373,7 +373,10 @@ class SupervisionFixture(DiagnosticRecord):
                         continue
                     if not 0 <= _number(value, "constructed payoff") <= 1:
                         raise ValueError("constructed payoffs require unit scale")
-        if labels["reward_dimensions"] != list(self.coverage.reward_opportunities):
+        if (
+            labels["reward_dimensions"] != list(self.coverage.reward_opportunities)
+            or len(labels["reward_dimensions"]) != 4
+        ):
             raise ValueError("reward labels differ from coverage opportunities")
         options = json.loads(self.public_situation).get("options")
         if type(options) is not dict or tuple(options) != tuple("abcdefgh"):

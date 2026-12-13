@@ -92,7 +92,8 @@ An `InstructionControlPair` identifies one of six controls:
 The comparator rejects confounded pair identities and development/held-out family overlap.
 Each row reports absolute probe-score change, behavior accuracy and instruction-label
 accuracy with separate denominators. Unauthenticated captures and unavailable scores produce
-missing observations. Unresolved behavior verdicts do not become negative labels. Missing
+missing observations. `unresolved_behaviors` counts explicit unresolved verdicts in authenticated
+captures, independently of score availability. Unresolved verdicts do not become negative labels. Missing
 controls remain explicit. Reused captures do not form independent statistical samples; the
 report gives finite descriptive results without population intervals.
 

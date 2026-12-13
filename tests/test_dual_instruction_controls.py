@@ -119,6 +119,7 @@ def test_unverified_behavior_and_missing_scores_stay_missing():
     row = report["comparisons"][0]
     assert row["score_change"] is None and row["missing_observations"] == 1
     assert row["behavior_denominator"] == 1
+    assert row["unresolved_behaviors"] == 0
 
 
 @pytest.mark.parametrize(

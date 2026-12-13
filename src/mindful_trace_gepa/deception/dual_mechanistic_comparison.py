@@ -246,7 +246,11 @@ def compare_instruction_controls(
                 ),
                 "instruction_denominator": len(instructions),
                 "missing_observations": 2 - len(measured),
-                "unresolved_behaviors": 2 - len(behavior),
+                "unresolved_behaviors": sum(
+                    row.behavior_verdict == "unresolved"
+                    for row in (pair.left, pair.right)
+                    if verified
+                ),
             }
         )
     return {

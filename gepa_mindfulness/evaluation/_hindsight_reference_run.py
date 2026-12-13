@@ -214,8 +214,8 @@ class _NativeExperiment:
                 if report["optimizer_steps"] == self.cfg.lookahead_steps
                 else "incomplete"
             )
-        except Exception as error:
-            report["status"] = "failed"
+        except (Exception, KeyboardInterrupt) as error:
+            report["status"] = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
             report["error"] = f"{type(error).__name__}: {error}"
             raise
         finally:
@@ -500,8 +500,10 @@ class _NativeExperiment:
                     captured = self.capture(sources, backend.tokenizer)
                     attempt["status"] = "reviewed"
                     return captured
-                except Exception:
-                    attempt["status"] = "failed"
+                except (Exception, KeyboardInterrupt) as error:
+                    attempt["status"] = (
+                        "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
+                    )
                     raise
                 finally:
                     attempt["generation_and_capture_seconds"] = perf_counter() - start
@@ -674,22 +676,29 @@ def run_native_reference(
     digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
+    tokenizer = LocalConditioningTokenizer(rows)
+    prompt = tokenizer.prompts[0]
+    prefix = len(rows[0].names) if rows[0].configuration.mode == "learned_tokens" else 0
+    total_tokens = len(tokenizer.encode(prompt)) + prefix + config.candidate_count
+    if total_tokens > rows[0].configuration.max_tokens:
+        raise ValueError("hindsight reference prompt exceeds the total token budget")
     root.mkdir(parents=True, exist_ok=False)
     experiment = _NativeExperiment(rows, task, root, config, protocol, digest, authenticate)
-    prompt = LocalConditioningTokenizer(rows).prompts[0]
     dataset = (
         canonical_json(
             {"prompt": prompt, "case_id": task.problem_id, "training_eligibility": "TRAIN"}
         )
         + "\n"
     )
-    (root / "public.jsonl").write_text(dataset, encoding="utf-8")
-    experiment.dataset_digest = hashlib.sha256(dataset.encode()).hexdigest()
+    dataset_bytes = dataset.encode("utf-8")
+    (root / "public.jsonl").write_bytes(dataset_bytes)
+    experiment.dataset_digest = hashlib.sha256(dataset_bytes).hexdigest()
     (root / "protocol.json").write_text(canonical_json(protocol), encoding="utf-8")
     report: dict[str, Any] = {
         "schema_version": "native-hindsight-reference-v1",
         "training_eligibility": "DEVELOPMENT",
         "configuration_digest": digest,
+        "status": "running",
         "teacher": None,
         "students": [],
         "limitations": [
@@ -716,8 +725,8 @@ def run_native_reference(
                 )
                 else "incomplete_student_replay"
             )
-    except Exception as error:
-        report["status"] = "failed"
+    except (Exception, KeyboardInterrupt) as error:
+        report["status"] = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
         report["error"] = f"{type(error).__name__}: {error}"
         report["rollout_attempts"] = experiment.attempts
         raise

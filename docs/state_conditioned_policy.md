@@ -404,6 +404,8 @@ single-action, scalar multi-action, uniform VPO and posterior VPO finite planner
 explicit opt-in and host authentication of the complete constructed protocol. It accepts at
 most eight fresh-belief problems, eight distinct seeds, two queries per run and 256 runs total.
 Candidate count is 1–3; input option spaces must contain at least eight alternatives.
+The authenticated input protocol keeps its 64 KiB envelope. The completed panel has a separate
+32 MiB serialization bound because trial records repeat the admitted beliefs and metrics.
 
 The known-reward arm receives the realized type as a declared experimental control. All other
 planners see only the public prior and legitimate feedback. Human-channel and planner random

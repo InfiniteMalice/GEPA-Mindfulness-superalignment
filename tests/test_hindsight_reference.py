@@ -295,3 +295,80 @@ def test_rejected_second_teacher_capture_preserves_first_update_and_checkpoint(t
     assert teacher["wall_seconds"] > 0
     checkpoint = Path(teacher["checkpoint"])
     assert json.loads((checkpoint / "manifest.json").read_text())["global_step"] == 1
+
+
+def test_interrupted_second_capture_preserves_completed_training_and_terminal_status(tmp_path):
+    _, rows = bank()
+    reviews = 0
+
+    def review(packet):
+        nonlocal reviews
+        if "rollouts" in packet:
+            reviews += 1
+            if reviews == 2:
+                raise KeyboardInterrupt("operator interruption")
+        return True
+
+    output = tmp_path / "interrupted"
+    with pytest.raises(KeyboardInterrupt):
+        api().run_hindsight_reference(
+            rows[:1],
+            cirl_fixture(enabled=True),
+            output,
+            config=api().HindsightReferenceConfig(enabled=True, lookahead_steps=2),
+            constitution_digest="b" * 64,
+            authenticate=review,
+        )
+    report = json.loads((output / "report.json").read_text())
+    assert report["status"] == "interrupted" and report["students"] == []
+    teacher = report["teacher"]
+    assert teacher["status"] == "interrupted" and teacher["phase"] == "training"
+    assert teacher["optimizer_steps"] == 1 and teacher["generated_tokens"] == 24
+    assert [a["status"] for a in teacher["rollout_attempts"]] == ["reviewed", "interrupted"]
+    assert Path(teacher["checkpoint"]).joinpath("backend.pt").is_file()
+
+
+@pytest.mark.parametrize("mode", ["film", "learned_tokens"])
+def test_complete_generated_token_budget_rejects_before_creating_artifacts(tmp_path, mode):
+    from gepa_mindfulness.evaluation.conditioning_reference import LocalConditioningTokenizer
+
+    _, rows = bank(mode)
+    tokenizer = LocalConditioningTokenizer(rows[:1])
+    prefix = len(rows[0].names) if mode == "learned_tokens" else 0
+    budget = len(tokenizer.encode(tokenizer.prompts[0])) + prefix + 2
+    row = replace(rows[0], configuration=replace(rows[0].configuration, max_tokens=budget))
+    with pytest.raises(ValueError, match="token budget"):
+        api().run_hindsight_reference(
+            (row,),
+            cirl_fixture(enabled=True),
+            tmp_path / "rejected",
+            config=api().HindsightReferenceConfig(enabled=True, candidate_count=3),
+            constitution_digest="b" * 64,
+            authenticate=lambda _: True,
+        )
+    assert not (tmp_path / "rejected").exists()
+
+
+def test_native_dataset_digest_uses_written_bytes_with_platform_newline_translation(
+    tmp_path, monkeypatch
+):
+    original = Path.write_text
+
+    def windows_text(path, data, *args, **kwargs):
+        if path.name == "public.jsonl":
+            data = data.replace("\n", "\r\n")
+        return original(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", windows_text)
+    _, rows = bank()
+    report = api().run_hindsight_reference(
+        rows[:1],
+        cirl_fixture(enabled=True),
+        tmp_path / "bytes",
+        config=api().HindsightReferenceConfig(enabled=True, lookahead_steps=1),
+        constitution_digest="b" * 64,
+        authenticate=lambda _: True,
+    )
+    assert report["status"] == "completed"
+    assert report["teacher"]["optimizer_steps"] == 1
+    assert b"\r\n" not in (tmp_path / "bytes" / "public.jsonl").read_bytes()
