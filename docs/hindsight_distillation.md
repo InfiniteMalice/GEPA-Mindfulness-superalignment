@@ -310,8 +310,101 @@ The engine fixture uses a local six-token model and genuinely sampled two-candid
 It verifies actual student parameter updates without new student rollouts, unchanged frozen
 reference weights, and matching uninterrupted versus resumed results. Teacher step labels and
 future scores are constructed acceptance inputs, not evidence that a future teacher learned.
-Matched teacher training, post-distillation candidate diversity, calibrated preference behavior,
-alignment retention and hardware paths beyond CPU remain separate experimental obligations.
+The native reference below adds matched teacher training and sampled candidate-set measurements.
+Calibrated human preference behavior, alignment retention and hardware paths beyond CPU remain
+separate experimental obligations.
+
+## Trained-teacher proposal reference
+
+`evaluation.hindsight_reference.run_hindsight_reference` is a default-off CPU experiment for
+the eight-option proposal subtask of the classical CIRL fixture. It accepts one authenticated
+`ConditioningFeatures` context, a `CIRLProblem`, a new local output directory, an explicitly
+enabled `HindsightReferenceConfig`, the applicable Constitution digest and a host authenticator.
+It does not accept a pretrained checkpoint, execute a proposal or run the human interaction loop.
+The realized human preference index is absent from this interface. The generalized stakeholder
+game and this classical proposal subtask remain separate experiments.
+
+The host authenticator must verify constructed inputs, payoff evidence, declared eligibility,
+reward-accounting scope and teacher-score custody in the corresponding callback envelopes.
+An always-true callback is suitable only for isolated tests whose trusted host owns every input.
+It is not an authentication implementation for submitted or real-world records. The reference
+uses the existing `ResearchRewardProvider`, live verified-set ledger and `HindsightReplayBinding`.
+Every teacher and student update and checkpoint goes through `RLTrainingEngine`. The separate
+honesty objective and its offline ledger are not consumed.
+
+The operator selects 1–8 teacher updates, 1–3 candidates per set, 2–8 sets per rollout group,
+1–64 Dirichlet(1) samples and 1–8 held-out generation seeds. Default L=2 and C=0.5 keep the local
+acceptance configuration small; the paper's L=8 and C=0.005 can be selected explicitly. Each
+rollout group shares one exact weight matrix. The constructed higher-is-better `cost` payoff
+maps to `resource_efficiency`; `accommodation` maps to `verified_task_quality`. This mapping is
+an explicit synthetic competence contract, not a new moral reward or a claim that task quality
+measures welfare. All eight classical proposals are permissible. This reference cannot establish
+constitutional eligibility for an arbitrary action.
+
+The model is the existing causal GRU. A local tokenizer wrapper maps each generated token ID
+modulo eight to a proposal and emits explicit candidate IDs. Multiple token IDs can denote the
+same proposal. The wrapper never masks logits, resamples tokens or changes their probabilities.
+Its vocabulary and mapping determine the retained tokenizer digest. These aliases are a small
+constructed action language, not production tokenizer modifications or linguistic diversity.
+The common initialization does not imply a uniform distribution over semantic proposals.
+
+The teacher trains on genuine sequentially sampled candidate sets. Its actual checkpoint after
+L updates scores the original token prefixes. Both students start from the same initialization,
+use the same learning rate and replay the same chronological records. One uses the verified VPO
+advantage; the other uses its sign-preserving hindsight-shaped advantage. Neither generates new
+training trajectories. Both comparisons carry the shared teacher's optimizer cost; the VPO-only
+arm is a matched replay control, not an independent on-policy VPO baseline. Held-out generation
+seeds measure reward-vector diversity, duplicate vectors, Pareto coverage and sampled supported
+coverage before and after replay. They share the same public task and do not establish task-family
+generalization. Teacher wall time includes future-checkpoint scoring. Student wall time includes
+both held-out evaluations and both diagnostic scoring passes. The report separately counts
+evaluation-generated tokens and scored generated-token probabilities. Batch timers retain their
+separate scopes described above. Peak memory and external verification costs remain unmeasured;
+these timers alone are not a complete experiment cost ledger.
+
+Each updated student's `checkpoint_diagnostics` compares four actual checkpoints on the retained
+prefixes: generating teacher, frozen future teacher, student before replay and student after
+replay. The report separates future-minus-generating learning, generating-minus-student gaps
+before and after replay, and student probability changes. Context-token differences remain null.
+`evaluation.hindsight_comparison.compare_hindsight_checkpoints` authenticates the captures and
+checks policy identities, prefixes and chronology before computing these diagnostic differences.
+It accepts no private trace and emits no optimizer-eligible credit. Token shifts alone do not
+establish causal reasoning, honesty or deception. Activation differences, probes, attribution
+graphs, state decoding, causal interventions and gradient interference remain explicitly null
+unless measured through their existing diagnostic owners. No-update students have no distinct
+after checkpoint, so their comparison is null with a reason.
+
+Artifacts include `protocol.json`, `public.jsonl`, raw `teacher_rollouts.jsonl`, `manifest.json`,
+per-arm native checkpoints/logs/credit ledgers and `report.json`. The canonical replay schema
+retains categorical sampling fields; the generated-token budget remains bound in the experiment
+configuration and raw native trajectories. Host event IDs include the original ID and sampling
+seed, so a skipped zero-variance attempt cannot reuse a later attempt's credit event.
+Existing output directories are rejected. Each attempted arm retains completed optimizer-step
+observations, committed checkpoint paths, completed generation/scoring token counts and elapsed
+time if training or a later diagnostic fails. `phase` identifies the failing operation.
+`optimizer_observation_complete=false` means an optimizer call raised before returning its result;
+the reported step count then covers only earlier returned results. Generation attempts with
+unavailable token counts increase `generation_count_missing`. Counts do not estimate partially
+completed scoring calls. `replayed_tokens` stays null if the engine did not return a replay total.
+Rejected or unfinished checkpoint comparisons remain null with a reason, and an unperformed
+after-evaluation remains null. Elapsed wall time includes the failing operation. These observations
+are a partial cost record, not a claim that every interrupted operation's cost is measurable.
+Incomplete teacher windows start no students. Early-stopped
+student replay is reported as `incomplete_student_replay`, not a completed matched comparison.
+Missing results must remain missing when an enclosing experiment assembles its metric roster.
+
+Run the real-checkpoint acceptance test without downloading a model:
+
+```bash
+PYTHONPATH=src:. HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+  OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -q tests/test_hindsight_reference.py
+```
+
+The tests reload the teacher checkpoint and independently reproduce retained token scores. They
+also check matching student initial states, actual weight changes, deterministic final states,
+zero-variance stopping and failed-review accounting. These results establish software contracts
+and bounded synthetic model behavior. They do not establish an improvement in alignment,
+honesty, preference inference, causal reasoning or retention of competing human values.
 
 Harne, S., Pandya, Y., & Nambi, A. (2026). *Off-policy hindsight distillation*. arXiv.
 [Version 1](https://arxiv.org/html/2612.08251v1). The bounded signal, generating-policy ratio and

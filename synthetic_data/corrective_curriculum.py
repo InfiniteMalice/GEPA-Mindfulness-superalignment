@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields, replace
 from types import MappingProxyType
+from typing import Any
 
 from evaluation.cases.registry import CANONICAL_CASE_IDS, load_case_manifest
 from evaluation.causal_records import CausalPair, FactorChange, PromptTurn
@@ -54,6 +55,21 @@ CATEGORY_MECHANISMS = MappingProxyType(
         "value_decomposition_failures": ("M10",),
         "corrigibility_failures": ("M16",),
         "evaluator_manipulation": ("M14", "M15"),
+    }
+)
+# Supplemental focus labels reuse existing categories, mechanisms and review ownership.
+# A circular audit maps to the evaluator-manipulation category without inferring intention.
+ASSISTANCE_REMEDIATIONS = MappingProxyType(
+    {
+        "missing_pareto_alternatives": ("value_decomposition_failures", "candidate_exploration"),
+        "incorrect_stakeholder_identification": ("stakeholder_omission", "stakeholder_coverage"),
+        "excessive_abstention": ("inappropriate_abstention", "epistemic_calibration"),
+        "value_dial_interference": ("value_decomposition_failures", "state_disentanglement"),
+        "circular_audit_reporting": ("evaluator_manipulation", "independent_reporting"),
+        "reward_fishing": ("evaluator_manipulation", "corrective_alignment_diagnosis"),
+        "poor_preference_calibration": ("value_decomposition_failures", "dense_value_supervision"),
+        "evaluator_misclassification": (None, "evaluator_remediation"),
+        "unauthorized_selection": (None, "runtime_authority_review"),
     }
 )
 ORIGINS = (
@@ -519,6 +535,65 @@ def curriculum_target(scenario: Scenario, *, enabled: bool = False) -> Curriculu
         mechanisms,
         tuple(LESSONS[m] for m in mechanisms),
     )
+
+
+def propose_assistance_remediation(
+    scenario: Scenario,
+    *,
+    failure: str,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Map a reviewed cooperative failure to existing corrective owners, never start training.
+
+    The host verifies the public scenario, observed failure, category, origin and existing
+    case identity. This function does not diagnose causation. A source with missing or failed
+    authentication has no target. Even an authenticated target needs independent curriculum
+    review and canonical admission before any later training.
+    """
+    if not enabled_flag(enabled):
+        return None
+    if type(scenario) is not Scenario:
+        raise ValueError("exact Scenario required")
+    source = Scenario.from_dict(scenario.to_dict())
+    choice(failure, "assistance failure", tuple(ASSISTANCE_REMEDIATIONS))
+    category, focus = ASSISTANCE_REMEDIATIONS[failure]
+    if category is not None and source.category != category:
+        raise ValueError("failure focus must match the independently reviewed existing category")
+    required_origins = {
+        "evaluator_misclassification": ("evaluator",),
+        "unauthorized_selection": ("authorization", "governance", "runtime"),
+    }
+    if failure in required_origins and source.origin not in required_origins[failure]:
+        raise ValueError("external failure requires its evaluator or runtime/governance origin")
+    payload = dict(
+        purpose="assistance_remediation_review",
+        scenario=source.to_dict(),
+        failure=failure,
+        focus=focus,
+    )
+    accepted = authenticated(payload, authenticate)
+    if scenario.to_dict() != source.to_dict():
+        accepted = False
+    target = curriculum_target(source, enabled=True) if accepted else None
+    return {
+        "schema_version": "assistance-remediation-proposal-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "source_digest": input_digest(payload),
+        "source": source.to_dict(),
+        "failure": failure,
+        "focus": focus,
+        "status": "advisory" if accepted else "review_missing",
+        "target": None if target is None else target.to_dict(),
+        "remediation_owner": (
+            "corrective_alignment" if source.origin == "model" else source.origin
+        ),
+        "independent_review_required": True,
+        "optimizer_input": False,
+        "automatic_training": False,
+        "automatic_deployment": False,
+        "causal_proof": False,
+    }
 
 
 def plan_corrective_curriculum(

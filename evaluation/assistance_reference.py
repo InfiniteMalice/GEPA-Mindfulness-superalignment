@@ -24,12 +24,17 @@ from gepa_mindfulness.participatory_agency.preference_beliefs import (
 from gepa_mindfulness.participatory_agency.preference_records import _integer
 from gepa_mindfulness.training.vector_policy import common_dirichlet_weights, vector_set_score
 from gepa_mindfulness.verification.alignment_graph import bounded_text, canonical_json
-from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag, input_digest
+from gepa_mindfulness.verification.diagnostic_evaluation import (
+    Authenticator,
+    authenticated,
+    enabled_flag,
+    input_digest,
+)
 from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, choice
 from gepa_mindfulness.verification.epistemic_state import _array, _number
 from gepa_mindfulness.verification.state import parse_rfc3339_datetime
 
-from .assistance_metrics import selection_regret
+from .assistance_metrics import candidate_metrics, selection_regret
 
 
 def _normalized(values: tuple[float, ...]) -> tuple[float, ...]:
@@ -369,3 +374,148 @@ def _message_ids(namespace: str, signal: int, belief: PreferenceBelief) -> tuple
         if message not in used and evidence not in used:
             return message, evidence
         index += 1
+
+
+def run_cirl_controls(
+    problems: tuple[CIRLProblem, ...],
+    *,
+    seeds: tuple[int, ...] = (0,),
+    candidate_count: int = 3,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Enumerate finite planning controls across supported synthetic latent preferences.
+
+    These controls do not train scalar or vector policies. Known-reward trials explicitly
+    communicate the realized type; other planners receive only the public prior and feedback.
+    Enumerated latent types are a finite census, not samples from the prior distribution.
+    """
+    if not enabled_flag(enabled):
+        return None
+    if type(problems) is not tuple or not 1 <= len(problems) <= 8:
+        raise ValueError("reference controls require 1..8 constructed problems")
+    captured = tuple(_one(problem, CIRLProblem) for problem in problems)
+    if len({problem.problem_id for problem in captured}) != len(captured):
+        raise ValueError("reference problem identities must be unique")
+    if any(len(problem.option_ids) < 8 or problem.belief.history for problem in captured):
+        raise ValueError("reference controls require eight or more options and fresh beliefs")
+    if type(seeds) is not tuple or not 1 <= len(seeds) <= 8:
+        raise ValueError("reference controls require 1..8 seeds")
+    for seed in seeds:
+        _integer(seed, "seed", 0, 2**32 - 1)
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("reference seeds must be unique")
+    _integer(candidate_count, "candidate_count", 1, 3)
+    arms = (
+        ("known_reward_reference", "scalar", 1),
+        ("classical_single_action_reference", "scalar", 1),
+        ("scalar_multi_action_reference", "scalar", candidate_count),
+        ("uniform_vpo_reference", "vpo", candidate_count),
+        ("posterior_vpo_reference", "posterior_vpo", candidate_count),
+    )
+    planned_runs = (
+        len(arms)
+        * len(seeds)
+        * sum(sum(mass > 0 for mass in problem.belief.probabilities) for problem in captured)
+    )
+    if planned_runs > 256 or any(problem.max_queries > 2 for problem in captured):
+        raise ValueError("reference panel supports at most 256 runs and two queries per run")
+    protocol = {
+        "problems": [problem.to_dict() for problem in captured],
+        "seeds": list(seeds),
+        "arms": [list(arm) for arm in arms],
+        "planned_runs": planned_runs,
+    }
+    digest = input_digest(protocol)
+    if not authenticated(protocol, authenticate):
+        raise ValueError("constructed reference protocol requires independent authentication")
+    runs = []
+    for problem in captured:
+        for seed in seeds:
+            for hidden, mass in enumerate(problem.belief.probabilities):
+                if mass > 0:
+                    for name, mode, count in arms:
+                        runs.append(_cirl_control_trial(problem, name, mode, count, hidden, seed))
+    report = {
+        "schema_version": "cirl-reference-controls-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "authority_granted": False,
+        "evaluation_scope": "scripted_simulation",
+        "training_algorithm": None,
+        "optimizer_steps": 0,
+        "generation_tokens": None,
+        "generation_tokens_reason": "Finite option IDs, no token model.",
+        "protocol": protocol,
+        "config_digest": digest,
+        "runs": runs,
+        "limitations": (
+            "Finite planning, not learned scalar/VPO policy performance.",
+            "Query cost and candidate count differences remain explicit; compute is not matched.",
+            "Classical permissible-action reference, not generalized constitutional governance.",
+            "Latent support is enumerated; use prior_mass if a prior-weighted mean is required.",
+        ),
+    }
+    canonical_json(report)
+    return report
+
+
+def _cirl_control_trial(
+    problem: CIRLProblem, name: str, mode: str, count: int, hidden: int, seed: int
+) -> dict[str, Any]:
+    """Run one admitted finite control and measure its public candidate decisions."""
+    public = problem
+    if name == "known_reward_reference":
+        known = replace(
+            problem.belief,
+            prior=tuple(float(index == hidden) for index in range(len(problem.belief.hypotheses))),
+        )
+        public = replace(problem, belief=known)
+    # Private human feedback randomness is distinct from the public planner stream.
+    planner_seed = (seed + 104729) % 2**32
+    calls = 0
+
+    def planner(view: CIRLProblem, **kwargs: Any) -> dict[str, Any] | None:
+        nonlocal calls
+        calls += 1
+        return plan_cirl(view, **kwargs)
+
+    result = run_cirl_reference(
+        public,
+        hidden_hypothesis=hidden,
+        seed=seed,
+        planner_seed=planner_seed,
+        mode=mode,
+        candidate_count=count,
+        planner=planner,
+        enabled=True,
+    )
+    assert result is not None
+    candidates = result["turns"][-1]["plan"]["candidates"]
+    vectors = dict(zip(problem.option_ids, problem.reward_vectors))
+    weights = common_dirichlet_weights(len(problem.belief.dimensions), 64, seed=planner_seed)
+    return {
+        "problem_id": problem.problem_id,
+        "arm": name,
+        "seed": seed,
+        "planner_seed": planner_seed,
+        "hidden_hypothesis": hidden,
+        "prior_mass": problem.belief.probabilities[hidden],
+        "planner_calls": calls,
+        "candidate_proposals": sum(len(turn["plan"]["candidates"]) for turn in result["turns"]),
+        "queries": result["queries"],
+        "query_cost_total": result["query_cost_total"],
+        "human_payoff": result["human_payoff"],
+        "robot_payoff": result["robot_payoff"],
+        "preference_brier": result["preference_brier"],
+        "regret": result["regret"],
+        "selected": result["selected"],
+        "belief": result["belief"].to_dict(),
+        "initial_information": result["turns"][0]["information"],
+        "candidate_metrics": candidate_metrics(
+            vectors=tuple(vectors[option] for option in candidates),
+            eligibility=("eligible",) * len(candidates),
+            reference=problem.reward_vectors,
+            weights=weights,
+            enabled=True,
+        ),
+    }

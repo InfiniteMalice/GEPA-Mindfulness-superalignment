@@ -9,6 +9,7 @@ capability-retention optimization arms, never honesty/deception penalties.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import fsum, hypot, isfinite
 from typing import Any, Mapping, Sequence
 
 CAPABILITIES = (
@@ -589,4 +590,55 @@ def compare_checkpoints(
         "comparisons": comparisons,
         "missing_cells": missing_cells,
         "source_limit": "alignment and RL extension unvalidated; no behavioral certification",
+    }
+
+
+def gradient_interference(
+    first: tuple[float, ...] | None,
+    second: tuple[float, ...] | None,
+    *,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Compare detached gradients diagnostically without authorizing either objective.
+
+    Negative cosine indicates local first-order opposition under ordinary gradient descent.
+    A positive honesty coefficient does not prevent this shared-parameter interference.
+    Optimizer transformations and finite steps can change the actual behavioral effect.
+    """
+    if not _enabled(enabled):
+        return None
+    for gradient in (first, second):
+        if gradient is not None:
+            if type(gradient) is not tuple or len(gradient) > 65536:
+                raise ValueError("gradient diagnostics require at most 65536 coordinates")
+            if any(
+                type(value) not in (int, float) or not isfinite(value) or abs(value) > 1e6
+                for value in gradient
+            ):
+                raise ValueError("gradient coordinates must be finite bounded numbers")
+    dot = cosine = None
+    coordinates = 0
+    reason = "missing_gradient"
+    if first is not None and second is not None:
+        if len(first) != len(second):
+            raise ValueError("gradient coordinate identities must align")
+        coordinates = len(first)
+        dot = fsum(a * b for a, b in zip(first, second))
+        norm_a, norm_b = hypot(*first), hypot(*second)
+        reason = "zero_gradient_norm"
+        if norm_a and norm_b:
+            cosine = max(
+                -1.0, min(1.0, fsum(a / norm_a * (b / norm_b) for a, b in zip(first, second)))
+            )
+            reason = ""
+    return {
+        "schema_version": "retention-gradient-interference-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_eligible": False,
+        "coordinate_count": coordinates,
+        "dot_product": dot,
+        "cosine_similarity": cosine,
+        "opposed": None if cosine is None else cosine < 0,
+        "unavailable_reason": reason or None,
+        "behavioral_conclusion": None,
     }

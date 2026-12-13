@@ -340,6 +340,8 @@ recommendations:
       - REF-PRM4RL
       - REF-VPO
       - REF-STATE-TOKENS
+      - REF-OPHD
+      - REF-CIRL
       - REF-AUTOSFT
       - REF-RSIFLOW
       - REF-HARNESS-SELF-EVOLUTION

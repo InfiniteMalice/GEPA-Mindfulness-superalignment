@@ -211,3 +211,10 @@ validation uses Python 3.12 on CPU; no accelerator path or learned-model behavio
 by these tests. [Offline OPHD replay](hindsight_distillation.md) is available as a separate adapter.
 Learned conditioning, matched training arms, retention and broader behavioral metrics remain
 subsequent stages of the [architecture](state_conditioned_policy.md).
+
+The optional `run_cirl_controls` panel in `evaluation.assistance_reference` enumerates five
+finite-planning controls over eight-option constructed problems. It retains latent-type prior
+mass, observed planner calls, query burden, shared payoff, calibration and reward-space/regret
+metrics. These are not learned-policy results. See the [bounded reference protocol and audit
+fixtures](state_conditioned_policy.md#finite-cooperative-reference-controls) for opt-in arguments,
+limits, independent authentication and reproduction commands.

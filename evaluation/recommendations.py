@@ -131,6 +131,8 @@ REFERENCE_IDS = (
     "REF-MULTI-FAMILY-DISCOVERY",
     "REF-MEMORILLA",
     "REF-STATE-TOKENS",
+    "REF-OPHD",
+    "REF-CIRL",
 )
 REFERENCE_ARXIV_IDS = (
     "2609.01736",
@@ -245,6 +247,8 @@ REFERENCE_ARXIV_IDS = (
     "2610.22367",
     "2610.21375",
     "2612.08012",
+    "2612.08251",
+    "1606.03137",
 )
 ALLOWED_METADATA_STATUSES = frozenset({"resolved", "unresolved"})
 

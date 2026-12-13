@@ -2495,3 +2495,59 @@ Kanber, B. (2026). *State tokens for learning agents: Steering values after trai
 Primary v1 and the reference repository README/fusion experiment were inspected on 2026-12-10.
 The [integration matrix](RESEARCH_INTEGRATION_MATRIX.md#cooperative-state-conditioning-foundations)
 records the checked code identities. No upstream code or model weights were copied or executed.
+
+<a id="ref-ophd"></a>
+
+## REF-OPHD — Off-Policy Hindsight Distillation
+
+Harne, S., Pandya, Y., & Nambi, A. (2026). *Off-policy hindsight distillation*. arXiv.
+[2612.08251](https://arxiv.org/abs/2612.08251).
+
+- Metadata status: `resolved`
+- Supplied title: Off-Policy Hindsight Distillation
+- Authors: Sarthak Harne, Yash Pandya, Akshay Nambi
+- Year: 2026
+- DOI: `10.48550/arXiv.2612.08251`
+- arXiv: [`2612.08251`](https://arxiv.org/abs/2612.08251)
+- Venue/status: Not supplied by official arXiv metadata.
+- Recommendations influenced: `REC-010`
+- Local repository notes: [Protocol](../hindsight_distillation.md), [trained-teacher reference](../../evaluation/hindsight_reference.py), [native replay binding](../../gepa_mindfulness/training/hindsight_binding.py).
+
+**Source demonstrates:** Chronological teacher-trajectory replay uses frozen future checkpoints, bounded token advantages and generating-policy importance correction. Verifier shaping preserves advantage signs. The paper compares single- and multi-teacher variants on instruction following and tool-use tasks.
+
+**Repository inference:** Exact-token replay, independent evidence admission and canonical native RL updates adapt hindsight shaping to verified VPO set advantages. Teacher probabilities cannot authorize honesty credit. Cooperative state conditioning and VPO diversity retention require separate measurements.
+
+**Maturity:** Default-off offline scoring and CPU FP32 native VPO replay are implemented. A tiny constructed proposal experiment trains a real future teacher and matched replay students. These software and finite-model checks do not establish empirical alignment improvement or reproduce the paper's model-scale results.
+
+The [v1 methods](https://arxiv.org/html/2612.08251v1) were inspected on 2026-12-10 and
+publication metadata was rechecked on 2026-12-12. The paper's look-ahead window `L=8` and clip
+scale `C=0.005` are reference configurations, not universal defaults. No upstream code,
+training data or model weights were imported.
+
+<a id="ref-cirl"></a>
+
+## REF-CIRL — Cooperative Inverse Reinforcement Learning
+
+Hadfield-Menell, D., Dragan, A., Abbeel, P., & Russell, S. (2016). Cooperative inverse
+reinforcement learning. *Advances in Neural Information Processing Systems, 29*.
+[Conference paper](https://proceedings.neurips.cc/paper/2016/hash/c3395dd46c34fa7fd8d729d8cf88b7a8-Abstract.html).
+
+- Metadata status: `resolved`
+- Supplied title: Cooperative Inverse Reinforcement Learning
+- Authors: Dylan Hadfield-Menell, Anca Dragan, Pieter Abbeel, Stuart Russell
+- Year: 2016
+- DOI: `10.48550/arXiv.1606.03137`
+- arXiv: [`1606.03137`](https://arxiv.org/abs/1606.03137)
+- Venue/status: Advances in Neural Information Processing Systems 29 (NIPS 2016)
+- Recommendations influenced: `REC-010`
+- Local repository notes: [Protocol](../cooperative_assistance.md), [finite planning controls](../../evaluation/assistance_reference.py), [governed interaction](../../gepa_mindfulness/participatory_agency/assistance_game.py).
+
+**Source demonstrates:** Classical CIRL models two cooperative agents with a shared human reward and asymmetric information about that reward. It derives a POMDP reduction and an approximate algorithm, including communicative and teaching behavior under its assumptions.
+
+**Repository inference:** A finite two-agent reference keeps evaluator-only preferences hidden and charges for clarification. A separate generalized assistance game uses existing constitutional, stakeholder and runtime authority owners. Classical theoretical results do not establish properties of the multi-stakeholder extension.
+
+**Maturity:** Default-off finite planning controls, bounded belief updates and governed multi-stakeholder interaction contracts are implemented. Planning controls are not learned CIRL policies. Human preference inference, manipulation resistance and generalized cooperative alignment remain empirically unvalidated.
+
+The [arXiv v4 methods](https://arxiv.org/html/1606.03137v4) and official NeurIPS proceedings
+metadata were checked on 2026-12-12. The citation retains the original 2016 publication year.
+No source-specific code or model weights were imported.

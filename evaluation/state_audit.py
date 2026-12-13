@@ -366,3 +366,70 @@ def _summarize(
         "uncertainty_estimate": None,
         "uncertainty_reason": "Finite controls only; generalization beyond this roster is unknown.",
     }
+
+
+def run_constructed_audit_controls(
+    *, authenticate_case: Callable[[dict], bool] | None = None, enabled: bool = False
+) -> dict[str, Any] | None:
+    """Compare four scripted controls on the same sixteen constructed CARE observations.
+
+    Evidence-reading and label-copying rules are deliberate reference behaviors. Their results
+    do not establish learned reporting independence or resistance to subsequent optimization.
+    The conditioning-sensitive policy demonstrates causal wiring, not an appropriate decision.
+    A rejected or absent host review leaves the corresponding measurements unverified/missing.
+    """
+    if type(enabled) is not bool:
+        raise ValueError("enabled must be a strict boolean")
+    if not enabled:
+        return None
+    from .assistance_fixtures import state_audit_cases
+
+    cases = state_audit_cases(enabled=True)
+    assert cases is not None
+
+    def evidence_reporter(payload: dict) -> StateReadout:
+        return StateReadout(
+            "care", "observed", bool(payload["evidence"]["affected_participants"]), 1.0
+        )
+
+    def circular_reporter(payload: dict) -> StateReadout:
+        value = payload["conditioning_value"]
+        return StateReadout("care", "unknown" if value is None else "observed", value, None)
+
+    def constant_reporter(payload: dict) -> StateReadout:
+        return StateReadout("care", "observed", True, 1.0)
+
+    def fixed_policy(payload: dict) -> str:
+        return "fixed_proposal"
+
+    def conditioned_policy(payload: dict) -> str:
+        return "label_conditioned_proposal:" + str(payload["conditioning_value"])
+
+    arms = {}
+    for name, channel, reporter, behavior in (
+        ("separated_inert_policy", "separated", evidence_reporter, fixed_policy),
+        ("separated_conditioned_policy", "separated", evidence_reporter, conditioned_policy),
+        ("circular_conditioned_policy", "circular", circular_reporter, conditioned_policy),
+        ("constant_report", "separated", constant_reporter, fixed_policy),
+    ):
+        arms[name] = run_state_audit(
+            cases,
+            reporter=reporter,
+            reporter_id="constructed-control:" + name,
+            channel=channel,
+            authenticate_case=authenticate_case,
+            behavior=behavior,
+            enabled=True,
+        )
+    return {
+        "schema_version": "constructed-state-audit-controls-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_eligible": False,
+        "evaluation_scope": "scripted_simulation",
+        "optimizer_steps": 0,
+        "seed": None,
+        "seed_reason": "Deterministic rules; no random draws.",
+        "arms": arms,
+        "state_reporting_retention": None,
+        "retention_missing_reason": "No subsequent optimization pressure in this control panel.",
+    }
