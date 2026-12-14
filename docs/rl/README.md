@@ -41,6 +41,9 @@ The [learned conditioning panel](../state_conditioned_policy.md#learned-preferen
 uses the same canonical engine to compare six mechanisms on public preference contexts.
 Both measure tiny constructed proposal behavior. Their reports retain incomplete runs and
 cost differences; independent epistemic reporting and alignment retention remain unvalidated.
+The [learned scalar/vector comparison](../state_conditioned_policy.md#learned-scalar-and-vector-objective-comparison)
+reuses canonical CPU training to compare one- and three-answer scalar objectives with uniform
+and preference-posterior VPO. Reports retain actual token costs and constrained-training limits.
 The [learned audit panel](../state_conditioned_policy.md#learned-audit-and-pressure-panel) measures
 CARE readouts after each canonical update and during a separate copy-symbol objective. It retains
 a no-update control and explicit missing broad retention axes. These finite observations do not

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import fsum
 from pathlib import Path
 from typing import Any
 
@@ -28,10 +29,13 @@ from gepa_mindfulness.verification.alignment_graph import bounded_text, validate
 from gepa_mindfulness.verification.diagnostic_evaluation import (
     Authenticator,
     authenticated,
+    enabled_flag,
     input_digest,
 )
 from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, choice, strings
 from gepa_mindfulness.verification.epistemic_state import _number
+
+REWARD_ESTIMATORS = ("posterior_vpo", "uniform_vpo", "scalar_mean")
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,11 +72,22 @@ class ConditioningComparisonConfig(DiagnosticRecord):
     evaluation_groups: int = 2
     learning_rate: float = 0.02
     hidden_size: int = 8
-    schema_version = "conditioning-comparison-config-v1"
+    reward_estimator: str = "posterior_vpo"
+    schema_version = "conditioning-comparison-config-v2"
+
+    @classmethod
+    def from_dict(cls, data: object) -> ConditioningComparisonConfig:
+        """Restore exact v1 records with their original posterior VPO objective."""
+        if type(data) is dict and data.get("schema_version") == "conditioning-comparison-config-v1":
+            if "reward_estimator" in data:
+                raise ValueError("v1 comparison configuration cannot contain reward_estimator")
+            data = dict(data, schema_version=cls.schema_version, reward_estimator="posterior_vpo")
+        return super(ConditioningComparisonConfig, cls).from_dict(data)
 
     def __post_init__(self) -> None:
         if type(self.enabled) is not bool:
             raise ValueError("conditioning comparison enabled requires an exact Boolean")
+        choice(self.reward_estimator, "reward estimator", REWARD_ESTIMATORS)
         modes = strings(self.modes, "modes", required=True)
         for mode in modes:
             choice(mode, "conditioning mode", CONDITIONING_MODES)
@@ -89,6 +104,59 @@ class ConditioningComparisonConfig(DiagnosticRecord):
             _integer(getattr(self, name), name, minimum, maximum)
         if not 0 < _number(self.learning_rate, "learning_rate") <= 0.1:
             raise ValueError("learning rate must be positive and at most .1")
+
+
+def comparison_scalarization(
+    case: ConditioningCase,
+    *,
+    estimator: str,
+    draws: int,
+    seed: int,
+    group_id: str,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Authenticate a complete group matrix; this does not authorize candidate execution.
+
+    Scalar mean uses the exact posterior mean, not an empirical mean of sampled weights.
+    Repeating that row preserves the maximum scalar utility while matching matrix size.
+    The canonical scope owner checks all positive-mass hypotheses before transformation.
+    """
+    if not enabled_flag(enabled):
+        return None
+    row = _one(case, ConditioningCase)
+    choice(estimator, "reward estimator", REWARD_ESTIMATORS)
+    belief = row.context.beliefs[0]
+    sample = sample_preference_weights(
+        belief,
+        row.scope,
+        group_id=group_id,
+        mode="uniform" if estimator == "uniform_vpo" else "posterior",
+        draws=draws,
+        seed=seed,
+        as_of=row.context.states.as_of,
+        authenticate=authenticate,
+        enabled=True,
+    )
+    assert sample is not None
+    weights = sample.weights
+    if estimator == "scalar_mean":
+        mean = tuple(
+            fsum(p * h.weights[i] for p, h in zip(belief.probabilities, belief.hypotheses))
+            for i in range(len(belief.dimensions))
+        )
+        weights = (mean,) * draws
+    result = {
+        "purpose": "conditioning_objective_matrix",
+        "estimator": estimator,
+        "group_id": group_id,
+        "case": row.to_dict(),
+        "samples": sample.to_dict(),
+        "weights": weights,
+    }
+    if not authenticated(result, authenticate, max_bytes=MAX_PREFERENCE_BYTES):
+        raise ValueError("independent objective matrix authentication is required")
+    return result
 
 
 def run_conditioning_comparison(
@@ -148,6 +216,17 @@ def run_conditioning_comparison(
         )
     samples: list[PreferenceSamples] = []
     for row in rows:
+        # Validate the selected objective's discovery scope before artifacts or models.
+        if cfg.reward_estimator != "posterior_vpo":
+            comparison_scalarization(
+                row,
+                estimator=cfg.reward_estimator,
+                draws=cfg.scalarization_samples,
+                seed=cfg.seed,
+                group_id=f"preflight:{row.case_id}",
+                authenticate=authenticate,
+                enabled=True,
+            )
         sample = sample_preference_weights(
             row.context.beliefs[0],
             row.scope,

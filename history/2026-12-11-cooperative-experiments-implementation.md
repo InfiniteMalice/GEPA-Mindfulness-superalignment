@@ -329,6 +329,43 @@ build, installed default-off and enabled smoke, protected hashes, full suite and
 stage review. Update canonical corrective and cooperative guides with reproduction and exact
 evidence limits. Broader learned A/B/E/generalized experiments remain required by the goal.
 
+## Task 3 refinement: learned scalar and vector objectives
+
+Continue from2162ccc1 in the completed, reused phase5b worktree on
+`codex/cooperative-learned-diversity`. Extend `conditioning_comparison` and its native runner;
+reuse canonical VPO credit for every update. A repeated posterior-mean weight implements
+scalar expected utility, with a maximum across proposals in the multi-answer control.
+Uniform Dirichlet(1) and authorized posterior samples implement the two vector objectives.
+Sample once per prompt group, retain the exact matrix, and reuse it for all rollout sets.
+Keep posterior sampling as the existing default; migrate exact v1 configuration records to
+that default and reject mixed-version fields. All modes retain host review and scope checks.
+
+Add one optional common-runner panel with four actual learned arms: scalar single answer,
+scalar multi-answer, uniform VPO and preference-posterior VPO. Use FiLM for all four, identical
+public feature banks and eight options, at most three proposals, the same learning rate,
+group size, initialization seed, evaluation seeds and requested optimizer updates. Reuse the
+seven public preference contexts, training on uncertain .25/.75 posteriors and evaluating
+the other five held-out settings. Pure training posteriors would make posterior VPO and its
+mean-scalar control identical; retain the uncertain split in authenticated source metadata.
+Do not expose a realized preference oracle. Report per-arm actual token/evaluation/optimizer
+costs and any early stop; single-answer and multi-answer token budgets differ structurally.
+
+Measure observed before/after reward-space diversity, Pareto/supported coverage, duplicates,
+posterior utility and oracle generation/selection regret using existing owners. Preserve
+all failed or incomplete arms and child artifacts. This bounded classical proposal task has
+no invalid options, learned governance or multi-stakeholder aggregation. Include an explicit
+unavailable constrained-training row: canonical admission quarantines the whole rollout when
+any candidate is invalid; the existing eligible-subset evaluator remains offline. Do not
+claim that an all-valid control measures constrained-subset training or safety generalization.
+
+Tests first: exact scalar mean and Dirichlet matrices; one shared matrix per group; repeated
+scalar samples preserve the scalar maximum; v1 migration and malformed modes; unchanged
+default behavior; real canonical updates for all four arms on uncertain training contexts;
+identical initial parameter hashes; measured candidate/token costs and before/after outputs;
+failure preservation and disabled import/artifact behavior. Retain the full A/B/E/generalized
+goal and the constrained-credit blocker. Run affected and full gates, installed smoke, protected
+hash checks and one fresh whole-stage review before publication.
+
 ## Task 3 refinement: isolated hindsight signal ablations
 
 Continue in `codex/cooperative-hindsight-ablations` from5d719cd9 while preceding delivery
