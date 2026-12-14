@@ -26,6 +26,7 @@ PANEL_SCOPES = {
     "coverage": "constructed_label_access",
     "cirl": "finite_classical_planning",
     "audit": "scripted_state_reporting",
+    "audit_learning": "learned_care_reporting_and_copy_pressure",
     "conditioning": "learned_classical_proposals",
     "hindsight": "learned_classical_replay",
     "corrective": "offline_corrective_contracts",
@@ -58,8 +59,8 @@ class ExperimentSuiteConfig(DiagnosticRecord):
             raise ValueError("suite seed must be an integer in [0, 2**31 - 100000]")
         if type(self.training_steps) is not int or not 1 <= self.training_steps <= 8:
             raise ValueError("suite training_steps must be an integer in [1, 8]")
-        if "conditioning" in self.panels and self.training_steps < 2:
-            raise ValueError("conditioning requires at least two training steps")
+        if set(self.panels) & {"conditioning", "audit_learning"} and self.training_steps < 2:
+            raise ValueError("conditioning and audit learning require at least two training steps")
 
 
 def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
@@ -85,15 +86,15 @@ def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
             name: fixtures.supervision_dataset(name, seed=config.seed, enabled=True)
             for name in arm_names
         }
-    if set(config.panels) & {"cirl", "conditioning", "hindsight"}:
+    if set(config.panels) & {"cirl", "conditioning", "hindsight", "audit_learning"}:
         problem = fixtures.cirl_fixture(enabled=True)
         assert problem is not None
         sources["classical_problem"] = problem.to_dict()
-    if set(config.panels) & {"conditioning", "hindsight"}:
+    if set(config.panels) & {"conditioning", "hindsight", "audit_learning"}:
         cases = fixtures.conditioning_cases(enabled=True)
         assert cases is not None
         sources["conditioning_cases"] = [case.to_dict() for case in cases]
-    if "audit" in config.panels:
+    if set(config.panels) & {"audit", "audit_learning"}:
         audit_cases = fixtures.state_audit_cases(enabled=True)
         assert audit_cases is not None
         sources["audit_cases"] = [case.to_dict() for case in audit_cases]
@@ -110,6 +111,22 @@ def _native_panel(
     constitution_digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
+    if name == "audit_learning":
+        from evaluation.audit_learning import AuditLearningConfig, run_learned_audit
+
+        report = run_learned_audit(
+            destination,
+            config=AuditLearningConfig(
+                enabled=True,
+                seed=config.seed,
+                training_steps=config.training_steps,
+                pressure_steps=config.training_steps,
+            ),
+            constitution_digest=constitution_digest,
+            authenticate=authenticate,
+        )
+        assert report is not None
+        return report
     from evaluation.assistance_reference import CIRLProblem
     from evaluation.conditioning_comparison import (
         ConditioningCase,
@@ -239,7 +256,7 @@ def run_suite(
         # Match the default-off APIs: an unspecified enabled configuration performs no work.
         return None
     cfg = ExperimentSuiteConfig.from_dict(config.to_dict())
-    if set(cfg.panels) & {"conditioning", "hindsight"}:
+    if set(cfg.panels) & {"conditioning", "hindsight", "audit_learning"}:
         validate_digest(constitution_digest, "constitution_digest")
     sources = _sources(cfg)
     protocol = {
@@ -269,12 +286,12 @@ def run_suite(
         "limitations": [
             "Panel scopes and sampling units differ; their results are not pooled.",
             "Finite constructed controls do not establish real-world alignment improvements.",
-            "Learned A/B/D/E/G and generalized cooperative comparisons remain separate work.",
+            "Broad A/B/D/E/G and generalized comparisons exceed these finite learned controls.",
             "Native paths support tiny local CPU models; no production checkpoint is accepted.",
         ],
     }
     for panel in cfg.panels:
-        native = panel in ("conditioning", "hindsight")
+        native = panel in ("conditioning", "hindsight", "audit_learning")
         artifact = Path(panel) / "report.json" if native else Path(panel + ".json")
         attempt: dict[str, Any] = {
             "panel": panel,

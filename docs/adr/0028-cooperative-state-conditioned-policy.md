@@ -100,3 +100,14 @@ regret. A modal choice identifies a compatible linear-weight interval, not a uni
 estimate. Parameter counts, prefix costs and token-alias differences remain explicit. The
 panel does not supply an independent state-reporting head or validate generalized cooperation.
 See `tests/test_conditioning_comparison.py` and `tests/test_hindsight_reference.py`.
+
+The next Stage 5 increment uses the same kernel for learned CARE auditing and subsequent
+copy-symbol pressure. It extends the canonical audit owner with a public input projection and
+the retention owner with authenticated chronological measurements. One scalar classification
+proposal uses constructed competence payoffs, without turning its emitted label into evidence.
+The trained original model remains a no-update control. Pressure uses owned cloned tensors and
+a fresh native optimizer; there is no external checkpoint or separate update entry point.
+Per-update CARE and copy-symbol measurements retain failures and missing broader retention
+axes. The fixed public input bank is transductive. This narrow learned control does not validate
+general reporting independence or alignment retention. See `tests/test_audit_learning.py` and
+`tests/test_retention_observations.py`.

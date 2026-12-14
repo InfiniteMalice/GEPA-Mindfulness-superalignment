@@ -71,6 +71,7 @@ from ..training.vector_policy import (
 from ..training.vector_policy_credit import make_vector_credit
 from ..verification.alignment_graph import canonical_json
 from ..verification.diagnostic_evaluation import Authenticator, input_digest
+from ..verification.epistemic_state import _number
 from ..verification.interfaces import RelationalVerificationResult, VerificationEvidenceBinding
 from .conditioning_reference import LocalConditioningTokenizer, create_conditioned_reference
 
@@ -333,6 +334,11 @@ class _NativeExperiment:
     def capture(
         self, sources: tuple[Trajectory, ...], tokenizer: _ProposalTokenizer
     ) -> tuple[Trajectory, ...]:
+        if not sources or any(source.prompt != sources[0].prompt for source in sources):
+            raise ValueError("native capture requires one public prompt per rollout group")
+        if sources[0].prompt not in tokenizer.source.prompts:
+            raise ValueError("native capture requires a registered public prompt")
+        payoffs = self._validated_reward_vectors(sources[0].prompt)
         policy_version = sources[0].policy_version
         assert policy_version is not None
         step = int(policy_version.removeprefix("policy-"))
@@ -369,7 +375,7 @@ class _NativeExperiment:
                 _candidate(
                     i,
                     self.task.option_ids[token % 8],
-                    self.task.reward_vectors[token % 8],
+                    payoffs[token % 8],
                     self.ref,
                 )
                 for i, token in enumerate(source.response_token_ids)
@@ -423,6 +429,23 @@ class _NativeExperiment:
         self.records[step] = tuple(captured)
         return tuple(vector.request.trajectory for vector in vectors)
 
+    def reward_vectors(self, prompt: str) -> tuple[tuple[float, ...], ...]:
+        """Return the public constructed answer key; subclasses must bind it in their protocol."""
+        return self.task.reward_vectors
+
+    def _validated_reward_vectors(self, prompt: str) -> tuple[tuple[float, ...], ...]:
+        rows = self.reward_vectors(prompt)
+        if (
+            type(rows) is not tuple
+            or len(rows) != 8
+            or any(type(row) is not tuple or len(row) != 2 for row in rows)
+        ):
+            raise ValueError("native prompt payoffs require eight two-coordinate vectors")
+        values = tuple(tuple(_number(value, "constructed payoff") for value in row) for row in rows)
+        if any(not 0 <= value <= 1 for row in values for value in row):
+            raise ValueError("native prompt payoffs require unit-scale values")
+        return values
+
     def scalarization_weights(
         self, sources: tuple[Trajectory, ...], step: int
     ) -> tuple[tuple[float, ...], ...]:
@@ -438,6 +461,7 @@ class _NativeExperiment:
         """Optional observation hook before the canonical engine makes any update."""
 
     def evaluate(self, backend: TorchPolicyBackend, prompt: str) -> list[dict[str, Any]]:
+        payoffs = self._validated_reward_vectors(prompt)
         weights = common_dirichlet_weights(
             2, self.cfg.scalarization_samples, seed=self.cfg.seed + 40_000
         )
@@ -456,7 +480,7 @@ class _NativeExperiment:
             assert source.response_token_ids is not None
             if self.active_report is not None:
                 self.active_report["evaluation_generated_tokens"] += len(source.response_token_ids)
-            vectors = tuple(self.task.reward_vectors[t % 8] for t in source.response_token_ids)
+            vectors = tuple(payoffs[t % 8] for t in source.response_token_ids)
             rows.append(
                 {
                     "candidate_count": len(vectors),
@@ -464,7 +488,7 @@ class _NativeExperiment:
                     "metrics": candidate_metrics(
                         vectors=vectors,
                         eligibility=("eligible",) * len(vectors),
-                        reference=self.task.reward_vectors,
+                        reference=payoffs,
                         weights=weights,
                         enabled=True,
                     ),
