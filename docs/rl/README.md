@@ -30,6 +30,15 @@ VPO/OPHD CPU replay is experimental and disabled by default. Local tests cover n
 verified-set updates and resume with constructed future scores. They do not establish
 alignment improvements.
 
+The default-off [trained-teacher reference](../hindsight_distillation.md#trained-teacher-proposal-reference)
+captures real future-checkpoint scores and compares matched VPO-only and VPO–OPHD replay.
+The [learned conditioning panel](../state_conditioned_policy.md#learned-preference-conditioning-panel)
+uses the same canonical engine to compare six mechanisms on public preference contexts.
+Both measure tiny constructed proposal behavior. Their reports retain incomplete runs and
+cost differences; independent epistemic reporting and alignment retention remain unvalidated.
+The [common runner](../state_conditioned_policy.md#common-experiment-runner) provides default-off
+CLI orchestration with the same native owners and explicit host authentication.
+
 The [pure Mojo feasibility report](mojo_learner_feasibility.md) records three supported and six
 unknown gates. `--learner mojo` raises `pure Mojo learner is unsupported` before configuration or
 actor startup. The supported command direction for the experimental hybrid is `--learner pytorch`.

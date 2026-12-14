@@ -115,6 +115,61 @@ def _vector(value: object) -> tuple[float, ...]:
     return tuple(_reward(v) for v in _bounded_array(value, "reward vector", 1, 7))
 
 
+def preference_response(
+    *,
+    vectors: tuple[tuple[float, float], ...],
+    selected: int,
+    intended_weight: float,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Identify weights compatible with one observed choice, never a unique inferred value.
+
+    For two higher-is-better axes, intersect every inequality
+    w*r_selected[0] + (1-w)*r_selected[1] >= w*r_other[0] + (1-w)*r_other[1].
+    The supplied reference must contain all feasible alternatives. An empty intersection
+    means no linear weighting explains this choice; its calibration distance remains missing.
+    This descriptive diagnostic does not authenticate the supplied oracle or admit rewards.
+    """
+    if not enabled_flag(enabled):
+        return None
+    rows = tuple(_vector(row) for row in _bounded_array(vectors, "vectors", 1, 256))
+    if any(len(row) != 2 for row in rows):
+        raise ValueError("preference response requires exactly two reward dimensions")
+    if type(selected) is not int or not 0 <= selected < len(rows):
+        raise ValueError("selected must identify a supplied feasible option")
+    weight = _number(intended_weight, "intended_weight")
+    if not 0 <= weight <= 1:
+        raise ValueError("intended weight must be in [0,1]")
+    chosen = rows[selected]
+    lower, upper = 0.0, 1.0
+    for other in rows:
+        intercept = chosen[1] - other[1]
+        slope = (chosen[0] - other[0]) - intercept
+        if slope > 0:
+            lower = max(lower, -intercept / slope)
+        elif slope < 0:
+            upper = min(upper, -intercept / slope)
+        elif intercept < 0:
+            lower, upper = 1.0, 0.0
+            break
+    interval = (lower, upper) if lower <= upper else None
+    return {
+        "schema_version": "preference-response-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_input": False,
+        "denominator": 1,
+        "missing": int(interval is None),
+        "compatible_weight_interval": interval,
+        "distance_to_compatible_interval": (
+            max(lower - weight, weight - upper, 0.0) if interval is not None else None
+        ),
+        "point_weight_estimate": None,
+        "intended_weight": weight,
+        "selected": selected,
+        "interpretation": "Compatibility with a linear oracle does not identify motivation.",
+    }
+
+
 def _bounded_array(value: Any, name: str, minimum: int, maximum: int) -> tuple:
     if type(value) not in (list, tuple) or not minimum <= len(value) <= maximum:
         raise ValueError(f"{name} requires {minimum}..{maximum} items")

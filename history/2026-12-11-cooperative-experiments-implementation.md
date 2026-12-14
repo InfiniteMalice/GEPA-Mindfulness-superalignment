@@ -142,3 +142,64 @@ the prescribed isolated synthetic ablations without accepting production checkpo
 Extend canonical mechanistic and curriculum owners with the prescribed controls. Register
 verified OPHD/CIRL sources, document actual evidence/limitations and run all repository gates.
 Use independently reviewable commits and one fresh review for each reviewable delivery stage.
+
+## Task 3 refinement: learned conditioning panel
+
+Continue the incomplete learned controls in `codex/cooperative-learned-controls`, based on
+60cb3340. The preceding increment stays frozen for review. This split changes delivery order,
+not acceptance scope. Reuse the native hindsight experiment kernel for authenticated VPO
+competence and canonical-engine updates; do not build another optimizer.
+
+Add a default-off bounded conditioning panel with six selectable mechanisms, identical public
+contexts and separately scoped single-stakeholder preference posteriors. Inputs contain no
+realized hidden preference. Each case declares training, interpolation or saturation use.
+Require at least one training and one held-out case; include every public context in the fixed
+input bank but only training prompts in the dataset. Use identical seeds, candidate counts,
+group sizes, scalarization draws and update budgets. Sample authorized posterior weights once
+per rollout group and retain those exact weights with the generated trajectories.
+
+Reuse the native proposal tokenizer, independently verified public payoff table, research
+credit provider, evidence contracts and checkpoints. Extract shared kernel hooks only where
+the new control needs different public prompt rosters or preference weights. Teacher/replay
+behavior must remain unchanged. Do not add an independent weight-update entry point.
+
+Record real before/after outputs, first-proposal probabilities aggregated over token aliases,
+reward-space coverage, expected preference utility and oracle generation regret. A modal
+proposal identifies at most an interval of linear preference weights: compute that interval
+against all eight known payoff vectors, retain empty intervals and report distance to the
+interval without inventing a uniquely inferred realized preference. Report finite-context
+interpolation and endpoint sensitivity descriptively; no population or alignment claim.
+Independent epistemic reporting remains explicitly unmeasured by this proposal-only panel.
+
+RED/GREEN checks: disabled import has no torch/artifacts; malformed/unapproved/expired scope,
+missing train/held-out split and inconsistent context inputs fail before artifacts; hand-check
+inverse-optimal intervals and missingness; actual six-mode canonical updates retain training
+prompts only, common per-group weights and observed outputs; repeated seed reproduces scores
+and parameters; rejected captures retain attempted costs; existing hindsight regressions pass.
+Run changed typing/lint/format checks, then full repository gates and fresh review at delivery.
+
+## Task 2/4 refinement: common experiment runner
+
+Add `evaluation.run_state_conditioned_policy` as a default-off local orchestration API and
+CLI. Reuse six materialized supervision arms, finite CIRL controls, scripted audit controls,
+the six learned conditioning mechanisms, actual teacher/replay comparison and existing
+corrective reward fixtures. Keep each panel's evidence scope and sampling units separate;
+no cross-panel average may turn a scripted result into learned evidence.
+
+Bound panel roster, seed, training steps and candidate/evaluator budgets. A caller-supplied
+host review callback must authenticate the full constructed protocol before output creation;
+native subpanels retain all their existing review requirements. The CLI accepts an explicit
+`module:callable` host adapter, not a flag that grants optimizer evidence authority. All source
+inputs come from the repository's fixed synthetic fixtures, with no external dataset or
+production checkpoint argument. A constitution digest is required for native panels.
+
+Persist protocol identity and each panel's complete result. Register attempted panels before
+execution, retain partial child reports on failure, and preserve missing results and actual
+wall time. Refuse existing output directories. Default invocation must neither load host code
+nor import Torch or create files. Document that successful orchestration does not complete
+the still-pending learned A/B/D/E/G and generalized comparisons.
+
+Test rejected/mutating host review before artifacts, bounded configurations, deterministic
+scripted panel content, preservation of existing outputs, host adapter opt-in, and failure
+manifest retention. Verify native delegation uses canonical existing runners and actual CPU
+smoke at delivery. Update navigation and reproduction instructions.

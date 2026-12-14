@@ -2,8 +2,11 @@
 
 The [VPO admissibility protocol](vector_policy.md) documents default-off set-score experiments.
 The [cooperative state-conditioning guide](state_conditioned_policy.md) also documents six
-default-off neural conditioning mechanisms and native CPU update/resume checks. It describes experimental
-state records and supervision-coverage analysis, with explicit missing evidence.
+default-off neural conditioning mechanisms, native CPU checks and learned public-preference
+comparisons. It describes experimental state records and supervision coverage, with explicit
+missing evidence and unvalidated alignment claims.
+The [common experiment runner](state_conditioned_policy.md#common-experiment-runner) reproduces
+selected fixed-fixture panels with explicit host review and separate evidence scopes.
 The [cooperative assistance guide](cooperative_assistance.md) covers bounded interactions,
 classical CIRL reference planning, party controls and reward-space metrics.
 The [hindsight replay guide](hindsight_distillation.md) covers exact public OPHD capture,
