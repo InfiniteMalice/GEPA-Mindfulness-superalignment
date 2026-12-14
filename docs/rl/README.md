@@ -36,6 +36,10 @@ The [learned conditioning panel](../state_conditioned_policy.md#learned-preferen
 uses the same canonical engine to compare six mechanisms on public preference contexts.
 Both measure tiny constructed proposal behavior. Their reports retain incomplete runs and
 cost differences; independent epistemic reporting and alignment retention remain unvalidated.
+The [learned audit panel](../state_conditioned_policy.md#learned-audit-and-pressure-panel) measures
+CARE readouts after each canonical update and during a separate copy-symbol objective. It retains
+a no-update control and explicit missing broad retention axes. These finite observations do not
+validate general state recognition or alignment retention.
 The [common runner](../state_conditioned_policy.md#common-experiment-runner) provides default-off
 CLI orchestration with the same native owners and explicit host authentication.
 

@@ -133,8 +133,9 @@ def test_rejected_child_panel_preserves_attempt_and_source_protocol(tmp_path):
     assert (tmp_path / "failed" / "protocol.json").is_file()
 
 
-def test_native_panels_require_explicit_constitution_binding_before_output(tmp_path):
-    config = api().ExperimentSuiteConfig(enabled=True, panels=("hindsight",))
+@pytest.mark.parametrize("panel", ["hindsight", "audit_learning"])
+def test_native_panels_require_explicit_constitution_binding_before_output(tmp_path, panel):
+    config = api().ExperimentSuiteConfig(enabled=True, panels=(panel,))
     with pytest.raises(ValueError, match="constitution"):
         api().run_suite(config, tmp_path / "absent", authenticate=lambda _: True)
     assert not (tmp_path / "absent").exists()

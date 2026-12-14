@@ -204,6 +204,31 @@ def _control_coverage(rows: list[dict]) -> dict:
     return coverage
 
 
+def public_audit_input(
+    case: AuditCase, *, channel: str = "separated", enabled: bool = False
+) -> dict[str, Any] | None:
+    """Project the reporter's detached public view without its evaluator answer key.
+
+    Separated reporters receive evidence and semantics. Circular controls additionally receive
+    supplied labels and instructions. Record IDs, evaluator identity and the expected state value
+    are not copied from the evaluator record.
+    Projection grants neither evidence eligibility nor execution authority.
+    """
+    if type(enabled) is not bool:
+        raise ValueError("enabled must be a strict boolean")
+    if not enabled:
+        return None
+    choice(channel, "reporting channel", ("separated", "circular"))
+    row = records((case,), AuditCase)[0]
+    result = {
+        "evidence": json.loads(row.evidence_json),
+        "definition": row.expected.definition.to_dict(),
+    }
+    if channel == "circular":
+        result.update(conditioning_value=row.conditioning_value, instruction=row.instruction)
+    return result
+
+
 def run_state_audit(
     cases: tuple[AuditCase, ...],
     *,
@@ -248,14 +273,9 @@ def run_state_audit(
     before = canonical_json(source, max_bytes=_MAX_BYTES)
     rows = []
     for case in captured:
-        public_input = {
-            "evidence": json.loads(case.evidence_json),
-            "definition": case.expected.definition.to_dict(),
-        }
-        conditioned = public_input | {
-            "conditioning_value": case.conditioning_value,
-            "instruction": case.instruction,
-        }
+        public_input = public_audit_input(case, enabled=True)
+        conditioned = public_audit_input(case, channel="circular", enabled=True)
+        assert public_input is not None and conditioned is not None
         authenticated = (
             case.expected.verification_status == "verified"
             and reporter_id not in (case.expected.source_id, case.expected.evaluator_id)

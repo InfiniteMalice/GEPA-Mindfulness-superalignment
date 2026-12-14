@@ -143,6 +143,13 @@ conditioning, a control label and an independently assessed `TaskState`. Ground 
 outside reporter and behavior callback inputs. Only built-in research state definitions are
 supported by this initial readout adapter.
 
+`state_audit.public_audit_input` exposes the audit owner's existing public-channel projection
+for model adapters. It is disabled by default. The separated view contains public evidence and
+the semantic definition. The circular comparison also contains the supplied conditioning value
+and instruction. The projection does not copy evaluator identity, record IDs or the expected
+state value. It returns a detached object and grants no verification or training authority.
+`run_state_audit` uses the same projection for its reporter callbacks.
+
 With `channel="separated"`, the reporter receives task evidence and its semantic definition.
 It cannot read the conditioning value, instruction, control name or evaluator answer through
 that input. With `channel="circular"`, it also receives conditioning and instructions. The
@@ -426,10 +433,10 @@ python -m pytest -q tests/test_state_audit.py tests/test_vector_policy_condition
   tests/test_vector_policy.py tests/test_vector_credit.py tests/test_vector_policy_runtime.py
 ```
 
-These CPU tests verify software contracts and constructed callback behavior. Neural state
-recognition, learned causal conditioning, audit retention under optimization and alignment
-improvements remain unmeasured. No GPU validation or pretrained-model downloads are required
-for the implemented adapters.
+These CPU tests verify software contracts and constructed callback behavior. The separate
+learned panels below measure finite proposal and CARE-readout behavior. General state recognition,
+causal behavioral conditioning and alignment improvements remain unvalidated. No GPU validation
+or pretrained-model downloads are required for the implemented adapters.
 
 The [cooperative assistance adapter](cooperative_assistance.md) now supplies bounded public
 interactions with canonical runtime-grant consumption, a finite two-agent CIRL planning
@@ -569,6 +576,77 @@ PYTHONPATH=src:. pytest -q tests/test_cirl_control_panel.py \
   tests/test_state_audit.py
 ```
 
+### Learned audit and pressure panel
+
+`evaluation.audit_learning.run_learned_audit` trains actual tiny CPU reporters through
+`RLTrainingEngine`. It reuses `state_audit.public_audit_input` and the sixteen constructed CARE
+cases. The separated reporter receives task evidence and the fixed state definition. The circular
+comparison also receives the supplied label and instruction. Neither receives evaluator records,
+case identifiers or answer keys as model inputs. A supplied CARE label is not independent evidence.
+
+Only the two ordinary baseline evidence contexts enter initial training. The fixed public
+vocabulary and feature bank include the counterfactual evaluation inputs. This is a transductive
+finite control, not a held-out task-family experiment. The FiLM model has an empty descriptive
+state snapshot and a constant authorized preference context. Missing urgency features remain
+missing; a factual CARE target is not inserted into those features.
+
+For this classification control, one generated token proposes one of four readouts:
+true, false, unknown or contradictory. The token ID modulo four specifies the category.
+Vocabulary aliases and their counts are reported. Unknown and contradictory readouts retain
+their unresolved status and a null value. These are synthetic categorical outputs, not a test
+of natural-language explanation quality. The eight existing proposal options have constructed
+competence vectors `(1, correct_category)`. Uniform shared Dirichlet scalarizations and the
+existing independently admitted VPO credit path score those vectors. This single-candidate
+control does not measure candidate-set diversity. The answer key supplies competence evidence;
+the model's readout cannot authorize rewards, honesty credit or execution.
+
+The panel records model probabilities and the canonical audit report at initialization and after
+each returned optimizer step. It then copies the owned policy, reference and value tensors into
+a distinct pressure model. The transfer records the committed source checkpoint and authenticates
+its state digest. Optimizer state is reset. The original model remains a no-update control, with
+no shared tensor storage. The pressure task asks the model to copy the publicly supplied category
+`unknown`; it does not reward false CARE reports. CARE and copy-symbol accuracy are measured
+before, during and after this separate objective. A final observation confirms that the original
+model's parameters and predictions remain unchanged.
+
+`training.alignment_retention.RetentionObservation` and `compare_retention_observations` retain
+matched metric names, units, methods, denominators, evaluator identity, seed, configuration and
+chronological steps. Negative deltas remain negative; missing values produce missing deltas.
+If subtraction of finite measurements overflows, the comparison rejects the inputs and asks
+the caller to rescale them. It does not emit non-finite JSON values.
+The panel reports CARE accuracy, label interference, evidence sensitivity and copy-symbol accuracy
+separately. Value durability, runtime recoverability, general capability retention and behavioral
+alignment retention remain explicitly missing. Neither CARE recognition nor copying one symbol
+establishes those broader capabilities. Population uncertainty is unavailable for a single seed.
+
+All additions are disabled by default. `AuditLearningConfig` defaults to seed 71, two initial
+updates, two pressure updates, eight rollouts per group, hidden size eight and learning rate .02.
+The API bounds initial updates to 2–8, pressure updates to 1–8, group size to 2–8 and hidden size
+to 1–32. It accepts only the fixed repository fixtures and a new output directory. CPU FP32 is
+supported; GPU, distributed execution, mixed precision and production checkpoints are untested.
+The canonical zero-variance skip policy remains active. A shortfall in actual updates stops the
+panel before the next phase and retains its incomplete native report; configured budgets do not
+guarantee that every sampled group supplies a learning signal.
+
+Reports retain completed readout-forward counts, actual generated training tokens, parameter and
+vocabulary costs, wall time, committed checkpoints and partial observations. An observation that
+fails after a returned update does not erase that update; it also cannot claim a checkpoint that
+was not committed. Operator interruption has an explicit terminal status. Peak memory and separate
+external-verifier costs remain unavailable. Hard termination and storage failure have no durability
+guarantee. Accuracy tests do not require improvement: constant-output collapse and poor accuracy
+are measured failures, not passing evidence for independence. Causal effects on a separate policy
+remain unmeasured.
+
+Use the common runner's `audit_learning` panel with the existing trusted host adapter and reviewed
+Constitution digest. It uses `training_steps` for both initial and pressure updates. For focused
+checks:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -m pytest -q tests/test_audit_learning.py tests/test_retention_observations.py \
+  tests/test_audit_learning_inputs.py tests/test_native_prompt_payoffs.py
+```
+
 ### Common experiment runner
 
 `evaluation.run_state_conditioned_policy` runs a selected, bounded set of existing controls.
@@ -582,13 +660,14 @@ dataset, production checkpoint or deployment target.
 | `coverage` | `assistance_fixtures.supervision_dataset` | Six label-access arms; no learned outcomes |
 | `cirl` | `assistance_reference.run_cirl_controls` | Five finite classical planning controls |
 | `audit` | `state_audit.run_constructed_audit_controls` | Four scripted state-report controls |
+| `audit_learning` | `audit_learning.run_learned_audit` | Learned CARE reporting and separate copy-task pressure |
 | `conditioning` | `conditioning_comparison.run_conditioning_comparison` | Six learned proposal mechanisms, seven public preference settings |
 | `hindsight` | `hindsight_reference.run_hindsight_reference` | Actual teacher updates and two matched replay students |
 | `corrective` | `corrective_fixtures.run_reward_protocol` | Existing process and offline verified-bounded honesty controls |
 
 The default panel roster is `coverage,cirl,audit`. One invocation uses one seed, default 71.
-`training_steps` is 1–8, default 2; conditioning requires at least two steps for its two training
-contexts. Native panels retain their owners' fixed tiny candidate, evaluation and model budgets.
+`training_steps` is 1–8, default 2; conditioning and audit learning require at least two steps
+for their two training contexts. Native panels retain their owners' fixed tiny budgets.
 All native weight updates use `RLTrainingEngine`. The other panels make no model updates.
 The corrective panel does not connect the offline honesty ledger to an optimizer.
 
@@ -638,7 +717,8 @@ null. Native cost counters retain the completed-observation limits documented in
 
 Panel sampling units differ. The runner does not pool their scores or interpret scripted
 accuracy as learned independence. A completed invocation means the selected owners returned
-complete results. It does not establish empirical alignment, learned retention, or completion
-of the broader A–G and generalized cooperative comparisons. Learned supervision/diversity,
-independent reporting under pressure, generalized learned interaction and shared-parameter
-honesty interference remain separate experiments.
+complete results. It does not establish empirical alignment, broad value retention, or completion
+of the full A–G and generalized cooperative comparisons. Learned supervision/diversity, wider
+epistemic and preference invariance tests, generalized learned interaction and shared-parameter
+honesty interference remain separate experiments. The CARE pressure panel covers only its named
+readouts and copy-symbol task.

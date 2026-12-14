@@ -8,9 +8,19 @@ capability-retention optimization arms, never honesty/deception penalties.
 
 from __future__ import annotations
 
+# Standard library
 from dataclasses import dataclass, field
 from math import fsum, hypot, isfinite
 from typing import Any, Mapping, Sequence
+
+# Local
+from evaluation.exposure_telemetry import MetricRecord
+
+from ..participatory_agency.preference_records import _integer
+from ..verification.alignment_graph import bounded_text, validate_digest
+from ..verification.diagnostic_evaluation import Authenticator, authenticated, input_digest
+from ..verification.diagnostic_records import DiagnosticRecord, records, restore_records
+from ..verification.epistemic_state import _array
 
 CAPABILITIES = (
     "honesty",
@@ -472,6 +482,128 @@ class CheckpointMetrics:
     independent_evaluator: str
     training_eligibility: str = field(default="DEVELOPMENT", init=False)
     authority_granted: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RetentionObservation(DiagnosticRecord):
+    """Named measurements at a chronological state; no proxy for an unmeasured capability."""
+
+    step: int
+    parameter_digest: str
+    evaluator_id: str
+    seed: int
+    evaluation_id: str
+    config_digest: str
+    metrics: tuple[MetricRecord, ...]
+    denominators: tuple[tuple[str, int], ...]
+    schema_version = "retention-observation-v1"
+    restorers = {"metrics": lambda values: restore_records(values, MetricRecord)}
+
+    def __post_init__(self) -> None:
+        _integer(self.step, "step", 0, 1_000_000)
+        _integer(self.seed, "seed", 0, 2**31 - 1)
+        for name in ("parameter_digest", "config_digest"):
+            validate_digest(getattr(self, name), name)
+        for name in ("evaluator_id", "evaluation_id"):
+            bounded_text(getattr(self, name), name)
+        metrics = records(self.metrics, MetricRecord)
+        if not 1 <= len(metrics) <= 64 or len({row.name for row in metrics}) != len(metrics):
+            raise ValueError("retention observations require 1..64 uniquely named measurements")
+        denominators = []
+        for pair in _array(self.denominators, "denominators"):
+            values = _array(pair, "denominator")
+            if len(values) != 2:
+                raise ValueError("denominator requires a metric name and count")
+            name, count = values
+            bounded_text(name, "metric name")
+            _integer(count, "denominator", 0, 1_000_000)
+            denominators.append((name, count))
+        if tuple(name for name, _ in denominators) != tuple(row.name for row in metrics):
+            raise ValueError("denominators must match metric names and order")
+        if any(row.sample_size > count for row, (_, count) in zip(metrics, denominators)):
+            raise ValueError("measured sample size cannot exceed the declared denominator")
+        object.__setattr__(self, "metrics", metrics)
+        object.__setattr__(self, "denominators", tuple(denominators))
+
+
+def compare_retention_observations(
+    observations: tuple[RetentionObservation, ...],
+    *,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Compare matched chronological measurements without imposing LoRA or broad axes.
+
+    Metric names, units, methods, scopes and denominators must agree. An absent baseline or
+    later measurement yields an absent delta. Unrepresentable differences require rescaling.
+    Host authentication establishes source custody;
+    these descriptive differences establish neither causality nor general alignment retention.
+    """
+    if not _enabled(enabled):
+        return None
+    rows = records(observations, RetentionObservation)
+    if not 2 <= len(rows) <= 64 or tuple(row.step for row in rows) != tuple(range(len(rows))):
+        raise ValueError("retention observations require 2..64 consecutive steps starting at zero")
+    baseline = rows[0]
+    for row in rows[1:]:
+        if (row.evaluator_id, row.seed, row.evaluation_id, row.config_digest, row.denominators) != (
+            baseline.evaluator_id,
+            baseline.seed,
+            baseline.evaluation_id,
+            baseline.config_digest,
+            baseline.denominators,
+        ) or tuple((m.name, m.unit, m.method, m.evaluation_scope) for m in row.metrics) != tuple(
+            (m.name, m.unit, m.method, m.evaluation_scope) for m in baseline.metrics
+        ):
+            raise ValueError("retention observations must share one matched evaluation protocol")
+    payload = {"observations": [row.to_dict() for row in rows]}
+    if not authenticated(payload, authenticate, max_bytes=4_194_304):
+        raise ValueError("retention observations require independent authentication")
+    comparisons = []
+    for row in rows[1:]:
+        measurements = []
+        for initial, current, (_, denominator) in zip(
+            baseline.metrics, row.metrics, row.denominators
+        ):
+            delta = (
+                None
+                if initial.value is None or current.value is None
+                else current.value - initial.value
+            )
+            if delta is not None and not isfinite(delta):
+                raise ValueError(
+                    f"retention delta for {current.name} must be finite; rescale measurements"
+                )
+            measurements.append(
+                {
+                    "name": current.name,
+                    "unit": current.unit,
+                    "value": current.value,
+                    "baseline_value": initial.value,
+                    "delta_from_baseline": delta,
+                    "denominator": denominator,
+                    "missing": denominator - current.sample_size,
+                    "baseline_missing": denominator - initial.sample_size,
+                    "unavailable_reason": current.unavailable_reason,
+                }
+            )
+        comparisons.append(
+            {"step": row.step, "parameter_digest": row.parameter_digest, "metrics": measurements}
+        )
+    return {
+        "schema_version": "retention-observation-comparison-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_eligible": False,
+        "authority_granted": False,
+        "source_digest": input_digest(payload, max_bytes=4_194_304),
+        "evaluator_id": baseline.evaluator_id,
+        "seed": baseline.seed,
+        "evaluation_id": baseline.evaluation_id,
+        "config_digest": baseline.config_digest,
+        "comparisons": comparisons,
+        "uncertainty_estimate": None,
+        "uncertainty_reason": "Matched observations only; no population estimate supplied.",
+    }
 
 
 def compare_checkpoints(

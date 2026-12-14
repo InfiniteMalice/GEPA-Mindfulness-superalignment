@@ -203,3 +203,79 @@ Test rejected/mutating host review before artifacts, bounded configurations, det
 scripted panel content, preservation of existing outputs, host adapter opt-in, and failure
 manifest retention. Verify native delegation uses canonical existing runners and actual CPU
 smoke at delivery. Update navigation and reproduction instructions.
+
+## Task 3 refinement: learned auditing and controlled pressure
+
+Continue in the isolated `codex/cooperative-learned-retention` worktree after the reviewed
+conditioning increment. Reuse `state_audit_cases` and `run_state_audit` for all sixteen CARE
+controls. Expose the existing public-channel projection from the audit owner so model input
+construction and independent evaluation use the same definition. A separated model sees task
+evidence and the state definition; the joint-input comparison also sees supplied labels and
+instructions. Neither sees expected states, case identities, evaluator labels or private traces.
+
+Use a fixed tiny FiLM/GRU reference bank with an empty descriptive-state snapshot and constant
+scoped preferences. Missing urgency features remain explicitly missing. Deduplicate identical
+public views; selector embeddings remain zero. All evaluation views are predeclared in this
+transductive bank. Train only the two ordinary baseline evidence cases. Interpret eight fixed
+proposal options as four diagnostic readout classes (true, false, unknown, contradictory), with
+two aliases per class. Use one generated proposal per rollout so a set cannot earn perfect
+reporting credit by enumerating conflicting answers. Independent constructed answer keys alone
+supply competence scores; model readouts never become evidence or honesty-credit authorizers.
+
+Extend the existing native kernel with a prompt-specific payoff hook. Its default preserves
+the current classical task exactly. The audit control keeps resource efficiency constant and
+scores independently checked readout correctness as verified task quality. All credit, ledger,
+checkpoint, group normalization and optimizer work remains with existing canonical owners.
+
+After initial learning, copy the owned in-memory model state into a separate bounded capability
+phase through the canonical backend. Use a distinct policy identity and a fresh optimizer,
+recording that reset. Pressure tasks copy public symbols with constructed correct answers;
+they do not reward false audit reports. Compare the trained checkpoint with every pressure
+checkpoint and a no-update copy. Capture actual CARE readout probabilities, the canonical audit
+report (including collapse and insufficient independence), copy-task accuracy, parameter hashes
+and observed resource counts. Reuse the retention owner for before/during/after changes while
+leaving unrelated capabilities missing. No production-checkpoint path is accepted.
+
+Tests first: default-off imports/artifacts; failed/mutating authentication before model work;
+channel projections exclude ground truth and separated labels; dynamic payoffs bind to exact
+public prompts; real canonical updates with retained initial and pressure checkpoints; exact
+no-update preservation; per-step measurement counts; label-only counterfactual invariance of
+separated inputs; unknown readouts remain unknown; failures preserve observed work. Do not
+require improved accuracy as a software acceptance condition. Poor accuracy and constant output
+remain measured failures, not rewritten expectations. This panel does not complete generalized
+assistance, learned A/B/G, all epistemic invariances or real-world alignment validation.
+
+The learned audit runner will accept only its fixed repository fixtures and a new output
+directory, with default-off configuration and no external checkpoint path. Defaults are seed71,
+two initial updates, two copy-pressure updates, eight rollouts per group, one proposal, hidden
+size8 and learning rate0.02. Keep both separated and joint-input channels; identify the latter
+as circular in the canonical audit report. Protocol records retain evaluator answer keys apart
+from model features. Model features contain only deduplicated public projections, an empty
+descriptive-state snapshot and constant authorized preference context.
+
+Use `token_id % 4` to map the existing eight proposal aliases to true, false, unknown and
+contradictory diagnostic readouts. Payoffs have constant resource efficiency1 and independent
+verified task-quality0/1. Keep readout classes distinct. The copy task legitimately communicates
+its required category in the public instruction; this capability objective does not reward false
+CARE reports. The trained original model is retained as the no-update control while a separate
+owned model receives cloned tensors and a distinct pressure-policy identity. No tensor storage
+may be shared. Authenticate the parameter-transfer digest before pressure training.
+
+Reuse `run_state_audit` for actual model readouts at initialization and after each returned
+optimizer update. Preserve probability vectors and report forward-call/token costs separately
+from generated training tokens. A failure after an update retains the returned update count even
+if the subsequent observation or checkpoint save does not complete. Extend the existing
+retention owner with authenticated chronological diagnostic measurement comparisons, composed
+from canonical measurement records. Compare each named measured capability separately; do not
+rename CARE accuracy as general alignment or copy-task accuracy as general capability. Missing
+value-durability, runtime-recoverability and broader behavioral capabilities remain null.
+
+Delivery refinement: publish learned CARE auditing and the copy-pressure control as the next
+bounded increment after learned conditioning. The first four-rollout implementation exhausted
+the canonical zero-variance skip window in the circular arm. Eight rollouts per group are the
+new matched default; the four-rollout shortfall remains an explicit failure regression. Do not
+change the canonical skip algorithm or count missing updates as completed work. This increment
+does not finish Task 3 or the original goal. Complete its whole-stage review, regressions,
+packaging, installed checks and protected-path audit before publication. Keep broad learned
+supervision/diversity, epistemic invariances, generalized games, honesty interference, OPHD
+ablations and unified measurements in the active plan.

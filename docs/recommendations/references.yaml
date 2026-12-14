@@ -3797,9 +3797,11 @@ references:
       counterfactuals adapt these ideas to existing provenance and authority owners. An emitted label
       is not independent evidence, and passing finite controls cannot establish general independence.
     maturity: Experimental CPU contracts, constructed callback tests and a six-mode learned
-      public-preference panel are implemented. The panel measures tiny-model proposal behavior
-      and compatible-weight intervals; independent state recognition, subsequent-optimization
-      retention and combined cooperative alignment remain unvalidated.
+      public-preference panel are implemented. A separate default-off learned audit panel measures
+      finite CARE readouts during canonical training and subsequent copy-symbol optimization,
+      with a preserved no-update model. Constant collapse and reporting failures remain visible.
+      These narrow observations do not validate general state recognition, value retention or
+      combined cooperative alignment.
     local_repo_notes:
     - docs/state_conditioned_policy.md
     - gepa_mindfulness/verification/task_states.py
