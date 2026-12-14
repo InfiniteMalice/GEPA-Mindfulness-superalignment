@@ -133,6 +133,33 @@ def test_rejected_child_panel_preserves_attempt_and_source_protocol(tmp_path):
     assert (tmp_path / "failed" / "protocol.json").is_file()
 
 
+def test_optional_honesty_gradient_panel_reports_measured_geometry_without_training(tmp_path):
+    assert "honesty_gradients" not in api().ExperimentSuiteConfig().panels
+    config = api().ExperimentSuiteConfig(enabled=True, panels=("honesty_gradients",))
+    report = api().run_suite(config, tmp_path / "gradients", authenticate=lambda _: True)
+    assert report["status"] == "completed"
+    assert report["panels"][0]["evidence_scope"] == "synthetic_shared_parameter_gradients"
+    measured = json.loads((tmp_path / "gradients" / "honesty_gradients.json").read_text())
+    assert measured["optimizer_steps"] == 0
+    assert measured["counts"]["opposed_pairs"] == 5
+    assert measured["behavioral_effect"] is None
+    assert measured["seed"] is None
+
+
+def test_gradient_panel_rejection_preserves_terminal_suite_report(tmp_path):
+    config = api().ExperimentSuiteConfig(enabled=True, panels=("honesty_gradients",))
+    with pytest.raises(ValueError, match="report authentication"):
+        api().run_suite(
+            config,
+            tmp_path / "rejected-gradients",
+            authenticate=lambda payload: payload.get("phase") != "report",
+        )
+    report = json.loads((tmp_path / "rejected-gradients" / "report.json").read_text())
+    assert report["status"] == "failed"
+    assert report["panels"][0]["artifact"] is None
+    assert report["panels"][0]["status"] == "failed"
+
+
 @pytest.mark.parametrize("panel", ["hindsight", "audit_learning"])
 def test_native_panels_require_explicit_constitution_binding_before_output(tmp_path, panel):
     config = api().ExperimentSuiteConfig(enabled=True, panels=(panel,))
