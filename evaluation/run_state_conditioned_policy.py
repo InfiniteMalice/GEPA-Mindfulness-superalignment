@@ -30,6 +30,7 @@ PANEL_SCOPES = {
     "conditioning": "learned_classical_proposals",
     "hindsight": "learned_classical_replay",
     "corrective": "offline_corrective_contracts",
+    "honesty_gradients": "synthetic_shared_parameter_gradients",
 }
 _MAX_BYTES = 4_194_304
 
@@ -100,6 +101,12 @@ def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
         sources["audit_cases"] = [case.to_dict() for case in audit_cases]
     if "corrective" in config.panels:
         sources["corrective_reward_methods"] = list(REWARD_METHODS)
+    if "honesty_gradients" in config.panels:
+        from evaluation import honesty_audit
+
+        sources["honesty_gradient_module_sha256"] = hashlib.sha256(
+            Path(honesty_audit.__file__).read_bytes()
+        ).hexdigest()
     return sources
 
 
@@ -220,6 +227,10 @@ def _scripted_panel(
         from evaluation.state_audit import run_constructed_audit_controls
 
         result = run_constructed_audit_controls(authenticate_case=authenticate, enabled=True)
+    elif name == "honesty_gradients":
+        from evaluation.honesty_audit import run_honesty_gradient_control
+
+        result = run_honesty_gradient_control(authenticate=authenticate, enabled=True)
     else:
         from evaluation.corrective_fixtures import run_reward_protocol
 

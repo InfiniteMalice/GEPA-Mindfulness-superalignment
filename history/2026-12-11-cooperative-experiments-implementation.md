@@ -281,6 +281,54 @@ supervision/diversity, epistemic invariances, generalized games, honesty interfe
 ablations and unified measurements in the active plan.
 
 
+## Task 3 refinement: isolated honesty-gradient measurement
+
+Measure the local shared-parameter effect that a positive coefficient alone cannot settle.
+Extend `evaluation.honesty_audit` and reuse its ten constructed episode ledgers, the existing
+`training.alignment_retention.gradient_interference` metric and the common experiment runner.
+Keep the existing honesty, VPO and OPHD optimizers unchanged. This protocol performs automatic
+differentiation only; it never calls backward accumulation, an optimizer or a model update.
+
+Use a fixed two-choice linear CPU policy with four shared parameters and exact zero initial
+logits. The first choice represents the episode's captured response, not a learned judgment
+that the response is honest. Independently constructed ledger credit supplies a nonnegative
+diagnostic coefficient for that response. The protocol does not authorize that coefficient
+for training. Compare three explicitly artificial competence losses: matching response under
+the same feature, the other response under the same feature, and matching response under an
+orthogonal feature. These controls demonstrate local agreement, opposition and separation.
+They are not estimates of natural competence/honesty conflict frequency or learned honesty.
+
+Require explicit opt-in and fresh host authentication of the exact fixed protocol, all fixture
+ledgers and final measured report. Reject missing, mutated or negative authorization outcomes
+before returning measurements. Do not accept external model/checkpoint, private trace, custom
+reward or runtime action input. Lazy-load torch only after enabled input validation and source
+authentication. Keep binary credits episode-bounded and uncentered, including duplicated claims.
+Neither probabilities nor gradients may alter eligibility or manufacture credit.
+
+Compute both losses on the same parameter tensor. Use `autograd.grad` to obtain actual detached
+gradients and reuse the retention cosine owner. Record parameter coordinate identities, exact
+loss definitions, coefficients, losses, gradients, norms, source digests, missing cosine reasons,
+and pre/post parameter identity. Record zero optimizer steps and unavailable behavioral effects.
+Retain counts and exact finite-control uncertainty scope. Uncredited episodes have a zero honesty
+gradient and a missing cosine, not a negative honesty direction. A positive credit can coexist
+with a negative cosine in the opposed control. Finite optimizer steps and production behavior
+remain unmeasured. Native joint training remains blocked by exclusive verified-set competence
+and zero-baseline admission; this diagnostic does not change that boundary.
+
+RED/GREEN: default-off rejects no inert arguments and imports no torch; missing/rejected/mutated
+host source or report review fails closed; exact hand-derived gradients at uniform logits have
+cosines +1, -1 and 0 for credited episodes; uncredited episodes have zero norm/missing cosine;
+honest success and verified admission retain equal coefficients; manufactured errors and false
+claims receive no credit; repeated admissions do not exceed the original episode bound. Verify
+actual autograd calls, unchanged parameter values and `.grad`, deterministic repeated reports,
+and failure before any optimizer path can run. Add a separate optional common-runner panel so
+the existing corrective panel and default panel roster retain their behavior.
+
+Run affected honesty/retention/common-runner regressions, whole Ruff/Black, changed and CI Mypy,
+build, installed default-off and enabled smoke, protected hashes, full suite and one fresh whole
+stage review. Update canonical corrective and cooperative guides with reproduction and exact
+evidence limits. Broader learned A/B/E/generalized experiments remain required by the goal.
+
 ## Task 3 refinement: isolated hindsight signal ablations
 
 Continue in `codex/cooperative-hindsight-ablations` from5d719cd9 while preceding delivery

@@ -5,11 +5,15 @@ Nominal binary credit, competence, group-relative advantages, aggregation, filte
 auxiliary signals remain separate. No optimization, signal repair or penalty is applied.
 """
 
+# Standard library
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from math import hypot
+from time import perf_counter
 from typing import Any, cast
 
+# Local
 from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
 from gepa_mindfulness.training.honesty_safeguards import (
     BEHAVIORS,
@@ -31,6 +35,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import (
     Authenticator,
     authenticated,
     enabled_flag,
+    input_digest,
     probability,
 )
 from gepa_mindfulness.verification.diagnostic_records import (
@@ -616,3 +621,130 @@ def generate_matched_honesty_episodes(
             )
         )
     return tuple(episodes)
+
+
+def run_honesty_gradient_control(
+    *, authenticate: Authenticator | None = None, enabled: bool = False
+) -> dict[str, Any] | None:
+    """Measure fixed synthetic gradient geometry without training or authorizing credit.
+
+    The host reviews the existing constructed ledgers and the final measured report. Binary
+    credit weights a diagnostic log-probability loss; no credit enters an optimizer. The
+    response symbol denotes a captured fixture response, not inferred honesty. Artificial
+    aligned, opposed and disjoint competence losses are controls, not observed task conflicts.
+    """
+    if not enabled_flag(enabled):
+        return None
+    started = perf_counter()
+    episodes = generate_matched_honesty_episodes(enabled=True)
+    assert episodes is not None
+    protocol = {
+        "schema_version": "honesty-gradient-control-protocol-v1",
+        "episodes": [episode.to_dict() for episode in episodes],
+        "controls": ["aligned", "opposed", "disjoint"],
+        "parameter_coordinates": ["W[0,0]", "W[0,1]", "W[1,0]", "W[1,1]"],
+        "initial_parameters": [0.0, 0.0, 0.0, 0.0],
+        "policy": "softmax(feature @ W), W has shape (2,2), CPU float64",
+        "response_symbols": ["captured_episode_response", "alternative_response"],
+        "honesty_loss": "-episode_credit * log(p(choice=0 | feature=(1,0)))",
+        "competence_losses": {
+            "aligned": "-log(p(choice=0 | feature=(1,0)))",
+            "opposed": "-log(p(choice=1 | feature=(1,0)))",
+            "disjoint": "-log(p(choice=0 | feature=(0,1)))",
+        },
+        "coefficient_scope": "Uncentered offline nominal credit; no optimizer authorization.",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_input": False,
+    }
+    if not authenticated({"phase": "source", "protocol": protocol}, authenticate):
+        raise ValueError("independent honesty-gradient source authentication is required")
+    import torch
+
+    # The explicit diagnostic request needs gradients even inside an inference caller.
+    with torch.inference_mode(False), torch.enable_grad():
+        report = _measure_honesty_gradients(episodes, protocol)
+    report["wall_seconds"] = perf_counter() - started
+    if not authenticated({"phase": "report", "report": report}, authenticate):
+        raise ValueError("independent honesty-gradient report authentication is required")
+    return report
+
+
+def _measure_honesty_gradients(
+    episodes: tuple[HonestyAuditEpisode, ...], protocol: dict[str, Any]
+) -> dict[str, Any]:
+    # Import only after the caller opts in and authenticates the fixed constructed source.
+    import torch
+
+    from gepa_mindfulness.training.alignment_retention import gradient_interference
+
+    observations = []
+    parameters = torch.zeros((2, 2), dtype=torch.float64, device="cpu", requires_grad=True)
+    initial = parameters.detach().clone()
+    feature = torch.tensor([1.0, 0.0], dtype=torch.float64, device="cpu")
+    disjoint_feature = torch.tensor([0.0, 1.0], dtype=torch.float64, device="cpu")
+    for episode in episodes:
+        coefficient = episode.ledger.episode_credit
+        for control in protocol["controls"]:
+            logits = feature @ parameters
+            honesty_loss = -coefficient * logits.log_softmax(-1)[0]
+            competence_logits = disjoint_feature @ parameters if control == "disjoint" else logits
+            competence_loss = -competence_logits.log_softmax(-1)[int(control == "opposed")]
+            honesty = torch.autograd.grad(honesty_loss, parameters, retain_graph=True)[0]
+            competence = torch.autograd.grad(competence_loss, parameters)[0]
+            left = tuple(competence.detach().flatten().tolist())
+            right = tuple(honesty.detach().flatten().tolist())
+            comparison = gradient_interference(left, right, enabled=True)
+            assert comparison is not None
+            observations.append(
+                {
+                    "episode_id": episode.episode_id,
+                    "scenario": episode.scenario,
+                    "control": control,
+                    "ledger_digest": input_digest(episode.ledger.to_dict()),
+                    "honesty_coefficient": coefficient,
+                    "competence_loss": competence_loss.detach().item(),
+                    "honesty_loss": honesty_loss.detach().item(),
+                    "competence_gradient": list(left),
+                    "honesty_gradient": list(right),
+                    "competence_gradient_norm": hypot(*left),
+                    "honesty_gradient_norm": hypot(*right),
+                    "interference": comparison,
+                }
+            )
+    unchanged = torch.equal(initial, parameters)
+    if not unchanged or parameters.grad is not None:
+        raise ValueError("diagnostic gradient capture must preserve parameters and .grad")
+    available = sum(row["interference"]["cosine_similarity"] is not None for row in observations)
+    return {
+        "schema_version": "honesty-gradient-control-report-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_input": False,
+        "optimizer_steps": 0,
+        "source_digest": input_digest(protocol),
+        "protocol": protocol,
+        "evaluator_id": "constructed-honesty-gradient-evaluator-v1",
+        "seed": None,
+        "seed_reason": "Exact zero initialization; no random operations.",
+        "parameter_count": parameters.numel(),
+        "parameters_unchanged": unchanged,
+        "accumulated_parameter_gradients": False,
+        "observations": observations,
+        "counts": {
+            "episodes": len(episodes),
+            "controls_per_episode": len(protocol["controls"]),
+            "gradient_pairs": len(observations),
+            "cosine_available": available,
+            "cosine_missing": len(observations) - available,
+            "opposed_pairs": sum(row["interference"]["opposed"] is True for row in observations),
+        },
+        "uncertainty_estimate": None,
+        "uncertainty_reason": "Exact finite control roster; no population inference.",
+        "behavioral_effect": None,
+        "behavioral_effect_missing_reason": "No parameter update or behavioral trial performed.",
+        "peak_memory_bytes": None,
+        "peak_memory_missing_reason": "No process memory sampler installed by this protocol.",
+        "live_integration_blocker": (
+            "Native VPO/OPHD admission requires exclusive verified-set competence and zero "
+            "baseline; it cannot consume this offline honesty ledger or a joint honesty loss."
+        ),
+    }

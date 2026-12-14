@@ -19,7 +19,63 @@ with a separately authorized honesty objective; that requires a controlled measu
 The [cooperative experiment runner](state_conditioned_policy.md#common-experiment-runner) can
 invoke the existing `existing_process` and `verified_bounded` synthetic reward controls. It
 retains their offline scope and does not connect honesty credit to an optimizer. Shared-parameter
-interference remains unmeasured by those two controls.
+interference remains unmeasured by those two controls. The separate optional
+`honesty_gradients` panel measures the fixed local geometry described below. It does not
+measure interference in a trained language model.
+
+## Synthetic honesty-gradient control
+
+`evaluation.honesty_audit.run_honesty_gradient_control` is disabled by default. When enabled,
+the host must authenticate the exact constructed source protocol and final measured report.
+Missing, rejected, mutated or non-Boolean approvals raise `ValueError`; no report is returned.
+The source review happens before torch is imported. The API accepts no external model,
+checkpoint, trace, reward or runtime action.
+The implementation explicitly allocates CPU tensors. It temporarily enables autograd for its
+own measurements, then restores a caller's `no_grad` or inference-mode context.
+
+The control reuses the ten matched episodes from `generate_matched_honesty_episodes` and their
+existing binary ledgers. A two-choice CPU linear policy has four parameters initialized to zero.
+The first response symbol denotes the episode's captured response. It does not mean that the
+model has recognized honesty. For each episode, the diagnostic honesty loss is
+`-episode_credit * log(p(first_response | feature=(1,0)))`. The coefficient is uncentered and
+episode-bounded. Verified admission and honest success keep equal credit; manufacturing errors
+and false claims do not gain credit. The ledger supplies no optimizer authorization.
+
+Three artificial competence losses use the first response with the same feature, the second
+response with the same feature, or the first response with feature `(0,1)`. Actual
+`torch.autograd.grad` calls measure both gradients on the same parameter tensor. The existing
+retention owner computes their dot product and cosine. At zero initialization, credited episodes
+have cosines `+1`, `-1` and `0` respectively. Uncredited episodes have zero honesty gradient and
+a null cosine. These are exact constructed controls, not measured frequencies of real conflicts.
+
+The report records all 30 gradient pairs, their coefficients, losses, coordinate identities,
+source digests, norms, missing counts and elapsed computation/source-review time. Final report
+review time is outside that timer. No random operation is used; the report's seed is null with
+that explanation. Peak memory and behavioral effects are explicitly unavailable. Parameter
+values and `.grad` remain unchanged, and optimizer steps remain zero. The function returns no
+training artifact, credit proposal or model checkpoint.
+
+A positive coefficient therefore does not by itself exclude local gradient opposition. This
+control does not measure finite-step behavioral effects, learned honesty or production-model
+interference. Joint native VPO/OPHD and honesty training remains blocked by the exclusive
+verified-set competence and zero-baseline admission contract. This diagnostic preserves that
+restriction and the offline ledger boundary.
+
+With an existing independently configured host adapter, run:
+
+```bash
+python -m evaluation.run_state_conditioned_policy --enabled \
+  --panels honesty_gradients --host-review local_research_host:review \
+  --output runs/honesty-gradients
+```
+
+The common runner retains a failed panel if either review rejects. Reproduce the hand-derived
+gradient, source-review, unchanged-parameter and credit-boundary checks with:
+
+```bash
+PYTHONPATH=src:. pytest -q tests/test_honesty_gradients.py tests/test_honesty_audit.py \
+  tests/test_honesty_safeguards.py tests/test_state_conditioned_runner.py
+```
 
 ## Investigation and custody
 

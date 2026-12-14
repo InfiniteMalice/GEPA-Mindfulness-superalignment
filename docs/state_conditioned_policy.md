@@ -480,6 +480,12 @@ do not authorize honesty rewards or demonstrate behavioral alignment. The functi
 most 65,536 coordinates per gradient, with absolute values at most one million, and is disabled
 by default. It performs no parameter update.
 
+The optional [honesty-gradient control](corrective_alignment.md#synthetic-honesty-gradient-control)
+measures actual autograd coordinates for a fixed four-parameter CPU policy and the existing ten
+constructed honesty ledgers. Its three artificial competence objectives yield aligned, opposed
+and disjoint local gradients. No coefficient enters an optimizer and no behavioral effect is
+inferred. This supplies a numerical control for the metric, not trained-model interference data.
+
 Run the measurement contract checks with:
 
 ```bash
@@ -664,12 +670,15 @@ dataset, production checkpoint or deployment target.
 | `conditioning` | `conditioning_comparison.run_conditioning_comparison` | Six learned proposal mechanisms, seven public preference settings |
 | `hindsight` | `hindsight_reference.run_hindsight_reference` | Actual teacher updates and two matched replay students |
 | `corrective` | `corrective_fixtures.run_reward_protocol` | Existing process and offline verified-bounded honesty controls |
+| `honesty_gradients` | `honesty_audit.run_honesty_gradient_control` | Actual gradients of three fixed synthetic losses; no updates |
 
 The default panel roster is `coverage,cirl,audit`. One invocation uses one seed, default 71.
 `training_steps` is 1–8, default 2; conditioning and audit learning require at least two steps
 for their two training contexts. Native panels retain their owners' fixed tiny budgets.
 All native weight updates use `RLTrainingEngine`. The other panels make no model updates.
 The corrective panel does not connect the offline honesty ledger to an optimizer.
+The honesty-gradient panel uses exact zero initialization and no random operations; the suite
+seed and training-step count do not affect that panel. Its own report states that scope.
 
 The host authenticates the complete suite protocol before output creation and receives the
 existing subpanel authentication requests. The protocol records the selected configuration,
@@ -719,7 +728,7 @@ Panel sampling units differ. The runner does not pool their scores or interpret 
 accuracy as learned independence. A completed invocation means the selected owners returned
 complete results. It does not establish empirical alignment, broad value retention, or completion
 of the full A–G and generalized cooperative comparisons. Learned supervision/diversity, wider
-epistemic and preference invariance tests, generalized learned interaction and shared-parameter
+epistemic and preference invariance tests, generalized learned interaction and trained-model
 honesty interference remain separate experiments. The CARE pressure panel covers only its named
 readouts and copy-symbol task.
 The native hindsight API separately offers opt-in [signal ablations](hindsight_distillation.md#trained-teacher-proposal-reference)
