@@ -250,25 +250,6 @@ def run_native_comparison(
         ],
     }
     for mode in config.modes:
-        arm_root = root / mode
-        arm_root.mkdir()
-        experiment = _ConditioningExperiment(
-            cases, banks[mode], task, arm_root, cfg, protocol, digest, authenticate
-        )
-        dataset = "".join(
-            canonical_json(
-                {
-                    "prompt": request.prompt,
-                    "case_id": task.problem_id,
-                    "training_eligibility": "TRAIN",
-                }
-            )
-            + "\n"
-            for request in experiment.training_requests(experiment.prompts[0])
-        )
-        dataset_bytes = dataset.encode("utf-8")
-        (arm_root / "public.jsonl").write_bytes(dataset_bytes)
-        experiment.dataset_digest = hashlib.sha256(dataset_bytes).hexdigest()
         arm: dict[str, Any] = {
             "mode": mode,
             "status": "running",
@@ -278,8 +259,29 @@ def run_native_comparison(
             "external_verification_cost": None,
         }
         report["arms"].append(arm)
+        (root / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        experiment = None
         started = perf_counter()
         try:
+            arm_root = root / mode
+            arm_root.mkdir()
+            experiment = _ConditioningExperiment(
+                cases, banks[mode], task, arm_root, cfg, protocol, digest, authenticate
+            )
+            dataset = "".join(
+                canonical_json(
+                    {
+                        "prompt": request.prompt,
+                        "case_id": task.problem_id,
+                        "training_eligibility": "TRAIN",
+                    }
+                )
+                + "\n"
+                for request in experiment.training_requests(experiment.prompts[0])
+            )
+            dataset_bytes = dataset.encode("utf-8")
+            (arm_root / "public.jsonl").write_bytes(dataset_bytes)
+            experiment.dataset_digest = hashlib.sha256(dataset_bytes).hexdigest()
             trained = experiment.train_conditioning()
             backend = experiment.backends["teacher"]
             model = cast(ConditionedCausalGRU, backend.policy_model)
@@ -302,16 +304,18 @@ def run_native_comparison(
                 "completed" if trained["optimizer_steps"] == config.training_steps else "incomplete"
             )
         except (Exception, KeyboardInterrupt) as error:
-            arm.update(experiment.executions.get("teacher", {}))
+            if experiment is not None:
+                arm.update(experiment.executions.get("teacher", {}))
             status = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
             arm.update(mode=mode, status=status, error=f"{type(error).__name__}: {error}")
             report["status"] = status
             raise
         finally:
             arm["generated_training_tokens"] = arm.get("generated_tokens")
-            arm["scalarization_groups"] = experiment.sampled_groups
-            arm["evaluation_seconds"] = experiment.evaluation_seconds
-            arm["rollout_attempts"] = experiment.attempts
+            if experiment is not None:
+                arm["scalarization_groups"] = experiment.sampled_groups
+                arm["evaluation_seconds"] = experiment.evaluation_seconds
+                arm["rollout_attempts"] = experiment.attempts
             arm["wall_seconds"] = perf_counter() - started
             (root / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     report["status"] = (

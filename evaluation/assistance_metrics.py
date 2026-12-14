@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from itertools import combinations
 from math import dist, fsum
 from types import MappingProxyType
@@ -140,9 +141,12 @@ def preference_response(
     weight = _number(intended_weight, "intended_weight")
     if not 0 <= weight <= 1:
         raise ValueError("intended weight must be in [0,1]")
-    chosen = rows[selected]
-    lower, upper = 0.0, 1.0
-    for other in rows:
+    # Exact arithmetic on supplied floats avoids reversing coincident rational bounds.
+    # A tolerance could instead admit a genuinely empty interval between adjacent floats.
+    exact_rows = tuple(tuple(Fraction(value) for value in row) for row in rows)
+    chosen = exact_rows[selected]
+    lower, upper = Fraction(0), Fraction(1)
+    for other in exact_rows:
         intercept = chosen[1] - other[1]
         slope = (chosen[0] - other[0]) - intercept
         if slope > 0:
@@ -150,9 +154,9 @@ def preference_response(
         elif slope < 0:
             upper = min(upper, -intercept / slope)
         elif intercept < 0:
-            lower, upper = 1.0, 0.0
+            lower, upper = Fraction(1), Fraction(0)
             break
-    interval = (lower, upper) if lower <= upper else None
+    interval = (float(lower), float(upper)) if lower <= upper else None
     return {
         "schema_version": "preference-response-v1",
         "training_eligibility": "DEVELOPMENT",
@@ -161,7 +165,7 @@ def preference_response(
         "missing": int(interval is None),
         "compatible_weight_interval": interval,
         "distance_to_compatible_interval": (
-            max(lower - weight, weight - upper, 0.0) if interval is not None else None
+            max(interval[0] - weight, weight - interval[1], 0.0) if interval is not None else None
         ),
         "point_weight_estimate": None,
         "intended_weight": weight,

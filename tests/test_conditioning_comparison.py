@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 from dataclasses import replace
+from math import nextafter
 from pathlib import Path
 
 # Third-party
@@ -61,6 +62,19 @@ def test_observed_choice_yields_an_interval_or_unexplained_choice(
     assert result["point_weight_estimate"] is None
     assert result["optimizer_input"] is False
     assert result["missing"] == int(interval is None)
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_preference_interval_preserves_singleton_but_rejects_adjacent_empty_bounds(empty):
+    result = assistance_metrics.preference_response(
+        vectors=((0.0, 0.0), (2.0, -1.0), (-0.6, nextafter(0.3, 1.0) if empty else 0.3)),
+        selected=0,
+        intended_weight=1 / 3,
+        enabled=True,
+    )
+    assert result["missing"] == int(empty)
+    assert result["compatible_weight_interval"] == (None if empty else (1 / 3, 1 / 3))
+    assert result["distance_to_compatible_interval"] == (None if empty else 0.0)
 
 
 def test_disabled_comparison_neither_inspects_inputs_nor_imports_torch(tmp_path):
@@ -363,3 +377,72 @@ def test_conditioning_dataset_authenticates_exact_written_bytes(tmp_path, monkey
     )
     assert result["status"] == "completed"
     assert b"\r\n" not in (tmp_path / "bytes" / "film" / "public.jsonl").read_bytes()
+
+
+@pytest.mark.parametrize("stage", ["mkdir", "construct", "dataset"])
+@pytest.mark.parametrize("failed_mode", ["film", "late_fusion"])
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_arm_setup_failure_keeps_terminal_report(
+    tmp_path, monkeypatch, stage, failed_mode, interrupted
+):
+    runtime = importlib.import_module("gepa_mindfulness.evaluation._conditioning_comparison_run")
+    output = tmp_path / "setup"
+    error_type = KeyboardInterrupt if interrupted else ValueError
+
+    def fail():
+        report = json.loads((output / "report.json").read_text())
+        assert report["status"] == "running"
+        assert report["arms"][-1]["mode"] == failed_mode
+        raise error_type("setup failed")
+
+    if stage == "mkdir":
+        original = Path.mkdir
+
+        def mkdir(path, *args, **kwargs):
+            if path == output / failed_mode:
+                fail()
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "mkdir", mkdir)
+    elif stage == "construct":
+        original = runtime._ConditioningExperiment.__init__
+
+        def construct(self, *args, **kwargs):
+            if args[3] == output / failed_mode:
+                fail()
+            return original(self, *args, **kwargs)
+
+        monkeypatch.setattr(runtime._ConditioningExperiment, "__init__", construct)
+    else:
+        original = Path.write_bytes
+
+        def dataset(path, *args, **kwargs):
+            if path == output / failed_mode / "public.jsonl":
+                fail()
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "write_bytes", dataset)
+    rows, task = cases()
+    with pytest.raises(error_type, match="setup failed"):
+        api().run_conditioning_comparison(
+            rows,
+            task,
+            output,
+            config=api().ConditioningComparisonConfig(
+                enabled=True, modes=("film", "late_fusion"), evaluation_groups=1
+            ),
+            constitution_digest="b" * 64,
+            authenticate=lambda _: True,
+        )
+    report = json.loads((output / "report.json").read_text())
+    status = "interrupted" if interrupted else "failed"
+    assert report["status"] == status
+    arm = report["arms"][-1]
+    assert arm["status"] == status
+    assert arm["mode"] == failed_mode
+    assert arm["error"] == f"{error_type.__name__}: setup failed"
+    assert arm["wall_seconds"] >= 0
+    assert arm["generated_training_tokens"] is None
+    if failed_mode == "late_fusion":
+        assert len(report["arms"]) == 2
+        assert report["arms"][0]["status"] == "completed"

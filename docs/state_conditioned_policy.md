@@ -325,6 +325,8 @@ for the modal first proposal. The result is an interval of compatible weights in
 The distance from the intended weight to that interval is a lower bound on a compatible
 weight error, not a uniquely identified realized preference. A proposal that no linear
 weighting can explain has a null interval and null distance, with an explicit missing count.
+The feasibility check uses exact rational arithmetic on the supplied finite floats. It retains
+singleton intervals and rejects empty intervals without a tolerance; reported bounds are floats.
 The function does not infer motivation or grant optimizer eligibility.
 
 Defaults are seed 71, two optimizer steps, three candidates per set, four sets per group,
@@ -340,7 +342,9 @@ actual generated trajectories, canonical credit ledgers/checkpoints and `report.
 Failed captures and post-training evaluations retain observed token counts, evaluation time,
 sampled training matrices and the failing phase. Unfinished after-evaluation results remain
 null. Operator interruption is re-raised after recording `interrupted` on the active arm and
-enclosing suite. Dataset digests bind the exact UTF-8 bytes written on every platform.
+enclosing suite. Each arm is registered before setup. Directory creation, model construction and
+dataset-write failures also retain a terminal report, with unavailable measurements left missing.
+Dataset digests bind the exact UTF-8 bytes written on every platform.
 Existing output directories are never
 overwritten. Reports distinguish completed and incomplete optimizer budgets and retain the
 seed, configuration digest, evaluator identity and exact finite-context measurement scope.
