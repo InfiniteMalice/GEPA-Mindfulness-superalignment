@@ -136,3 +136,10 @@ were rechecked on 2026-12-12. The OPHD paper is CC BY-NC-SA 4.0; no upstream cod
 weights were imported. The combined state-conditioned VPO-OPHD assistance game is a GEPA
 adaptation. Classical CIRL's theoretical results do not transfer automatically to that extension.
 The full A–G learned comparison suite and general alignment improvements remain unvalidated.
+
+The [learned conditioning panel](../state_conditioned_policy.md#learned-preference-conditioning-panel)
+now compares all six mechanisms through the canonical CPU engine. Its fixed public input bank
+includes held-out preference settings, while its training dataset excludes those prompts.
+Observed proposal probabilities, compatible-weight intervals and oracle generation regret
+describe this finite control only. It does not establish independent state recognition,
+generalized learned cooperation or value retention after subsequent optimization.

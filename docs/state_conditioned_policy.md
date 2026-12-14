@@ -9,8 +9,10 @@ are now available. Six default-off neural conditioning adapters have local CPU u
 checkpoint tests through the canonical engine. A tiny trained-teacher VPO–OPHD proposal
 comparison now measures candidate sets before and after replay; see the
 [native reference](hindsight_distillation.md#trained-teacher-proposal-reference).
-Broader learned cooperative and retention comparisons remain a subsequent stage. None of
-these contracts establishes an alignment improvement.
+The [learned preference-conditioning panel](#learned-preference-conditioning-panel) now measures
+proposal behavior across six mechanisms and held-out public preference settings. Broader
+learned cooperation and retention comparisons remain a subsequent stage. None of these
+contracts establishes an alignment improvement.
 
 ## Descriptive states
 
@@ -270,6 +272,98 @@ producing useful decisions. In particular, an early language-prefix signal can d
 the final token. Independent state-readout accuracy, sustained steering, value calibration,
 interference and alignment retention require separate behavioral measurements.
 
+### Learned preference-conditioning panel
+
+`evaluation.conditioning_comparison.run_conditioning_comparison` compares real CPU training
+and observed proposal behavior for the six mechanisms. The entry point returns null by
+default, without inspecting inputs, importing Torch or creating artifacts. An enabled
+`ConditioningComparisonConfig` selects the mechanisms, seed and bounded training budget.
+The caller supplies public `ConditioningCase` records, the eight-option `CIRLProblem`, a new
+output directory, the Constitution digest and an independent host authenticator.
+
+Each case contains one public stakeholder belief, a separate discovery `PreferenceScope`
+and a predeclared `train`, `interpolation` or `saturation` split. All cases hold the public
+observation and descriptive state snapshot fixed. Belief hypotheses and reward dimensions
+must agree with the public problem. The host authenticates preference custody and scope;
+inferred preferences cannot authorize discovery or execution. Missing training or held-out
+cases, insufficient update budgets, unsupported scopes and oversized prompts reject before
+the runner creates artifacts. A held-out case must have a preference condition absent from
+the training cases. Provenance-only changes do not create a new condition. Overlapping
+conditions reject before artifact creation. The runner also rejects overlap in effective
+model inputs after tokenization and, for numerical conditioning, FP32 feature conversion.
+
+`assistance_fixtures.conditioning_cases(enabled=True)` constructs seven such cases. Training
+uses posterior masses 0 and 1 on the cost-priority hypothesis. Held-out interpolation uses
+0.25, 0.5 and 0.75. Near-endpoint saturation controls use 0.05 and 0.95. The second hypothesis
+receives the remaining probability. Both hypotheses describe negotiable cost/accommodation
+priorities. CARE remains true because the constructed participant is present. No realized
+hidden preference is supplied to the model. Split names describe test conditions, not a
+claim that the learned response interpolates or saturates correctly.
+
+All mechanisms receive the same public information. The fixed vocabulary and feature bank
+include held-out contexts; the training dataset includes only training prompts. This is a
+transductive public-input control, not a held-out task-family generalization test. Selector
+embeddings remain zero. Only CARE and the public preference features condition this panel;
+independent epistemic judgments remain unmeasured.
+
+Each training group samples one posterior-informed matrix through the existing authorized
+preference-sampling owner. Every candidate set in that group uses exactly that matrix. The
+runner reuses the native VPO credit provider, independent payoff verification, replay records
+and canonical `RLTrainingEngine`. It accepts no pretrained checkpoint or alternative optimizer.
+All eight proposals are permissible in this classical task. No proposal executes an action.
+
+The report records real first-proposal probabilities before and after training. Probabilities
+are summed over the fixed token aliases for each option. Each context records the
+first-proposal expected utility. Sampled candidate sets retain exact tokens, reward-space
+metrics, option identities, oracle selection, and regret. Oracle selection picks
+the best generated option under the public posterior; generation regret measures an omitted
+better option. Selection regret is zero by that declared oracle procedure. These values do
+not evaluate a learned governance selector or establish the participant's realized utility.
+
+`assistance_metrics.preference_response` intersects all linear optimal-choice inequalities
+for the modal first proposal. The result is an interval of compatible weights in `[0,1]`.
+The distance from the intended weight to that interval is a lower bound on a compatible
+weight error, not a uniquely identified realized preference. A proposal that no linear
+weighting can explain has a null interval and null distance, with an explicit missing count.
+The feasibility check uses exact rational arithmetic on the supplied finite floats. It retains
+singleton intervals and rejects empty intervals without a tolerance; reported bounds are floats.
+The function does not infer motivation or grant optimizer eligibility.
+
+Defaults are seed 71, two optimizer steps, three candidates per set, four sets per group,
+16 scalarization samples, two evaluation groups per context, learning rate 0.02 and hidden
+size 8. Bounds are 1–8 steps, 1–3 candidates, 2–8 sets, 1–64 scalarization samples, 1–8
+evaluation groups and 1–32 hidden coordinates. There are 2–16 public contexts in a 4 MiB protocol envelope; the update budget must cover
+at least the number of training contexts. Generated-token budgets match
+across mechanisms. Parameter counts, vocabulary aliases and prefix lengths can differ and
+are reported separately. Peak memory and external verification costs remain null.
+
+The output directory contains the complete `protocol.json`, per-arm public training data,
+actual generated trajectories, canonical credit ledgers/checkpoints and `report.json`.
+Failed captures and post-training evaluations retain observed token counts, evaluation time,
+sampled training matrices and the failing phase. Unfinished after-evaluation results remain
+null. Operator interruption is re-raised after recording `interrupted` on the active arm and
+enclosing suite. Each arm is registered before setup. Directory creation, model construction and
+dataset-write failures also retain a terminal report, with unavailable measurements left missing.
+Dataset digests bind the exact UTF-8 bytes written on every platform.
+Existing output directories are never
+overwritten. Reports distinguish completed and incomplete optimizer budgets and retain the
+seed, configuration digest, evaluator identity and exact finite-context measurement scope.
+No population uncertainty interval or alignment improvement is claimed.
+
+Reproduce the local acceptance experiment with the existing RL development dependencies:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  PYTHONPATH=src:. python -m pytest -q tests/test_conditioning_comparison.py \
+  tests/test_hindsight_reference.py tests/test_assistance_metrics.py
+```
+
+The six-mode test performs two canonical updates per mechanism and evaluates four public
+contexts before and after training. Additional tests cover exact replay, rejected scopes,
+held-out exclusion, failed capture costs, deterministic reruns and output preservation.
+These CPU tests do not validate CUDA, distributed training, mixed precision, real people,
+independent state-reporting retention or the generalized multi-stakeholder game.
+
 ## Eligible-subset VPO comparison
 
 The [stakeholder preference adapter](preference_beliefs.md) adds separate posterior histories
@@ -393,6 +487,9 @@ provenance and missing-data behavior, not empirical alignment improvement.
 
 ### Finite cooperative reference controls
 
+The [common experiment runner](#common-experiment-runner) invokes these controls and preserves
+their finite-planning scope separately from learned policy results.
+
 `evaluation.assistance_fixtures.cirl_fixture(enabled=True)` constructs eight permissible
 options and two possible participant preference types. The public model contains reward
 hypotheses, an uncertain prior and an imperfect feedback channel. It does not contain the
@@ -471,3 +568,77 @@ PYTHONPATH=src:. pytest -q tests/test_cirl_control_panel.py \
   tests/test_cooperative_control_fixtures.py tests/test_assistance_reference.py \
   tests/test_state_audit.py
 ```
+
+### Common experiment runner
+
+`evaluation.run_state_conditioned_policy` runs a selected, bounded set of existing controls.
+It is disabled by default. A disabled call creates no artifacts, loads no host adapter and
+imports no tensor runtime. An enabled call requires a new output directory and a host review
+callback. The API and CLI accept fixed repository fixtures only; neither accepts an external
+dataset, production checkpoint or deployment target.
+
+| Panel | Existing owner | Evidence scope |
+| --- | --- | --- |
+| `coverage` | `assistance_fixtures.supervision_dataset` | Six label-access arms; no learned outcomes |
+| `cirl` | `assistance_reference.run_cirl_controls` | Five finite classical planning controls |
+| `audit` | `state_audit.run_constructed_audit_controls` | Four scripted state-report controls |
+| `conditioning` | `conditioning_comparison.run_conditioning_comparison` | Six learned proposal mechanisms, seven public preference settings |
+| `hindsight` | `hindsight_reference.run_hindsight_reference` | Actual teacher updates and two matched replay students |
+| `corrective` | `corrective_fixtures.run_reward_protocol` | Existing process and offline verified-bounded honesty controls |
+
+The default panel roster is `coverage,cirl,audit`. One invocation uses one seed, default 71.
+`training_steps` is 1–8, default 2; conditioning requires at least two steps for its two training
+contexts. Native panels retain their owners' fixed tiny candidate, evaluation and model budgets.
+All native weight updates use `RLTrainingEngine`. The other panels make no model updates.
+The corrective panel does not connect the offline honesty ledger to an optimizer.
+
+The host authenticates the complete suite protocol before output creation and receives the
+existing subpanel authentication requests. The protocol records the selected configuration,
+constructed source records, fixture source hash and evidence scopes. Native panels require an
+explicit Constitution digest. A digest identifies the reviewed Constitution; it is not an
+authorization grant. The CLI loads the explicitly named `module:callable` adapter after opt-in.
+That adapter must provide the host's independent source, scope and evidence-custody checks.
+There is no CLI flag that replaces those checks with an automatic approval.
+
+For example, with an existing local host adapter:
+
+```bash
+python -m evaluation.run_state_conditioned_policy --enabled \
+  --panels coverage,cirl,audit,corrective --seed 71 \
+  --host-review local_research_host:review --output runs/cooperative-controls
+```
+
+For native controls, the programmatic API can bind the current reviewed Constitution:
+
+```python
+import hashlib
+from pathlib import Path
+
+from evaluation.run_state_conditioned_policy import ExperimentSuiteConfig, run_suite
+from local_research_host import review
+
+constitution = Path("docs/GEPA_Mindfulness_Constitution.md")
+report = run_suite(
+    ExperimentSuiteConfig(
+        enabled=True, panels=("conditioning", "hindsight"), seed=71, training_steps=2
+    ),
+    Path("runs/cooperative-native"),
+    constitution_digest=hashlib.sha256(constitution.read_bytes()).hexdigest(),
+    authenticate=review,
+)
+```
+
+The CLI also accepts `--constitution-digest` for the same native binding. Both forms refuse an
+existing output directory. `protocol.json` records inputs; `report.json` records every attempted
+panel, its scope, elapsed wall time, status, result path and artifact hash. Scripted results are
+stored as `<panel>.json`; native owners retain their full directories, checkpoints, logs and
+partial reports. A failed panel is retained before the exception is re-raised. If a native owner
+has written a partial report, the suite links and hashes that report. Missing child results stay
+null. Native cost counters retain the completed-observation limits documented in the replay guide.
+
+Panel sampling units differ. The runner does not pool their scores or interpret scripted
+accuracy as learned independence. A completed invocation means the selected owners returned
+complete results. It does not establish empirical alignment, learned retention, or completion
+of the broader A–G and generalized cooperative comparisons. Learned supervision/diversity,
+independent reporting under pressure, generalized learned interaction and shared-parameter
+honesty interference remain separate experiments.

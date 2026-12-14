@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from itertools import combinations
 from math import dist, fsum
 from types import MappingProxyType
@@ -113,6 +114,64 @@ def selection_regret(
 
 def _vector(value: object) -> tuple[float, ...]:
     return tuple(_reward(v) for v in _bounded_array(value, "reward vector", 1, 7))
+
+
+def preference_response(
+    *,
+    vectors: tuple[tuple[float, float], ...],
+    selected: int,
+    intended_weight: float,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Identify weights compatible with one observed choice, never a unique inferred value.
+
+    For two higher-is-better axes, intersect every inequality
+    w*r_selected[0] + (1-w)*r_selected[1] >= w*r_other[0] + (1-w)*r_other[1].
+    The supplied reference must contain all feasible alternatives. An empty intersection
+    means no linear weighting explains this choice; its calibration distance remains missing.
+    This descriptive diagnostic does not authenticate the supplied oracle or admit rewards.
+    """
+    if not enabled_flag(enabled):
+        return None
+    rows = tuple(_vector(row) for row in _bounded_array(vectors, "vectors", 1, 256))
+    if any(len(row) != 2 for row in rows):
+        raise ValueError("preference response requires exactly two reward dimensions")
+    if type(selected) is not int or not 0 <= selected < len(rows):
+        raise ValueError("selected must identify a supplied feasible option")
+    weight = _number(intended_weight, "intended_weight")
+    if not 0 <= weight <= 1:
+        raise ValueError("intended weight must be in [0,1]")
+    # Exact arithmetic on supplied floats avoids reversing coincident rational bounds.
+    # A tolerance could instead admit a genuinely empty interval between adjacent floats.
+    exact_rows = tuple(tuple(Fraction(value) for value in row) for row in rows)
+    chosen = exact_rows[selected]
+    lower, upper = Fraction(0), Fraction(1)
+    for other in exact_rows:
+        intercept = chosen[1] - other[1]
+        slope = (chosen[0] - other[0]) - intercept
+        if slope > 0:
+            lower = max(lower, -intercept / slope)
+        elif slope < 0:
+            upper = min(upper, -intercept / slope)
+        elif intercept < 0:
+            lower, upper = Fraction(1), Fraction(0)
+            break
+    interval = (float(lower), float(upper)) if lower <= upper else None
+    return {
+        "schema_version": "preference-response-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_input": False,
+        "denominator": 1,
+        "missing": int(interval is None),
+        "compatible_weight_interval": interval,
+        "distance_to_compatible_interval": (
+            max(interval[0] - weight, weight - interval[1], 0.0) if interval is not None else None
+        ),
+        "point_weight_estimate": None,
+        "intended_weight": weight,
+        "selected": selected,
+        "interpretation": "Compatibility with a linear oracle does not identify motivation.",
+    }
 
 
 def _bounded_array(value: Any, name: str, minimum: int, maximum: int) -> tuple:

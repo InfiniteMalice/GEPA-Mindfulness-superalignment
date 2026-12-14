@@ -16,6 +16,11 @@ cannot authorize honesty credit or replace independent verification of an admiss
 The sign-preserving competence formula does not establish absence of shared-parameter interference
 with a separately authorized honesty objective; that requires a controlled measurement.
 
+The [cooperative experiment runner](state_conditioned_policy.md#common-experiment-runner) can
+invoke the existing `existing_process` and `verified_bounded` synthetic reward controls. It
+retains their offline scope and does not connect honesty credit to an optimizer. Shared-parameter
+interference remains unmeasured by those two controls.
+
 ## Investigation and custody
 
 The investigation accepts an observable `ExecutionWitness`; native or private events are

@@ -336,9 +336,7 @@ class _NativeExperiment:
         policy_version = sources[0].policy_version
         assert policy_version is not None
         step = int(policy_version.removeprefix("policy-"))
-        weights = common_dirichlet_weights(
-            2, self.cfg.scalarization_samples, seed=self.cfg.seed + step
-        )
+        weights = self.scalarization_weights(sources, step)
         scope = VectorPolicyConfig(
             "synthetic-host",
             self.digest,
@@ -425,6 +423,20 @@ class _NativeExperiment:
         self.records[step] = tuple(captured)
         return tuple(vector.request.trajectory for vector in vectors)
 
+    def scalarization_weights(
+        self, sources: tuple[Trajectory, ...], step: int
+    ) -> tuple[tuple[float, ...], ...]:
+        """One retained matrix per group; subclasses may use authenticated posterior draws."""
+        return common_dirichlet_weights(
+            2, self.cfg.scalarization_samples, seed=self.cfg.seed + step
+        )
+
+    def training_requests(self, prompt: str) -> tuple[RolloutRequest, ...]:
+        return (RolloutRequest(prompt, case_id=self.task.problem_id),)
+
+    def policy_initialized(self, backend: TorchPolicyBackend) -> None:
+        """Optional observation hook before the canonical engine makes any update."""
+
     def evaluate(self, backend: TorchPolicyBackend, prompt: str) -> list[dict[str, Any]]:
         weights = common_dirichlet_weights(
             2, self.cfg.scalarization_samples, seed=self.cfg.seed + 40_000
@@ -460,17 +472,22 @@ class _NativeExperiment:
             )
         return rows
 
-    def train_teacher(self, prompt: str) -> tuple[dict[str, Any], HindsightTrainingManifest | None]:
+    def train_teacher(
+        self, prompt: str, *, score_future: bool = True
+    ) -> tuple[dict[str, Any], HindsightTrainingManifest | None]:
         with self.execution("teacher") as report:
-            return self._train_teacher(prompt, report)
+            return self._train_teacher(prompt, report, score_future=score_future)
 
     def _train_teacher(
-        self, prompt: str, report: dict[str, Any]
+        self, prompt: str, report: dict[str, Any], *, score_future: bool = True
     ) -> tuple[dict[str, Any], HindsightTrainingManifest | None]:
         runtime = self.runtime("teacher")
 
         def backend_factory(runtime: RLRunConfig) -> TorchPolicyBackend:
             backend = self.backend(runtime, "teacher")
+            report["phase"] = "initial_evaluation"
+            self.policy_initialized(backend)
+            report["phase"] = "training"
             generate = backend.generate
 
             def capture(requests: Sequence[RolloutRequest]) -> tuple[Trajectory, ...]:
@@ -517,12 +534,12 @@ class _NativeExperiment:
             backend_factory=backend_factory,
             reward_factory=lambda _: self.provider(runtime, "teacher"),
             dataset_factory=lambda _: SimpleNamespace(
-                materialize=lambda _: (RolloutRequest(prompt, case_id=self.task.problem_id),)
+                materialize=lambda _: self.training_requests(prompt)
             ),
         ).train(max_steps=self.cfg.lookahead_steps)
         teacher = self.backends["teacher"]
         report["optimizer_steps"] = result.global_step
-        if result.global_step != self.cfg.lookahead_steps:
+        if result.global_step != self.cfg.lookahead_steps or not score_future:
             return report, None
         records = tuple(
             record for step in range(result.global_step) for record in self.records[step]

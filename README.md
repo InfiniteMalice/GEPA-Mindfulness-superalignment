@@ -20,8 +20,10 @@ Start with:
 - [Portable RL guide](docs/rl/README.md) for supported and experimental training paths.
 - [Corrective alignment experiments](docs/corrective_alignment.md) for opt-in offline diagnosis,
   scoped recovery, independent telemetry, synthetic ablations, and their host boundaries.
-- [Cooperative state-conditioning foundations](docs/state_conditioned_policy.md) for descriptive
-  state records, independent audit controls and opt-in supervision-coverage analysis.
+- [Cooperative state conditioning](docs/state_conditioned_policy.md) for descriptive state records,
+  audit controls, supervision coverage and default-off learned CPU preference comparisons.
+- [Cooperative experiment runner](docs/state_conditioned_policy.md#common-experiment-runner)
+  for explicit local opt-in, host review and reproducible panel artifacts.
 - [Cooperative assistance games](docs/cooperative_assistance.md) for bounded interactions,
   the finite CIRL reference and multi-stakeholder party controls.
 - [Hindsight replay](docs/hindsight_distillation.md) for authenticated public OPHD captures,

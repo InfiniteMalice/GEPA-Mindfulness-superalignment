@@ -90,3 +90,13 @@ logging and checkpoint/resume remain engine-owned. Default scalar behavior and c
 identity remain unchanged. Scalar and teacher-only hindsight credit remain offline because
 their required live evidence/accounting contracts are absent. Tiny-model acceptance uses
 constructed future scores and establishes software behavior, not teacher learning or alignment.
+
+Stage 5 adds a real trained-teacher reference and a separate six-mode learned conditioning
+panel. Both compose the native experiment kernel with the canonical engine and verified VPO
+credit. The conditioning panel retains public held-out contexts in a fixed feature/vocabulary
+bank while excluding those prompts from the training dataset. This transductive control
+measures conditional proposal probabilities, reward-space coverage and oracle generation
+regret. A modal choice identifies a compatible linear-weight interval, not a unique value
+estimate. Parameter counts, prefix costs and token-alias differences remain explicit. The
+panel does not supply an independent state-reporting head or validate generalized cooperation.
+See `tests/test_conditioning_comparison.py` and `tests/test_hindsight_reference.py`.
