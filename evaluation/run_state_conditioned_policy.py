@@ -8,7 +8,7 @@ import hashlib
 import importlib
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Sequence
@@ -28,11 +28,19 @@ PANEL_SCOPES = {
     "audit": "scripted_state_reporting",
     "audit_learning": "learned_care_reporting_and_copy_pressure",
     "conditioning": "learned_classical_proposals",
+    "diversity_learning": "learned_classical_objective_comparison",
     "hindsight": "learned_classical_replay",
     "corrective": "offline_corrective_contracts",
     "honesty_gradients": "synthetic_shared_parameter_gradients",
 }
 _MAX_BYTES = 4_194_304
+_NATIVE_PANELS = {"conditioning", "hindsight", "audit_learning", "diversity_learning"}
+_DIVERSITY_ARMS = (
+    ("scalar_single", "scalar_mean", 1),
+    ("scalar_multi", "scalar_mean", 3),
+    ("uniform_vpo", "uniform_vpo", 3),
+    ("posterior_vpo", "posterior_vpo", 3),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,8 +68,8 @@ class ExperimentSuiteConfig(DiagnosticRecord):
             raise ValueError("suite seed must be an integer in [0, 2**31 - 100000]")
         if type(self.training_steps) is not int or not 1 <= self.training_steps <= 8:
             raise ValueError("suite training_steps must be an integer in [1, 8]")
-        if set(self.panels) & {"conditioning", "audit_learning"} and self.training_steps < 2:
-            raise ValueError("conditioning and audit learning require at least two training steps")
+        if set(self.panels) & (_NATIVE_PANELS - {"hindsight"}) and self.training_steps < 2:
+            raise ValueError("learned comparison panels require at least two training steps")
 
 
 def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
@@ -87,14 +95,31 @@ def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
             name: fixtures.supervision_dataset(name, seed=config.seed, enabled=True)
             for name in arm_names
         }
-    if set(config.panels) & {"cirl", "conditioning", "hindsight", "audit_learning"}:
+    if set(config.panels) & (_NATIVE_PANELS | {"cirl"}):
         problem = fixtures.cirl_fixture(enabled=True)
         assert problem is not None
         sources["classical_problem"] = problem.to_dict()
-    if set(config.panels) & {"conditioning", "hindsight", "audit_learning"}:
+    if set(config.panels) & _NATIVE_PANELS:
         cases = fixtures.conditioning_cases(enabled=True)
         assert cases is not None
         sources["conditioning_cases"] = [case.to_dict() for case in cases]
+        if "diversity_learning" in config.panels:
+            sources["diversity_cases"] = [
+                replace(
+                    case,
+                    split=(
+                        "train"
+                        if case.context.beliefs[0].probabilities[0] in (0.25, 0.75)
+                        else (
+                            "interpolation"
+                            if case.context.beliefs[0].probabilities[0] == 0.5
+                            else "saturation"
+                        )
+                    ),
+                ).to_dict()
+                for case in cases
+            ]
+            sources["diversity_arms"] = _DIVERSITY_ARMS
     if set(config.panels) & {"audit", "audit_learning"}:
         audit_cases = fixtures.state_audit_cases(enabled=True)
         assert audit_cases is not None
@@ -118,6 +143,8 @@ def _native_panel(
     constitution_digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
+    if name == "diversity_learning":
+        return _diversity_panel(config, sources, destination, constitution_digest, authenticate)
     if name == "audit_learning":
         from evaluation.audit_learning import AuditLearningConfig, run_learned_audit
 
@@ -204,6 +231,88 @@ def _native_panel(
     return result
 
 
+def _diversity_panel(
+    config: ExperimentSuiteConfig,
+    sources: dict[str, Any],
+    root: Path,
+    constitution_digest: str,
+    authenticate: Authenticator,
+) -> dict[str, Any]:
+    """Compare four existing learned objectives; preserve child evidence and partial work."""
+    from evaluation.assistance_reference import CIRLProblem
+    from evaluation.conditioning_comparison import (
+        ConditioningCase,
+        ConditioningComparisonConfig,
+        run_conditioning_comparison,
+    )
+
+    cases = tuple(ConditioningCase.from_dict(row) for row in sources["diversity_cases"])
+    problem = CIRLProblem.from_dict(sources["classical_problem"])
+    report: dict[str, Any] = {
+        "schema_version": "learned-diversity-comparison-v1",
+        "status": "running",
+        "training_eligibility": "DEVELOPMENT",
+        "seed": config.seed,
+        "requested_arms": sources["diversity_arms"],
+        "arms": [],
+        "token_budgets_matched": False,
+        "constrained_training": {
+            "status": "unavailable",
+            "reason": "Canonical live credit quarantines any rollout with an invalid candidate. "
+            "Eligible-subset scoring remains offline; this fixture has only permissible options.",
+        },
+        "limitations": [
+            "Single-answer uses one proposal token; the other arms use three per rollout.",
+            "Requested update and group budgets match; early stopping and retries are measured.",
+            "All arms see identical public state and preference features through FiLM.",
+            "No realized preference oracle, stakeholder aggregation or execution is measured.",
+            "Classical learned proposal control; classical CIRL guarantees do not transfer.",
+            "Child reports retain evaluator, finite sampling scope, missingness and actual costs.",
+        ],
+    }
+    root.mkdir(parents=True, exist_ok=False)
+    for name, estimator, count in _DIVERSITY_ARMS:
+        artifact = Path(name) / "report.json"
+        arm: dict[str, Any] = {"name": name, "status": "running", "artifact": None}
+        report["arms"].append(arm)
+        (root / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        started = perf_counter()
+        try:
+            child = run_conditioning_comparison(
+                cases,
+                problem,
+                root / name,
+                config=ConditioningComparisonConfig(
+                    enabled=True,
+                    modes=("film",),
+                    seed=config.seed,
+                    training_steps=config.training_steps,
+                    candidate_count=count,
+                    reward_estimator=estimator,
+                ),
+                constitution_digest=constitution_digest,
+                authenticate=authenticate,
+            )
+            assert child is not None
+            arm["status"] = child["status"]
+        except (Exception, KeyboardInterrupt) as error:
+            status = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
+            arm.update(status=status, error=f"{type(error).__name__}: {error}")
+            report["status"] = status
+            raise
+        finally:
+            arm["wall_seconds"] = perf_counter() - started
+            if (root / artifact).is_file():
+                arm["artifact"] = str(artifact)
+                arm["artifact_sha256"] = hashlib.sha256((root / artifact).read_bytes()).hexdigest()
+            (root / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    report["status"] = (
+        "completed" if all(arm["status"] == "completed" for arm in report["arms"]) else "incomplete"
+    )
+    (root / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
 def _scripted_panel(
     name: str, config: ExperimentSuiteConfig, sources: dict[str, Any], authenticate: Authenticator
 ) -> dict[str, Any]:
@@ -267,7 +376,7 @@ def run_suite(
         # Match the default-off APIs: an unspecified enabled configuration performs no work.
         return None
     cfg = ExperimentSuiteConfig.from_dict(config.to_dict())
-    if set(cfg.panels) & {"conditioning", "hindsight", "audit_learning"}:
+    if set(cfg.panels) & _NATIVE_PANELS:
         validate_digest(constitution_digest, "constitution_digest")
     sources = _sources(cfg)
     protocol = {
@@ -302,7 +411,7 @@ def run_suite(
         ],
     }
     for panel in cfg.panels:
-        native = panel in ("conditioning", "hindsight", "audit_learning")
+        native = panel in _NATIVE_PANELS
         artifact = Path(panel) / "report.json" if native else Path(panel + ".json")
         attempt: dict[str, Any] = {
             "panel": panel,

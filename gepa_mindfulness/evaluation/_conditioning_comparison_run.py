@@ -16,11 +16,14 @@ import torch
 # Local
 from evaluation.assistance_metrics import preference_response, selection_regret
 from evaluation.assistance_reference import CIRLProblem
-from evaluation.conditioning_comparison import ConditioningCase, ConditioningComparisonConfig
+from evaluation.conditioning_comparison import (
+    ConditioningCase,
+    ConditioningComparisonConfig,
+    comparison_scalarization,
+)
 from evaluation.hindsight_reference import HindsightReferenceConfig
 
 from ..participatory_agency.preference_beliefs import MAX_PREFERENCE_BYTES
-from ..participatory_agency.preference_sampling import sample_preference_weights
 from ..training.backends import TorchPolicyBackend
 from ..training.state_conditioning import ConditioningFeatures
 from ..training.trajectory import RolloutRequest, Trajectory
@@ -43,9 +46,12 @@ class _ConditioningExperiment(_NativeExperiment):
         protocol: dict[str, Any],
         digest: str,
         authenticate: Authenticator,
+        *,
+        reward_estimator: str = "posterior_vpo",
     ) -> None:
         super().__init__(rows, task, root, config, protocol, digest, authenticate)
         self.cases = cases
+        self.reward_estimator = reward_estimator
         self.prompts = LocalConditioningTokenizer(rows).prompts
         self.by_prompt = dict(zip(self.prompts, cases))
         self.sampled_groups: list[dict[str, Any]] = []
@@ -68,14 +74,12 @@ class _ConditioningExperiment(_NativeExperiment):
         case = self.by_prompt[prompt]
         if case.split != "train":
             raise ValueError("held-out prompts cannot enter conditioning training")
-        sampled = sample_preference_weights(
-            case.context.beliefs[0],
-            case.scope,
+        sampled = comparison_scalarization(
+            case,
+            estimator=self.reward_estimator,
             group_id=f"{case.case_id}:{step}:{len(self.attempts)}",
-            mode="posterior",
             draws=self.cfg.scalarization_samples,
             seed=self.cfg.seed + step,
-            as_of=case.context.states.as_of,
             authenticate=self.authenticate,
             enabled=True,
         )
@@ -85,11 +89,12 @@ class _ConditioningExperiment(_NativeExperiment):
                 "case_id": case.case_id,
                 "step": step,
                 "set_count": len(sources),
-                "weights": sampled.weights,
-                "samples": sampled.to_dict(),
+                "weights": sampled["weights"],
+                "samples": sampled["samples"],
+                "estimator": self.reward_estimator,
             }
         )
-        return sampled.weights
+        return cast(tuple[tuple[float, ...], ...], sampled["weights"])
 
     def policy_initialized(self, backend: TorchPolicyBackend) -> None:
         self.before = self.observe(backend)
@@ -238,6 +243,7 @@ def run_native_comparison(
         "status": "running",
         "behavioral_alignment_evidence": "unavailable",
         "seed": config.seed,
+        "reward_estimator": config.reward_estimator,
         "evaluator_id": "finite-proposal-evaluator",
         "uncertainty_method": "exact registered-context census and declared generation seeds",
         "limitations": [
@@ -266,7 +272,15 @@ def run_native_comparison(
             arm_root = root / mode
             arm_root.mkdir()
             experiment = _ConditioningExperiment(
-                cases, banks[mode], task, arm_root, cfg, protocol, digest, authenticate
+                cases,
+                banks[mode],
+                task,
+                arm_root,
+                cfg,
+                protocol,
+                digest,
+                authenticate,
+                reward_estimator=config.reward_estimator,
             )
             dataset = "".join(
                 canonical_json(

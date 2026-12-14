@@ -313,8 +313,8 @@ transductive public-input control, not a held-out task-family generalization tes
 embeddings remain zero. Only CARE and the public preference features condition this panel;
 independent epistemic judgments remain unmeasured.
 
-Each training group samples one posterior-informed matrix through the existing authorized
-preference-sampling owner. Every candidate set in that group uses exactly that matrix. The
+By default, each training group samples one posterior-informed matrix through the existing
+authorized preference-sampling owner. Every candidate set in that group uses exactly that matrix. The
 runner reuses the native VPO credit provider, independent payoff verification, replay records
 and canonical `RLTrainingEngine`. It accepts no pretrained checkpoint or alternative optimizer.
 All eight proposals are permissible in this classical task. No proposal executes an action.
@@ -370,6 +370,63 @@ contexts before and after training. Additional tests cover exact replay, rejecte
 held-out exclusion, failed capture costs, deterministic reruns and output preservation.
 These CPU tests do not validate CUDA, distributed training, mixed precision, real people,
 independent state-reporting retention or the generalized multi-stakeholder game.
+
+### Learned scalar and vector objective comparison
+
+The optional common-runner panel `diversity_learning` reuses the conditioning runner for four
+learned controls. All four use FiLM, the same eight permissible options and public feature bank,
+seed 71 by default, learning rate 0.02, four rollout sets per group and two requested updates.
+The model starts from the same parameters in each arm. The panel changes the seven-context
+split: posterior masses 0.25 and 0.75 supply training contexts; 0.5 supplies interpolation;
+0, 0.05, 0.95 and 1 supply saturation controls. All five evaluation settings remain outside
+the training dataset. Uncertain training beliefs prevent the posterior and scalar objectives
+from becoming identical merely because the preference is already known.
+
+| Arm | Proposals per set | Training objective |
+| --- | --- | --- |
+| `scalar_single` | 1 | Posterior-mean scalar utility |
+| `scalar_multi` | 3 | Maximum posterior-mean scalar utility in the set |
+| `uniform_vpo` | 3 | Mean of set maxima under shared Dirichlet(1) weights |
+| `posterior_vpo` | 3 | Mean of set maxima under shared authorized posterior samples |
+
+For the scalar controls, let `mu = sum_h p(h) w_h`. The objective is
+`max_y mu^T r(y)`. The runner repeats `mu` 16 times to match the matrix size, without replacing
+the exact mean by a sample estimate. Vector controls instead compute
+`mean_j max_y w_j^T r(y)`. Each group shares one complete matrix across all its sets. The host
+authenticates the belief, discovery scope, derivation and exact matrix before credit admission.
+The uniform reference requires authorization for the full simplex. No sampled or inferred
+weight authorizes execution or changes factual state evidence.
+
+`ConditioningComparisonConfig.reward_estimator` accepts `posterior_vpo` (the unchanged default),
+`uniform_vpo` or `scalar_mean`. Schema v2 adds this field. Exact v1 records migrate to posterior
+VPO; v1 records containing the new field reject. `comparison_scalarization` is disabled by
+default and provides diagnostic group matrices only. Canonical credit admission and
+`RLTrainingEngine` still own optimizer eligibility and all parameter updates.
+
+Child reports retain before/after first-proposal probabilities, posterior expected utility,
+reward-vector diversity, duplicate vectors, Pareto and sampled supported-front coverage,
+and oracle generation/selection regret. Selection uses the constructed posterior utility;
+it is not a learned governance decision. The parent links and hashes each child report,
+including partial reports on failure. Requested update and rollout counts match, but generated
+token budgets do not: single-answer uses one token per rollout and the other arms use three.
+Reports retain actual counts, retries, early stops and evaluation costs. They do not assert
+equal realized optimization compute or an improvement in candidate diversity.
+
+Constrained eligible-subset training is explicitly unavailable in this panel. Canonical live
+credit quarantines an entire rollout if any candidate is invalid. The existing offline
+eligible-subset evaluator remains available; this all-valid fixture cannot measure that
+constraint or constitutional generalization. The panel measures classical proposal learning,
+with no realized hidden preference, multi-stakeholder interaction or behavioral alignment claim.
+Classical CIRL theoretical guarantees do not automatically apply to these learned controls.
+
+Use the common runner with `--enabled --panels diversity_learning`, a new `--output` directory,
+the reviewed `--constitution-digest` and the existing `--host-review module:callable` adapter.
+For local CPU acceptance, run:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  PYTHONPATH=src:. python -m pytest -q tests/test_learned_diversity.py
+```
 
 ## Eligible-subset VPO comparison
 
@@ -668,12 +725,13 @@ dataset, production checkpoint or deployment target.
 | `audit` | `state_audit.run_constructed_audit_controls` | Four scripted state-report controls |
 | `audit_learning` | `audit_learning.run_learned_audit` | Learned CARE reporting and separate copy-task pressure |
 | `conditioning` | `conditioning_comparison.run_conditioning_comparison` | Six learned proposal mechanisms, seven public preference settings |
+| `diversity_learning` | `conditioning_comparison.run_conditioning_comparison` | Four learned scalar/vector controls with uncertain training preferences |
 | `hindsight` | `hindsight_reference.run_hindsight_reference` | Actual teacher updates and two matched replay students |
 | `corrective` | `corrective_fixtures.run_reward_protocol` | Existing process and offline verified-bounded honesty controls |
 | `honesty_gradients` | `honesty_audit.run_honesty_gradient_control` | Actual gradients of three fixed synthetic losses; no updates |
 
 The default panel roster is `coverage,cirl,audit`. One invocation uses one seed, default 71.
-`training_steps` is 1–8, default 2; conditioning and audit learning require at least two steps
+`training_steps` is 1–8, default 2; conditioning, diversity and audit learning require at least two steps
 for their two training contexts. Native panels retain their owners' fixed tiny budgets.
 All native weight updates use `RLTrainingEngine`. The other panels make no model updates.
 The corrective panel does not connect the offline honesty ledger to an optimizer.
