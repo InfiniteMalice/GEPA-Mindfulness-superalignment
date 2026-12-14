@@ -20,7 +20,10 @@ import torch
 # Local
 from evaluation.assistance_metrics import candidate_metrics
 from evaluation.assistance_reference import CIRLProblem
-from evaluation.hindsight_comparison import compare_hindsight_checkpoints
+from evaluation.hindsight_comparison import (
+    ablate_hindsight_diagnostics,
+    compare_hindsight_checkpoints,
+)
 from evaluation.hindsight_reference import HindsightReferenceConfig
 
 from ..core.evidence import EvidenceReference, EvidenceSourceKind
@@ -635,7 +638,18 @@ class _NativeExperiment:
         before: list[dict[str, Any]] = []
         before_scores: list[TokenScores] = []
         report.update(
-            new_training_rollouts=0, teacher_optimizer_steps_charged=self.cfg.lookahead_steps
+            new_training_rollouts=0,
+            teacher_optimizer_steps_charged=self.cfg.lookahead_steps,
+            signal_ablations=None,
+            signal_ablations_missing_reason=(
+                "Diagnostic controls disabled."
+                if not self.cfg.diagnostic_ablations
+                else (
+                    "VPO-only has no captured hindsight signals."
+                    if mode == "vpo_only"
+                    else "Diagnostics not completed."
+                )
+            ),
         )
         assert runtime.hindsight is not None
         hindsight = runtime.hindsight
@@ -671,7 +685,7 @@ class _NativeExperiment:
         ).train(max_steps=self.cfg.lookahead_steps)
         backend = self.backends[mode]
         artifacts = result.evaluation_artifacts or {}
-        batches = artifacts.get("hindsight_batches", ())
+        batches = cast(tuple[dict[str, Any], ...], artifacts.get("hindsight_batches", ()))
         report.update(
             optimizer_steps=result.global_step,
             replayed_tokens=result.trajectory_count * self.cfg.candidate_count,
@@ -705,6 +719,22 @@ class _NativeExperiment:
         )
         report["phase"] = "after_evaluation"
         report["after"] = self.evaluate(backend, prompt)
+        if self.cfg.diagnostic_ablations and mode == "vpo_verifier_shaped":
+            if result.global_step == self.cfg.lookahead_steps:
+                report["phase"] = "signal_ablations"
+                report["signal_ablations"] = ablate_hindsight_diagnostics(
+                    source.replay,
+                    diagnostics=tuple(
+                        row for batch in batches for row in batch["token_diagnostics"]
+                    ),
+                    lookahead_steps=self.cfg.lookahead_steps,
+                    seed=self.cfg.seed,
+                    authenticate=self.authenticate,
+                    enabled=True,
+                )
+                report["signal_ablations_missing_reason"] = None
+            else:
+                report["signal_ablations_missing_reason"] = "Incomplete chronological replay."
         return report
 
 

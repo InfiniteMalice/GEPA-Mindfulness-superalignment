@@ -32,6 +32,8 @@ alignment improvements.
 
 The default-off [trained-teacher reference](../hindsight_distillation.md#trained-teacher-proposal-reference)
 captures real future-checkpoint scores and compares matched VPO-only and VPO–OPHD replay.
+Its optional `diagnostic_ablations` flag adds shuffled-token and reversed-hindsight signal
+controls after training. These finite arithmetic controls leave all optimizer targets unchanged.
 The [learned conditioning panel](../state_conditioned_policy.md#learned-preference-conditioning-panel)
 uses the same canonical engine to compare six mechanisms on public preference contexts.
 Both measure tiny constructed proposal behavior. Their reports retain incomplete runs and

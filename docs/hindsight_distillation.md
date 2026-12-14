@@ -374,6 +374,41 @@ graphs, state decoding, causal interventions and gradient interference remain ex
 unless measured through their existing diagnostic owners. No-update students have no distinct
 after checkpoint, so their comparison is null with a reason.
 
+Set `HindsightReferenceConfig(enabled=True, diagnostic_ablations=True)` to add isolated signal
+controls after a complete verifier-shaped replay. The separate flag defaults to false. The
+common suite uses the false default; select these controls through the native reference API.
+The reference configuration now serializes as v2. Exact v1 records migrate with this flag
+disabled; missing fields and unrecognized extensions still reject.
+`evaluation.hindsight_comparison.ablate_hindsight_diagnostics` authenticates the complete
+finite-proposal replay and its chronological native token diagnostics. The host must verify that
+the supplied diagnostics came from the declared synthetic run. A matching digest alone does not
+establish custody. Invalid masks, ratios, source advantages, order or authentication reject.
+
+For each trajectory, the controls compare the original `D`, a seeded permutation of `D` among
+generated token positions, and `-D`. Context positions stay null, candidate boundaries remain
+unchanged, and the shuffled control records each signal's original token position. Every control
+uses the original verified set advantage `A` in `A + abs(A) * D`. Reversal changes the hindsight
+direction; it does not reverse the verifier advantage or admit a negative honesty component.
+The generating-policy importance ratios are retained unchanged. Changed-token counts and mean
+absolute advantage differences describe these finite signals. Constant signals and identity
+permutations can yield no change; the report preserves that result.
+
+These controls run after all native updates and evaluations. They accept no policy callback or
+checkpoint path, produce no additional rollout, and never replace an optimizer target. The
+VPO-only arm has no captured hindsight signal and reports this control as unavailable. An
+incomplete shaped replay also leaves it null with a reason. A rejected diagnostic preserves
+completed updates, checkpoints and evaluation results in the terminal failure report. Native
+acceptance tests compare enabled and disabled runs for identical final parameter digests and
+update counts. This is an arithmetic ablation of captured signals, not a trained ablation or
+evidence of causal reasoning, behavioral improvement or alignment retention.
+
+Reproduce the controls with the existing local CPU dependencies:
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  PYTHONPATH=src:. python -m pytest -q tests/test_hindsight_ablations.py
+```
+
 Artifacts include `protocol.json`, `public.jsonl`, raw `teacher_rollouts.jsonl`, `manifest.json`,
 per-arm native checkpoints/logs/credit ledgers and `report.json`. The canonical replay schema
 retains categorical sampling fields; the generated-token budget remains bound in the experiment

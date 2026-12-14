@@ -37,11 +37,26 @@ class HindsightReferenceConfig(DiagnosticRecord):
     evaluation_groups: int = 4
     learning_rate: float = 0.02
     clipping_threshold: float = 0.5
-    schema_version = "native-hindsight-reference-config-v1"
+    diagnostic_ablations: bool = False
+    schema_version = "native-hindsight-reference-config-v2"
+
+    @classmethod
+    def from_dict(cls, data: object) -> HindsightReferenceConfig:
+        """Migrate exact v1 records with diagnostics disabled; retain strict field checks."""
+        if (
+            type(data) is dict
+            and data.get("schema_version") == "native-hindsight-reference-config-v1"
+        ):
+            if "diagnostic_ablations" in data:
+                raise ValueError("v1 reference configuration cannot contain diagnostic_ablations")
+            data = dict(data, schema_version=cls.schema_version, diagnostic_ablations=False)
+        return super(HindsightReferenceConfig, cls).from_dict(data)
 
     def __post_init__(self) -> None:
         if type(self.enabled) is not bool:
             raise ValueError("reference enabled must be an exact Boolean")
+        if type(self.diagnostic_ablations) is not bool:
+            raise ValueError("diagnostic_ablations must be an exact Boolean")
         for name, low, high in (
             ("seed", 0, 2**31 - 100_000),
             ("lookahead_steps", 1, 8),

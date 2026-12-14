@@ -722,3 +722,6 @@ of the full A–G and generalized cooperative comparisons. Learned supervision/d
 epistemic and preference invariance tests, generalized learned interaction and shared-parameter
 honesty interference remain separate experiments. The CARE pressure panel covers only its named
 readouts and copy-symbol task.
+The native hindsight API separately offers opt-in [signal ablations](hindsight_distillation.md#trained-teacher-proposal-reference)
+on its captured synthetic replay. These change diagnostic signals only; learned ablation effects
+on candidate diversity and behavior remain unmeasured.
