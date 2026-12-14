@@ -3,6 +3,9 @@
 # Standard library
 from __future__ import annotations
 
+import json
+import random
+from math import fsum, isfinite
 from typing import Any
 
 # Local
@@ -22,8 +25,10 @@ from gepa_mindfulness.verification.diagnostic_evaluation import (
     Authenticator,
     authenticated,
     enabled_flag,
+    input_digest,
 )
 from gepa_mindfulness.verification.diagnostic_records import records
+from gepa_mindfulness.verification.epistemic_state import _number
 
 
 def compare_hindsight_modes(
@@ -120,6 +125,150 @@ def _checkpoints(
             )
     if len({s.checkpoint_id for s in students.values()}) != len(students):
         raise ValueError("student checkpoint identity cannot repeat across training steps")
+
+
+def _signal_control(
+    signal: tuple[float | None, ...],
+    baseline: tuple[float | None, ...],
+    advantage: float,
+) -> dict[str, Any]:
+    shaped = tuple(
+        None if value is None else advantage + abs(advantage) * value for value in signal
+    )
+    if any(value is not None and not isfinite(value) for value in shaped):
+        raise ValueError("ablation advantages must be finite; rescale the verified outcome")
+    differences = tuple(
+        abs(value - original)
+        for value, original in zip(shaped, baseline)
+        if value is not None and original is not None
+    )
+    peak = max(differences)
+    mean = peak * (fsum(value / peak for value in differences) / len(differences)) if peak else 0.0
+    return {
+        "distillation": signal,
+        "advantages": shaped,
+        "changed_advantage_tokens": sum(value != 0 for value in differences),
+        "mean_absolute_advantage_change": mean,
+    }
+
+
+def ablate_hindsight_diagnostics(
+    replay: tuple[HindsightReplay, ...],
+    *,
+    diagnostics: tuple[dict[str, Any], ...],
+    lookahead_steps: int,
+    seed: int,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Permute or reverse captured synthetic D signals after training, without policy access.
+
+    The host authenticates native diagnostic custody; these arithmetic controls are not a new
+    score capture or optimizer admission. Reversal changes hindsight direction, never the
+    verified outcome sign. No checkpoint path, policy callback or optimizer is accepted.
+    """
+    if not enabled_flag(enabled):
+        return None
+    _integer(seed, "seed", 0, 2**31 - 1)
+    originals = {"replay": [row.to_dict() for row in replay], "diagnostics": diagnostics}
+    before = canonical_json(originals, max_bytes=MAX_REPLAY_BYTES)
+    snapshot = json.loads(before)
+    captured = authenticate_replay_window(
+        replay,
+        window_start=0,
+        lookahead_steps=lookahead_steps,
+        domains=("finite-proposals",),
+        authenticate=authenticate,
+        enabled=True,
+    )
+    assert captured is not None
+    reports = snapshot["diagnostics"]
+    if type(reports) is not list or len(reports) != len(captured):
+        raise ValueError("ablation diagnostics require complete chronological replay coverage")
+    comparisons = []
+    rng = random.Random(seed)
+    for record, report in zip(captured, reports):
+        if (
+            type(report) is not dict
+            or report.get("schema_version") != "hindsight-score-v1"
+            or report.get("mode") != "vpo_verifier_shaped"
+            or report.get("replay_id") != record.replay_id
+            or report.get("replay_digest") != record.digest
+            or record.outcome is None
+            or record.outcome.kind != "vpo"
+        ):
+            raise ValueError("ablation diagnostics must bind each verified VPO replay in order")
+        values: dict[str, tuple[float | None, ...]] = {}
+        for name in ("distillation", "advantages", "importance_ratios"):
+            array = report.get(name)
+            if type(array) is not list or len(array) != len(record.generated_mask):
+                raise ValueError("ablation diagnostics must preserve exact token coverage")
+            checked: list[float | None] = []
+            for value, generated in zip(array, record.generated_mask):
+                if not generated:
+                    if value is not None:
+                        raise ValueError("masked ablation positions must remain absent")
+                    checked.append(None)
+                else:
+                    number = _number(value, name)
+                    if (name == "distillation" and abs(number) > 1) or (
+                        name == "importance_ratios" and number <= 0
+                    ):
+                        raise ValueError("ablation signals require bounded D and positive ratios")
+                    checked.append(number)
+            values[name] = tuple(checked)
+        signal, baseline = values["distillation"], values["advantages"]
+        outcome = record.outcome.advantage
+        original = _signal_control(signal, baseline, outcome)
+        if original["advantages"] != baseline:
+            raise ValueError("captured advantages do not match verifier-shaped hindsight")
+        indices = [index for index, generated in enumerate(record.generated_mask) if generated]
+        permuted = indices.copy()
+        rng.shuffle(permuted)
+        mapping = dict(zip(indices, permuted))
+        source_indices = tuple(mapping.get(index) for index in range(len(signal)))
+        shuffled = tuple(None if index is None else signal[index] for index in source_indices)
+        reversed_signal = tuple(None if value is None else -value for value in signal)
+        comparisons.append(
+            {
+                "replay_id": record.replay_id,
+                "replay_digest": record.digest,
+                "candidate_boundaries": [span.to_dict() for span in record.candidates],
+                "generated_tokens": len(indices),
+                "importance_ratios": values["importance_ratios"],
+                "baseline": original,
+                "shuffled_tokens": dict(
+                    _signal_control(shuffled, baseline, outcome),
+                    source_token_indices=source_indices,
+                    changed_signal_tokens=sum(a != b for a, b in zip(signal, shuffled)),
+                ),
+                "reversed_hindsight": _signal_control(reversed_signal, baseline, outcome),
+            }
+        )
+    payload = dict(
+        snapshot,
+        purpose="synthetic_hindsight_ablations",
+        seed=seed,
+        lookahead_steps=lookahead_steps,
+    )
+    if not authenticated(payload, authenticate, max_bytes=MAX_REPLAY_BYTES):
+        raise ValueError("independent ablation source authentication is required")
+    current = {"replay": [row.to_dict() for row in replay], "diagnostics": diagnostics}
+    if canonical_json(current, max_bytes=MAX_REPLAY_BYTES) != before:
+        raise ValueError("ablation input changed during authentication")
+    return {
+        "schema_version": "synthetic-hindsight-ablations-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_input": False,
+        "source_digest": input_digest(payload, max_bytes=MAX_REPLAY_BYTES),
+        "seed": seed,
+        "comparisons": comparisons,
+        "optimizer_steps": 0,
+        "new_rollouts": 0,
+        "behavioral_alignment_evidence": "unavailable",
+        "uncertainty_estimate": None,
+        "interpretation": "Finite signal arithmetic; no trained ablation or causal measurement.",
+    }
 
 
 def compare_hindsight_checkpoints(

@@ -279,3 +279,32 @@ does not finish Task 3 or the original goal. Complete its whole-stage review, re
 packaging, installed checks and protected-path audit before publication. Keep broad learned
 supervision/diversity, epistemic invariances, generalized games, honesty interference, OPHD
 ablations and unified measurements in the active plan.
+
+
+## Task 3 refinement: isolated hindsight signal ablations
+
+Continue in `codex/cooperative-hindsight-ablations` from5d719cd9 while preceding delivery
+stages finish their gates. Extend the existing hindsight comparison owner and native reference;
+no new optimizer, teacher, trajectory generator, replay admission or model-loading interface.
+Add `diagnostic_ablations=False` to the native reference config. When opted in, the completed
+verifier-shaped student supplies its authentic chronological `token_diagnostics` and source
+manifest to an independently authenticated offline comparison. Require the finite-proposal
+domain, exact complete record order/digests, generated-token masks, finite source advantages,
+bounded D and positive generating-policy importance ratios. Preserve input snapshots across
+host authentication; reject malformed, mismatched or modified sources.
+
+Compare the original signal, a seeded permutation of D among generated positions within each
+trajectory, and -D. Apply the existing A+abs(A)*D formula with the independently verified set
+advantage. The reversed control reverses hindsight direction, not the verifier outcome sign.
+Retain masked positions, source-token permutation, candidate boundaries, unchanged ratios and
+explicit no-update/diagnostic scope. Report changed token counts and advantage differences;
+identity permutations and constant D remain visible degenerate controls. Zero advantages remain
+zero and no transformed token signal enters an optimizer. No behavior or causal inference is
+made from these arithmetic controls; learned ablation comparisons remain unmeasured.
+
+Tests start red: exact hand-computed controls, deterministic seed/replay, all signs and masked
+positions, malformed/incomplete/mismatched/unauthenticated or mutated sources, default-off
+behavior, and real canonical native execution. Compare enabled/disabled native runs for identical
+teacher/student final parameter digests, trajectories and update counts. Failure after training
+must retain completed work. Update the canonical guide and maturity statements only as needed;
+run affected regression and full quality gates before the fresh whole-stage review/publication.
