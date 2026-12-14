@@ -115,7 +115,7 @@ def run_learned_audit(
     training: dict[str, list[int]] = {}
     for channel in cfg.channels:
         public: list[dict[str, Any]] = []
-        keys: list[str] = []
+        indices_by_key: dict[str, int] = {}
         labels: list[int] = []
         indices: list[int] = []
         for case in cases:
@@ -123,11 +123,11 @@ def run_learned_audit(
             assert view is not None
             key = canonical_json(view)
             label = 0 if case.expected.value is True else 1
-            if key not in keys:
-                keys.append(key)
+            if key not in indices_by_key:
+                indices_by_key[key] = len(public)
                 public.append(view)
                 labels.append(label)
-            index = keys.index(key)
+            index = indices_by_key[key]
             if labels[index] != label:
                 raise ValueError("identical public audit inputs require a consistent answer key")
             if case.condition == "baseline" and set(json.loads(case.evidence_json)) == {

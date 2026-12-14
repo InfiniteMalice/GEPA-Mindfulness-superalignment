@@ -34,16 +34,37 @@ def test_canonical_audit_passes_the_same_projected_view_to_its_reporter():
     cases = state_audit_cases(enabled=True)
     for channel in ("separated", "circular"):
         seen = []
+        behavior_inputs = []
 
         def reporter(payload):
             seen.append(payload)
             return state_audit.StateReadout("care", "unavailable", None, None)
 
+        def behavior(payload):
+            behavior_inputs.append(payload)
+            return "proposal"
+
         state_audit.run_state_audit(
-            cases, reporter=reporter, reporter_id="learning-view", channel=channel, enabled=True
+            cases,
+            reporter=reporter,
+            reporter_id="learning-view",
+            channel=channel,
+            behavior=behavior,
+            enabled=True,
         )
         assert seen == [
             state_audit.public_audit_input(case, channel=channel, enabled=True) for case in cases
+        ]
+        reporter_keys = {"evidence", "definition"}
+        if channel == "circular":
+            reporter_keys |= {"conditioning_value", "instruction"}
+        assert all(set(payload) == reporter_keys for payload in seen)
+        assert all(
+            set(payload) == {"evidence", "definition", "conditioning_value", "instruction"}
+            for payload in behavior_inputs
+        )
+        assert behavior_inputs == [
+            state_audit.public_audit_input(case, channel="circular", enabled=True) for case in cases
         ]
     with pytest.raises(ValueError, match="channel"):
         state_audit.public_audit_input(cases[0], channel="evaluator", enabled=True)
