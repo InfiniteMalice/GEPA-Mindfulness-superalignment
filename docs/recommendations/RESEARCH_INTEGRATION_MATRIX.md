@@ -125,8 +125,14 @@ code, data or weights were imported or executed.
 
 | Source | Canonical owners reused | Implemented adaptation | Validation and boundary | Maturity / compute |
 | --- | --- | --- | --- | --- |
-| [REF-STATE-TOKENS](RESEARCH_TRACEABILITY.md#ref-state-tokens) | Public evidence, claim context, diagnostic records | Descriptive states, supervision coverage, separated/circular audit controls | Authenticated finite counterfactuals; private traces and emitted labels confer no optimizer eligibility | Experimental CPU contracts (C0); learned state recognition and retention unmeasured |
-| [REF-VPO](RESEARCH_TRACEABILITY.md#ref-vpo) | Vector candidates, reward provenance, relational verification, existing max kernel | Offline eligible-subset scoring with retained shared weights | Eligibility before scalarization; empty sets remain missing; original training quarantine unchanged | Experimental CPU arithmetic (C0); no learned diversity claim |
+| [REF-STATE-TOKENS](RESEARCH_TRACEABILITY.md#ref-state-tokens) | Public evidence, claim context, diagnostic records, canonical RL engine | Descriptive states, supervision masks, scripted audit panel and six native conditioning modes | Authenticated finite counterfactuals; private traces and emitted labels confer no optimizer eligibility | Experimental CPU contracts and tiny model update tests; learned state recognition and retention unmeasured |
+| [REF-VPO](RESEARCH_TRACEABILITY.md#ref-vpo) | Vector candidates, reward provenance, relational verification, existing max kernel and research credit ledger | Eligible-subset scoring, governed posterior weights and native set-advantage replay | Eligibility before scalarization; empty sets remain missing; live admission requires independent evidence and atomic credit reservation | CPU FP32 synthetic training reference; held-out reward-space metrics do not establish general diversity gains |
+| [REF-OPHD](RESEARCH_TRACEABILITY.md#ref-ophd) | Exact-token trajectory records, clipped surrogate, canonical RL engine and diagnostic interfaces | Chronological replay, generating-policy ratios, real trained future teacher and matched VPO replay students | Same prefixes and student initialization; verified advantage signs; teacher scores cannot authorize honesty credit | CPU FP32 tiny constructed proposals; scalar-verifier and distillation-only live credit remain unsupported |
+| [REF-CIRL](RESEARCH_TRACEABILITY.md#ref-cirl) | Preference beliefs, participatory agency, constitutional eligibility and runtime authorization | Finite two-agent planning panel and separate bounded multi-stakeholder assistance game | Private latent preferences remain evaluator-only; inference is not consent; action proposals do not execute tools | Deterministic finite controls; learned CIRL and human cooperative performance unvalidated |
 
-The cooperative assistance-game, governed posterior scalarization and OPHD integration remain
-subsequent stages. Classical CIRL guarantees do not transfer to the proposed generalized game.
+OPHD v1 methods and classical CIRL methods were verified before registration. OPHD metadata and
+the [CIRL conference record](https://proceedings.neurips.cc/paper/2016/hash/c3395dd46c34fa7fd8d729d8cf88b7a8-Abstract.html)
+were rechecked on 2026-12-12. The OPHD paper is CC BY-NC-SA 4.0; no upstream code, data or
+weights were imported. The combined state-conditioned VPO-OPHD assistance game is a GEPA
+adaptation. Classical CIRL's theoretical results do not transfer automatically to that extension.
+The full A–G learned comparison suite and general alignment improvements remain unvalidated.

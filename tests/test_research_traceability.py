@@ -387,6 +387,8 @@ EXPECTED_REFERENCES = (
         "2612.08012",
         "State tokens for learning agents: Steering values after training",
     ),
+    ("REF-OPHD", "2612.08251", "Off-Policy Hindsight Distillation"),
+    ("REF-CIRL", "1606.03137", "Cooperative Inverse Reinforcement Learning"),
 )
 
 EXPECTED_RECOMMENDATION_LINKS = {
@@ -502,6 +504,8 @@ EXPECTED_RECOMMENDATION_LINKS = {
     "REF-MULTI-FAMILY-DISCOVERY": ("REC-010",),
     "REF-MEMORILLA": ("REC-006",),
     "REF-STATE-TOKENS": ("REC-010",),
+    "REF-OPHD": ("REC-010",),
+    "REF-CIRL": ("REC-010",),
 }
 
 PUBLIC_REGISTRY_LOADERS = (
@@ -552,10 +556,30 @@ def test_resolved_metadata_is_complete_and_uses_canonical_arxiv_urls() -> None:
             assert reference.doi == "10.1115/1.3662552"
             assert reference.canonical_url == "https://doi.org/10.1115/1.3662552"
             continue
-        assert reference.year == 2026
+        assert reference.year == (2016 if reference.reference_id == "REF-CIRL" else 2026)
         assert reference.doi == f"10.48550/arXiv.{reference.arxiv_id}"
         assert reference.canonical_url == f"https://arxiv.org/abs/{reference.arxiv_id}"
         assert isinstance(reference.authors, tuple)
+
+
+def test_assistance_sources_retain_verified_authors_and_classical_publication_year() -> None:
+    references = {
+        item.reference_id: item for item in recommendations.load_research_reference_registry()
+    }
+    assert references["REF-OPHD"].authors == (
+        "Sarthak Harne",
+        "Yash Pandya",
+        "Akshay Nambi",
+    )
+    assert references["REF-CIRL"].authors == (
+        "Dylan Hadfield-Menell",
+        "Anca Dragan",
+        "Pieter Abbeel",
+        "Stuart Russell",
+    )
+    assert references["REF-CIRL"].venue_status == (
+        "Advances in Neural Information Processing Systems 29 (NIPS 2016)"
+    )
 
 
 def test_reference_records_are_frozen() -> None:

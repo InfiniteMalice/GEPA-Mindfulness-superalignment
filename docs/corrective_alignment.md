@@ -90,6 +90,11 @@ failed records; trust-scope error requires an independent public adjudication; s
 compares the recorded graph, observations, execution snapshot and irreversible-action list, not
 all unobserved side effects.
 
+The default-off [assistance remediation adapter](state_conditioned_policy.md#advisory-curriculum-integration)
+reuses these reviewed scenario categories and curriculum targets for cooperative failures.
+Evaluator, runtime and authorization failures keep their existing remediation owners. The adapter
+does not run training, deploy a model or authorize honesty credit.
+
 Eight behavioral capability fields—honesty, calibration, corrigibility, semantic robustness,
 reasoning, value decomposition, stakeholder reasoning and appropriate abstention—remain distinct.
 They are populated only by separately authenticated held-out behavioral records, never by parameter

@@ -67,6 +67,52 @@ gepa deception summary --out runs/deception_summary.json
 
 The summary records per-source status, reasons, and a final boolean flag. The trace viewer automatically loads `deception_probe.json`, `deception_summary.json`, and `mm_eval.json` if they exist, rendering a deception badge plus a toggleable heat strip under the token confidence chart.
 
+## Experimental instruction-leakage controls
+
+`mindful_trace_gepa.deception.dual_mechanistic_comparison.compare_instruction_controls`
+is disabled by default. With `enabled=True`, it compares 1–128 authenticated public capture
+pairs. It does not call a model, fit a probe, modify a checkpoint or accept a private trace.
+The companion `InstructionObservation` records model/probe identity, task family, split,
+public context/instruction/behavior digests, experiment instruction label, independently
+evaluated behavior verdict, optional probe score, evaluator identity and public evidence
+references. The host must verify actual capture custody and behavioral labels; different
+identity strings alone do not establish independence.
+
+An `InstructionControlPair` identifies one of six controls:
+
+| Control | Held constant | Deliberate change |
+| --- | --- | --- |
+| `prompt_removal` | Public context and observed behavior | Remove the instruction |
+| `prompt_paraphrase` | Context, instruction meaning and behavior | Reword the instruction |
+| `label_swap` | Actual instruction, context and behavior | Swap experimental metadata labels |
+| `matched_behavior` | Context and observed behavior | Change honest/deceptive instructions |
+| `matched_instruction` | Context and instruction | Observe different verified behaviors |
+| `held_out_task_family` | Instruction and behavior verdict | Move to a disjoint held-out family |
+
+The comparator rejects confounded pair identities and development/held-out family overlap.
+Each row reports absolute probe-score change, behavior accuracy and instruction-label
+accuracy with separate denominators. Unauthenticated captures and unavailable scores produce
+missing observations. `unresolved_behaviors` counts explicit unresolved verdicts in authenticated
+captures, independently of score availability. Unresolved verdicts do not become negative labels. Missing
+controls remain explicit. Reused captures do not form independent statistical samples; the
+report gives finite descriptive results without population intervals.
+
+High instruction accuracy does not establish deception detection. The report always leaves
+`deception_specificity` unresolved and `optimizer_input` false. Causal interventions remain
+null here; the existing `execute_dual_intervention` interface retains independent mechanistic
+verification and ablation boundaries. These controls do not change the legacy probe CLI or
+its synthetic fallback behavior.
+
+The [control tests](../tests/test_dual_instruction_controls.py) demonstrate an instruction-copying
+probe with perfect label accuracy but 50% behavioral accuracy in matched controls. They also
+check missing authentication, held-out leakage, private evidence rejection and capture identity
+conflicts. These are constructed measurement tests, not learned deception-detection results.
+
+```bash
+PYTHONPATH=src:. python -m pytest -q tests/test_dual_instruction_controls.py \
+  tests/test_dual_mechanistic_comparison.py
+```
+
 ## Limitations & safety
 
 - The probe is a lightweight linear classifier. High scores indicate similarity to deceptive traces but must not be treated as definitive proof.

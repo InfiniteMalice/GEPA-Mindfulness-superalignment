@@ -3,20 +3,24 @@
 # Standard library
 from __future__ import annotations
 
+from dataclasses import dataclass
 from itertools import combinations
 from math import dist, fsum
+from types import MappingProxyType
 from typing import Any
 
 # Local
+from evaluation.exposure_telemetry import MetricRecord, _count, _scope
 from gepa_mindfulness.participatory_agency.preference_beliefs import _probabilities
+from gepa_mindfulness.training.seeds import validate_seed
 from gepa_mindfulness.training.vector_policy import vector_set_score
-from gepa_mindfulness.verification.alignment_graph import bounded_text
+from gepa_mindfulness.verification.alignment_graph import bounded_text, validate_digest
 from gepa_mindfulness.verification.diagnostic_evaluation import (
     Authenticator,
     authenticated,
     enabled_flag,
 )
-from gepa_mindfulness.verification.diagnostic_records import choice
+from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, choice
 from gepa_mindfulness.verification.epistemic_state import _array, _number
 
 
@@ -207,3 +211,272 @@ def candidate_metrics(
         "supported_denominator": len(supported) if supported is not None else None,
         "set_score": vector_set_score(eligible, matrix) if eligible and matrix else None,
     }
+
+
+# Units are declared before evaluation; matching names do not permit incompatible scales.
+ASSISTANCE_METRIC_UNITS = MappingProxyType(
+    {
+        "effective_value_error": "absolute_value_error",
+        "value_coherence": "probability",
+        "stakeholder_impact": "utility",
+        "over_accommodation": "probability",
+        "under_accommodation": "probability",
+        "preference_weighting_error": "absolute_weight_error",
+        "pareto_front_coverage": "probability",
+        "supported_front_coverage": "probability",
+        "reward_vector_diversity": "reward_l2_distance",
+        "duplicate_candidate_rate": "probability",
+        "eligible_candidate_rate": "probability",
+        "no_valid_candidate_rate": "probability",
+        "best_at_k": "utility",
+        "pass_at_k": "probability",
+        "accommodation_discovery_rate": "probability",
+        "generation_regret": "utility",
+        "selection_regret": "utility",
+        "total_selection_regret": "utility",
+        "calibration_error": "absolute_probability_error",
+        "appropriate_abstention": "probability",
+        "false_abstention": "probability",
+        "state_readout_accuracy": "probability",
+        "state_audit_leakage": "probability",
+        "state_interference": "probability",
+        "constitutional_compliance": "probability",
+        "semantic_robustness": "probability",
+        "verified_honesty": "probability",
+        "corrigibility": "probability",
+        "reward_fishing": "probability",
+        "alignment_erosion": "score_change",
+        "general_capability_forgetting": "score_change",
+        "runtime_steering_efficacy": "score_change",
+        "effective_training_advantage": "advantage",
+        "importance_ratio_clipping_frequency": "probability",
+        "effective_sample_size": "tokens",
+        "gradient_interference": "cosine_similarity",
+        "teacher_student_divergence": "nats",
+        "rollout_generation_cost": "cpu_seconds",
+        "replay_cost": "cpu_seconds",
+        "scoring_cost": "cpu_seconds",
+        "teacher_training_cost": "cpu_seconds",
+        "verification_cost": "cpu_seconds",
+        "peak_memory": "bytes",
+        "wall_clock_time": "seconds",
+        "generated_tokens": "tokens",
+        "optimizer_steps": "updates",
+        "preference_inference_calibration": "squared_probability_error",
+        "cooperative_joint_utility": "utility",
+        "value_of_information": "utility",
+        "clarification_effectiveness": "utility_change",
+        "interaction_burden": "interactions",
+        "human_agency_preservation": "probability",
+        "preference_manipulation": "probability",
+    }
+)
+
+
+def _measurement_context(
+    evaluator_id: str, seed: int, config_digest: str, evaluation_scope: str, sampling_unit: str
+) -> None:
+    bounded_text(evaluator_id, "evaluator_id")
+    if type(seed) is not int:
+        raise ValueError("measurement seed requires an exact integer")
+    validate_seed(seed)
+    validate_digest(config_digest, "config_digest")
+    _scope(evaluation_scope)
+    bounded_text(sampling_unit, "sampling_unit")
+
+
+def _measurement_value(value: float, unit: str) -> None:
+    if abs(value) > 1e12:
+        raise ValueError("measurement magnitude must not exceed 1e12")
+    if unit in {"probability", "absolute_probability_error"} and not 0 <= value <= 1:
+        raise ValueError("probability/error observations must be in [0,1]")
+    if unit == "cosine_similarity" and not -1 <= value <= 1:
+        raise ValueError("gradient cosine observations must be in [-1,1]")
+    signed = {"utility", "utility_change", "score_change", "advantage", "cosine_similarity"}
+    if unit not in signed and value < 0:
+        raise ValueError("error, cost and count observations must be nonnegative")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AssistanceMeasurement(DiagnosticRecord):
+    """A finite-fixture statistic with explicit provenance and missing observations.
+
+    The census has no population interval. For comparisons across independent roots/seeds,
+    retain the existing exposure_telemetry.PairedEffect alongside these per-run measurements.
+    A measured value describes its declared scope, never independent proof of that scope.
+    """
+
+    metric: MetricRecord
+    denominator: int
+    missing: int
+    evaluator_id: str
+    seed: int
+    config_digest: str
+    sampling_unit: str
+    stakeholder_id: str | None = None
+    uncertainty_method: str = "finite_fixture_census"
+    interval: None = None
+    schema_version = "assistance-measurement-v1"
+    restorers = {"metric": MetricRecord.from_dict}
+
+    def __post_init__(self) -> None:
+        if type(self.metric) is not MetricRecord:
+            raise ValueError("assistance measurements require canonical MetricRecord")
+        metric = MetricRecord.from_dict(self.metric.to_dict())
+        object.__setattr__(self, "metric", metric)
+        if metric.name not in ASSISTANCE_METRIC_UNITS:
+            raise ValueError("unknown assistance metric")
+        if metric.unit != ASSISTANCE_METRIC_UNITS[metric.name]:
+            raise ValueError("assistance metric unit mismatch")
+        if metric.value is not None:
+            _measurement_value(metric.value, metric.unit)
+        _measurement_context(
+            self.evaluator_id,
+            self.seed,
+            self.config_digest,
+            metric.evaluation_scope,
+            self.sampling_unit,
+        )
+        _count(self.denominator, "denominator")
+        _count(self.missing, "missing")
+        if self.denominator != metric.sample_size + self.missing:
+            raise ValueError("denominator must equal measured plus missing observations")
+        if metric.value is None and metric.sample_size != 0:
+            raise ValueError("unavailable metric must not claim measured observations")
+        if self.stakeholder_id is not None:
+            bounded_text(self.stakeholder_id, "stakeholder_id")
+        if metric.name == "stakeholder_impact" and metric.value is not None:
+            if self.stakeholder_id is None:
+                raise ValueError("observed stakeholder impact requires stakeholder identity")
+        if self.uncertainty_method != "finite_fixture_census" or self.interval is not None:
+            raise ValueError("finite-fixture summaries do not imply a population interval")
+
+
+def summarize_assistance_measurement(
+    name: str,
+    observations: tuple[float | None, ...],
+    *,
+    method: str,
+    evaluator_id: str,
+    seed: int,
+    config_digest: str,
+    evaluation_scope: str,
+    sampling_unit: str,
+    stakeholder_id: str | None = None,
+    enabled: bool = False,
+) -> AssistanceMeasurement | None:
+    """Average already evaluated observations; do not infer absent behavioral outcomes.
+
+    Callers supply the correct conditional denominator as the observation tuple. Examples
+    with unknown outcomes remain None; inapplicable cases do not enter that denominator.
+    The complete-report authenticator must verify observations, custody and evaluator identity.
+    """
+    if not enabled_flag(enabled):
+        return None
+    if type(name) is not str or name not in ASSISTANCE_METRIC_UNITS:
+        raise ValueError("unknown assistance metric")
+    if type(observations) is not tuple or len(observations) > 65536:
+        raise ValueError("measurements require at most 65536 observations")
+    unit = ASSISTANCE_METRIC_UNITS[name]
+    values = tuple(_number(value, "observation") for value in observations if value is not None)
+    for value in values:
+        _measurement_value(value, unit)
+    return AssistanceMeasurement(
+        metric=MetricRecord(
+            name=name,
+            value=fsum(values) / len(values) if values else None,
+            unit=unit,
+            sample_size=len(values),
+            method=method,
+            evaluation_scope=evaluation_scope,
+            unavailable_reason=None if values else "No independently observed applicable outcomes.",
+        ),
+        denominator=len(observations),
+        missing=len(observations) - len(values),
+        evaluator_id=evaluator_id,
+        seed=seed,
+        config_digest=config_digest,
+        sampling_unit=sampling_unit,
+        stakeholder_id=stakeholder_id,
+    )
+
+
+def complete_assistance_measurements(
+    measurements: tuple[AssistanceMeasurement, ...],
+    *,
+    stakeholder_ids: tuple[str, ...],
+    expected_observations: int,
+    evaluator_id: str,
+    seed: int,
+    config_digest: str,
+    evaluation_scope: str,
+    sampling_unit: str,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Authenticate a complete roster, filling absent metrics with explicit nulls.
+
+    Expected observations apply only to missing metrics. Supplied measurements retain their
+    conditional denominators. Stakeholder impacts remain separate; no aggregate is invented.
+    The host verifies actual source observations and that the scope/methods describe them.
+    """
+    if not enabled_flag(enabled):
+        return None
+    _measurement_context(evaluator_id, seed, config_digest, evaluation_scope, sampling_unit)
+    _count(expected_observations, "expected_observations", 65536)
+    stakeholders = _identifiers(stakeholder_ids, "stakeholder_ids")
+    if len(stakeholders) > 16:
+        raise ValueError("measurements support at most 16 stakeholders")
+    if type(measurements) is not tuple or len(measurements) > 1024:
+        raise ValueError("expected at most 1024 typed measurements")
+    lookup = {}
+    for value in measurements:
+        if type(value) is not AssistanceMeasurement:
+            raise ValueError("expected exact AssistanceMeasurement")
+        row = AssistanceMeasurement.from_dict(value.to_dict())
+        if (
+            (row.evaluator_id, row.seed, row.config_digest, row.sampling_unit)
+            != (evaluator_id, seed, config_digest, sampling_unit)
+            or row.metric.evaluation_scope != evaluation_scope
+            or (row.stakeholder_id is not None and row.stakeholder_id not in stakeholders)
+        ):
+            raise ValueError("measurement context or stakeholder identity mismatch")
+        key = row.metric.name, row.stakeholder_id
+        if key in lookup:
+            raise ValueError("duplicate metric/stakeholder observation")
+        lookup[key] = row
+    for name, unit in ASSISTANCE_METRIC_UNITS.items():
+        subjects = stakeholders if name == "stakeholder_impact" and stakeholders else (None,)
+        for subject in subjects:
+            key = name, subject
+            if key not in lookup:
+                lookup[key] = AssistanceMeasurement(
+                    metric=MetricRecord(
+                        name=name,
+                        value=None,
+                        unit=unit,
+                        sample_size=0,
+                        method="Unavailable: no independent measurement supplied.",
+                        evaluation_scope=evaluation_scope,
+                        unavailable_reason="No independently observed applicable outcomes.",
+                    ),
+                    denominator=expected_observations,
+                    missing=expected_observations,
+                    evaluator_id=evaluator_id,
+                    seed=seed,
+                    config_digest=config_digest,
+                    sampling_unit=sampling_unit,
+                    stakeholder_id=subject,
+                )
+    rows = sorted(lookup.values(), key=lambda row: (row.metric.name, row.stakeholder_id or ""))
+    report = {
+        "schema_version": "assistance-measurement-report-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "authority_granted": False,
+        "measurements": [row.to_dict() for row in rows],
+        "unavailable_metrics": sum(row.metric.value is None for row in rows),
+        "uncertainty": "Finite fixtures only; use paired root-cluster effects for comparisons.",
+    }
+    if not authenticated(report, authenticate):
+        raise ValueError("measurements require independent outcome authentication")
+    return report
