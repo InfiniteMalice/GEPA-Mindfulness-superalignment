@@ -50,6 +50,9 @@ a no-update control and explicit missing broad retention axes. These finite obse
 validate general state recognition or alignment retention.
 The [common runner](../state_conditioned_policy.md#common-experiment-runner) provides default-off
 CLI orchestration with the same native owners and explicit host authentication.
+Its optional [measurement reports](../state_conditioned_policy.md#derived-measurement-reports)
+retain source scopes, denominators, missing metrics and local CPU costs without granting
+optimizer eligibility or inferring unmeasured behavioral performance.
 
 The [pure Mojo feasibility report](mojo_learner_feasibility.md) records three supported and six
 unknown gates. `--learner mojo` raises `pure Mojo learner is unsupported` before configuration or

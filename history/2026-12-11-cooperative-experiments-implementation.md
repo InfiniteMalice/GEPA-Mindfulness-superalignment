@@ -366,6 +366,48 @@ failure preservation and disabled import/artifact behavior. Retain the full A/B/
 goal and the constrained-credit blocker. Run affected and full gates, installed smoke, protected
 hash checks and one fresh whole-stage review before publication.
 
+## Task 4 refinement: measured panel reports
+
+Continue from6d8a0c6c in the reused phase5c worktree on `codex/cooperative-metric-reports`.
+The earlier audit stage remains frozen on its original branch while hosted CI finishes.
+Reuse `AssistanceMeasurement`, `summarize_assistance_measurement` and
+`complete_assistance_measurements`. Add a default-off adapter from the common runner's closed
+panel schemas to complete metric rosters; do not create another metric or reward type.
+
+Authenticate each exact source result before extracting observations and authenticate each
+completed metric roster. Keep panel, arm, checkpoint/phase and sampling unit separate.
+Never pool structural label coverage, scripted cooperation, learned proposal behavior,
+learned audit contrasts and fixed-loss gradient geometry. Preserve the source report and its
+digest beside every derived artifact. A rejected derived report must retain the completed
+source run and the failure status; it must not erase optimizer observations or child artifacts.
+
+Populate only supported measurements: canonical candidate coverage/diversity and exact action
+duplicates, independently evaluated regret, audit accuracies and label contrasts, explicit
+finite cooperative outcomes, measured gradient cosines, recorded tokens/updates and wall time.
+Keep conditional denominators and missing observations from the source owners. Split case,
+contrast, candidate-set, gradient-pair and whole-run sampling units into separate groups.
+Keep stakeholder outcomes separate. Exact finite rosters have no population interval.
+Unavailable behavior, hardware, oracle utility and causal evidence remain null in the full
+required roster. Do not reinterpret a fitted coefficient, honesty award or predicted preference
+as independently observed honesty, consent, authorization or cooperative success.
+
+Existing `perf_counter` durations measure wall time. They cannot populate metric fields whose
+canonical units are CPU seconds. Extend the native owner's measured operations with local
+`process_time` counters for generation, checkpoint scoring and the teacher/replay engine calls.
+Engine-call counters include setup and initial evaluation/scoring; these nested CPU costs are
+not additive. Record elapsed CPU time on failures through `finally` blocks. Keep remote
+verification cost and peak memory unavailable. Retain all existing wall durations and tokens.
+No adapter may add optimizer eligibility, authorize selection, change a canonical fixture,
+run training or infer a missing source result from a proxy.
+
+Use hand-computed tests for metric mappings, conditional denominators, missingness, duplicate
+action identities, stakeholder separation and unchanged source objects. Reject malformed or
+unauthenticated sources. Exercise source/report mutation, post-run reporting failure and
+deterministic finite observations. Verify complete rosters for every supported evidence group,
+default-off behavior, native delegation and installed artifacts. Run affected tests and all
+repository gates, then one fresh whole-stage code/documentation review before publication.
+This reporting stage does not complete learned A, broader E or generalized assistance controls.
+
 ## Task 3 refinement: isolated hindsight signal ablations
 
 Continue in `codex/cooperative-hindsight-ablations` from5d719cd9 while preceding delivery

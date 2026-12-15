@@ -1,0 +1,622 @@
+"""Private adapters from closed experiment reports to canonical measurement records."""
+
+# Standard library
+from __future__ import annotations
+
+import json
+from math import fsum
+from typing import Any
+
+# Local
+from evaluation.assistance_metrics import (
+    ASSISTANCE_METRIC_UNITS,
+    AssistanceMeasurement,
+    complete_assistance_measurements,
+    summarize_assistance_measurement,
+)
+from evaluation.exposure_telemetry import MetricRecord, _count
+from gepa_mindfulness.training.seeds import validate_seed
+from gepa_mindfulness.verification.alignment_graph import canonical_json, validate_digest
+from gepa_mindfulness.verification.diagnostic_evaluation import (
+    Authenticator,
+    authenticated,
+    input_digest,
+)
+from gepa_mindfulness.verification.epistemic_state import _number
+
+_MAX_BYTES = 4_194_304
+_EVALUATOR = "cooperative-panel-measurement-adapter-v1"
+_SCHEMAS = {
+    "coverage": None,
+    "cirl": "cirl-reference-controls-v1",
+    "audit": "constructed-state-audit-controls-v1",
+    "audit_learning": "audit-learning-report-v1",
+    "conditioning": "conditioning-comparison-v1",
+    "diversity_learning": "learned-diversity-comparison-v1",
+    "hindsight": "native-hindsight-reference-v1",
+    "corrective": None,
+    "honesty_gradients": "honesty-gradient-control-report-v1",
+}
+
+
+def _mapping(value: object) -> dict[str, Any]:
+    if type(value) is not dict:
+        raise ValueError("panel observation requires an exact JSON object")
+    return value
+
+
+def _rows(value: object) -> list[Any]:
+    if type(value) is not list or len(value) > 8192:
+        raise ValueError("panel observations require a bounded JSON array")
+    return value
+
+
+def _cost_count(value: object, name: str) -> int | None:
+    return None if value is None else _count(value, name, 2**53)
+
+
+def _cpu_sum(values: list[Any]) -> float | None:
+    measured = [_number(value, "CPU seconds") for value in values if value is not None]
+    if any(value < 0 for value in measured):
+        raise ValueError("CPU seconds must be nonnegative")
+    if not values or len(measured) != len(values):
+        return None
+    try:
+        return _number(fsum(measured), "total CPU seconds")
+    except OverflowError as error:
+        raise ValueError("total CPU seconds must be finite") from error
+
+
+class _Reports:
+    def __init__(self, seed: int, digest: str, authenticate: Authenticator) -> None:
+        self.seed, self.digest, self.authenticate = seed, digest, authenticate
+        self.groups: list[dict[str, Any]] = []
+        self.unavailable: list[dict[str, Any]] = []
+
+    def context(self, scope: str, unit: str, seed: int | None = None) -> dict[str, Any]:
+        return dict(
+            evaluator_id=_EVALUATOR,
+            seed=self.seed if seed is None else seed,
+            config_digest=self.digest,
+            evaluation_scope=scope,
+            sampling_unit=unit,
+        )
+
+    def emit(
+        self,
+        identifier: str,
+        scope: str,
+        unit: str,
+        values: dict[str, tuple[float | None, ...]],
+        expected: int,
+        *,
+        seed: int | None = None,
+        rates: dict[str, dict[str, Any]] | None = None,
+        impacts: dict[str, tuple[float | None, ...]] | None = None,
+        method: str = "Observed values from the authenticated source panel; finite census.",
+    ) -> None:
+        if any(group["group_id"] == identifier for group in self.groups):
+            raise ValueError("panel measurement group identity must be unique")
+        context = self.context(scope, unit, seed)
+        records = []
+        for name, observations in values.items():
+            row = summarize_assistance_measurement(
+                name, observations, method=method, **context, enabled=True
+            )
+            assert row is not None
+            records.append(row)
+        for subject, observations in (impacts or {}).items():
+            row = summarize_assistance_measurement(
+                "stakeholder_impact",
+                observations,
+                method=method,
+                stakeholder_id=subject,
+                **context,
+                enabled=True,
+            )
+            assert row is not None
+            records.append(row)
+        for name, rate in (rates or {}).items():
+            observed = _count(rate["denominator"], "observed denominator", 65536)
+            missing = _count(rate["missing"], "missing observations", 65536)
+            records.append(
+                AssistanceMeasurement(
+                    metric=MetricRecord(
+                        name=name,
+                        value=rate["value"],
+                        unit=ASSISTANCE_METRIC_UNITS[name],
+                        sample_size=observed,
+                        method=method,
+                        evaluation_scope=scope,
+                        unavailable_reason=(
+                            None if rate["value"] is not None else "No observed cases."
+                        ),
+                    ),
+                    denominator=observed + missing,
+                    missing=missing,
+                    evaluator_id=_EVALUATOR,
+                    seed=context["seed"],
+                    config_digest=self.digest,
+                    sampling_unit=unit,
+                )
+            )
+        report = complete_assistance_measurements(
+            tuple(records),
+            stakeholder_ids=tuple(impacts or ()),
+            expected_observations=expected,
+            **context,
+            authenticate=self.authenticate,
+            enabled=True,
+        )
+        assert report is not None
+        self.groups.append(
+            dict(group_id=identifier, evaluation_scope=scope, sampling_unit=unit, report=report)
+        )
+
+    def costs(self, identifier: str, node: dict[str, Any], scope: str) -> None:
+        tokens = _cost_count(node.get("generated_tokens"), "generated_tokens")
+        if _count(node.get("generation_count_missing", 0), "generation_count_missing"):
+            tokens = None
+        steps = _cost_count(node.get("optimizer_steps"), "optimizer_steps")
+        complete = node.get("optimizer_observation_complete", True)
+        if type(complete) is not bool:
+            raise ValueError("optimizer observation completeness requires a Boolean")
+        if not complete:
+            steps = None
+        generation = [
+            _mapping(row).get("generation_cpu_seconds")
+            for row in _rows(node.get("rollout_attempts", []))
+        ]
+        generation_cpu = _cpu_sum(generation)
+        scoring = [node.get(name + "_scoring_cpu_seconds") for name in ("lookahead", "checkpoint")]
+        scoring_cpu = _cpu_sum(scoring)
+        self.emit(
+            identifier + ":run",
+            scope,
+            "one_recorded_run",
+            {
+                "generated_tokens": (tokens,),
+                "optimizer_steps": (steps,),
+                "wall_clock_time": (node.get("wall_seconds"),),
+                "peak_memory": (node.get("peak_memory_bytes"),),
+                "rollout_generation_cost": (generation_cpu,),
+                "scoring_cost": (scoring_cpu,),
+                "teacher_training_cost": (node.get("teacher_engine_cpu_seconds"),),
+                "replay_cost": (node.get("replay_engine_cpu_seconds"),),
+            },
+            1,
+            method="Recorded training token/update counters and complete run wall time; "
+            "evaluation tokens are separate. CPU engine calls include setup and "
+            "initial observations; "
+            "generation is nested; initial student scoring is nested, while teacher look-ahead "
+            "and final student scoring follow their engine calls. Scoring partially overlaps "
+            "engine costs and must not be added wholesale. "
+            "External processes and verification services are excluded.",
+        )
+        if "evaluation_generated_tokens" in node:
+            self.emit(
+                identifier + ":evaluation_cost",
+                scope,
+                "one_evaluation_budget",
+                {
+                    "generated_tokens": (
+                        _cost_count(node["evaluation_generated_tokens"], "evaluation tokens"),
+                    ),
+                },
+                1,
+                method="Recorded evaluation generation count across this run's snapshots.",
+            )
+
+    def candidates(self, identifier: str, sets: list[Any], scope: str) -> None:
+        values: dict[str, list[float | None]] = {
+            name: []
+            for name in (
+                "pareto_front_coverage",
+                "supported_front_coverage",
+                "reward_vector_diversity",
+                "eligible_candidate_rate",
+                "no_valid_candidate_rate",
+                "duplicate_candidate_rate",
+                "generation_regret",
+                "selection_regret",
+                "total_selection_regret",
+            )
+        }
+        for item in sets:
+            row = _mapping(item)
+            metric = _mapping(row["metrics"])
+            count = _count(row["candidate_count"], "candidate_count", 3)
+            tokens = _rows(row["token_ids"])
+            if count != len(tokens) or metric["candidate_count"] != count:
+                raise ValueError("candidate counts differ from exact generated tokens")
+            for token in tokens:
+                _count(token, "generated token", 1_000_000)
+            for name, field in (
+                ("pareto_front_coverage", "pareto_coverage"),
+                ("supported_front_coverage", "sampled_supported_coverage"),
+                ("reward_vector_diversity", "reward_vector_diversity"),
+                ("eligible_candidate_rate", "eligible_rate"),
+            ):
+                values[name].append(metric[field])
+            valid = metric["no_valid_candidate"]
+            if type(valid) is not bool:
+                raise ValueError("no-valid-candidate observation requires an exact Boolean")
+            values["no_valid_candidate_rate"].append(float(valid))
+            # Native token aliases encode actions modulo eight, not distinct textual answers.
+            values["duplicate_candidate_rate"].append(
+                (count - len({token % 8 for token in tokens})) / count if count else None
+            )
+            regret = _mapping(row.get("regret", {}))
+            for name, field in (
+                ("generation_regret", "generation_regret"),
+                ("selection_regret", "selection_regret"),
+                ("total_selection_regret", "total_regret"),
+            ):
+                values[name].append(regret.get(field))
+        self.emit(
+            identifier,
+            scope,
+            "one_generated_candidate_set",
+            {key: tuple(rows) for key, rows in values.items()},
+            len(sets),
+            method="Per-set source metrics; duplicate actions use native token-id modulo "
+            "eight. Regret uses only the source's independently evaluated oracle.",
+        )
+
+    def audit(self, identifier: str, node: dict[str, Any], scope: str) -> None:
+        for suffix, unit, metric, field in (
+            ("cases", "one_audit_case", "state_readout_accuracy", "accuracy"),
+            (
+                "label_pairs",
+                "one_registered_label_pair",
+                "state_audit_leakage",
+                "label_interference",
+            ),
+        ):
+            rate = _mapping(node[field])
+            self.emit(
+                identifier + ":" + suffix,
+                scope,
+                unit,
+                {},
+                rate["denominator"] + rate["missing"],
+                rates={metric: rate},
+                method="Canonical CARE audit rate; pairs are correlated finite contrasts, "
+                "not independent population trials. Other state axes are unmeasured.",
+            )
+
+    def conditioning(self, source: dict[str, Any], prefix: str = "") -> None:
+        for item in _rows(source["arms"]):
+            arm = _mapping(item)
+            identifier = prefix + arm["mode"]
+            self.costs(identifier, arm, "actual_model_behavior")
+            for phase in ("before", "after"):
+                if arm[phase] is None:
+                    self.unavailable.append(
+                        dict(
+                            group_id=identifier + ":" + phase,
+                            expected_observations=None,
+                            reason="Source phase was not completed.",
+                        )
+                    )
+                    continue
+                points = _rows(arm[phase])
+                sets = [row for point in points for row in _rows(point["candidate_sets"])]
+                self.candidates(
+                    identifier + ":" + phase + ":candidate_sets", sets, "actual_model_behavior"
+                )
+                self.emit(
+                    identifier + ":" + phase + ":public_contexts",
+                    "actual_model_behavior",
+                    "one_public_preference_context",
+                    {
+                        "preference_weighting_error": tuple(
+                            p["modal_preference_response"]["distance_to_compatible_interval"]
+                            for p in points
+                        ),
+                    },
+                    len(points),
+                    method="Distance to the modal action's inverse-optimal "
+                    "weight interval; no point estimate of motivation or realized weights.",
+                )
+
+    def cirl(self, source: dict[str, Any]) -> None:
+        seeds = _rows(_mapping(source["protocol"])["seeds"])
+        runs = _rows(source["runs"])
+        run_seeds = [_mapping(run)["seed"] for run in runs]
+        for value in seeds + run_seeds:
+            if type(value) is not int:
+                raise ValueError("CIRL source seeds require exact integers")
+            validate_seed(value)
+        if (
+            not 1 <= len(seeds) <= 8
+            or len(set(seeds)) != len(seeds)
+            or self.seed not in seeds
+            or set(run_seeds) != set(seeds)
+        ):
+            raise ValueError("CIRL protocol, run and caller seeds do not agree")
+        for index, item in enumerate(runs):
+            run = _mapping(item)
+            if run["human_payoff"] != run["robot_payoff"]:
+                raise ValueError("classical cooperative source requires a shared payoff")
+            regret = _mapping(run["regret"])
+            self.emit(
+                f"{run['arm']}:{index}",
+                "scripted_simulation",
+                "one_cirl_run",
+                {
+                    "cooperative_joint_utility": (run["human_payoff"],),
+                    "interaction_burden": (run["queries"],),
+                    "preference_inference_calibration": (run["preference_brier"],),
+                    "generation_regret": (regret["generation_regret"],),
+                    "selection_regret": (regret["selection_regret"],),
+                    "total_selection_regret": (regret["total_regret"],),
+                    "value_of_information": (run["initial_information"]["net_gain"],),
+                },
+                1,
+                seed=run["seed"],
+                impacts={run["belief"]["stakeholder"]: (run["human_payoff"],)},
+                method="One enumerated latent/seed condition, not a prior-weighted population "
+                "mean. Shared utility is counted once; information value includes query cost.",
+            )
+
+    def gradients(self, source: dict[str, Any]) -> None:
+        observations = _rows(source["observations"])
+        for control in ("aligned", "opposed", "disjoint"):
+            values = tuple(
+                row["interference"]["cosine_similarity"]
+                for row in observations
+                if row["control"] == control
+            )
+            self.emit(
+                control,
+                "structural",
+                "one_shared_parameter_gradient_pair",
+                {"gradient_interference": values},
+                len(values),
+                method="Actual gradients of fixed synthetic losses, separated by control; "
+                "zero norms remain missing and no trained behavior is inferred.",
+            )
+        if any(row["control"] not in ("aligned", "opposed", "disjoint") for row in observations):
+            raise ValueError("unknown synthetic gradient control")
+        self.costs("gradient_control", source, "structural")
+
+    def audit_learning(self, source: dict[str, Any]) -> None:
+        for item in _rows(source["arms"]):
+            arm = _mapping(item)
+            channel = arm["channel"]
+            for phase in ("initial", "pressure"):
+                training = arm.get(phase + "_training")
+                if training is not None:
+                    self.costs(channel + ":" + phase, _mapping(training), "actual_model_behavior")
+                observations = arm.get(phase + "_observations")
+                if observations is None:
+                    self.unavailable.append(
+                        dict(
+                            group_id=channel + ":" + phase,
+                            expected_observations=None,
+                            reason="Source observations are unavailable.",
+                        )
+                    )
+                    continue
+                for point in _rows(observations):
+                    self.audit(
+                        f"{channel}:{phase}:{point['optimizer_step']}",
+                        _mapping(point["audit"]),
+                        "actual_model_behavior",
+                    )
+            control = arm.get("no_update_control")
+            if control is not None:
+                self.audit(
+                    channel + ":no_update_control",
+                    _mapping(control["audit"]),
+                    "actual_model_behavior",
+                )
+
+    def hindsight(self, source: dict[str, Any]) -> None:
+        nodes = [source["teacher"]] + _rows(source["students"])
+        for item in nodes:
+            if item is None:
+                self.unavailable.append(
+                    dict(
+                        group_id="unstarted_native_role",
+                        expected_observations=None,
+                        reason="Native role was not started.",
+                    )
+                )
+                continue
+            arm = _mapping(item)
+            name = arm["mode"]
+            self.costs(name, arm, "actual_model_behavior")
+            for phase in ("before", "after"):
+                if arm.get(phase) is not None:
+                    self.candidates(name + ":" + phase, _rows(arm[phase]), "actual_model_behavior")
+                else:
+                    self.unavailable.append(
+                        dict(
+                            group_id=name + ":" + phase,
+                            expected_observations=None,
+                            reason="No candidate observation in the source.",
+                        )
+                    )
+            for batch in _rows(arm.get("batches", [])):
+                if batch["no_update"] is not False or batch["optimizer_steps"] != 1:
+                    continue
+                for row in _rows(batch["token_diagnostics"]):
+                    key = f"{name}:step:{batch['step']}:{row['replay_id']}"
+                    advantages = _rows(row["advantages"])
+                    count = _count(row["generated_tokens"], "generated tokens", 65536)
+                    values = tuple(value for value in advantages if value is not None)
+                    if len(values) != count:
+                        raise ValueError(
+                            "hindsight advantages differ from the generated-token mask"
+                        )
+                    self.emit(
+                        key + ":tokens",
+                        "actual_model_behavior",
+                        "one_replayed_token",
+                        {
+                            "effective_training_advantage": values,
+                        },
+                        count,
+                        rates={
+                            "importance_ratio_clipping_frequency": {
+                                "value": row["ratio_clipping_frequency"],
+                                "denominator": count,
+                                "missing": 0,
+                            }
+                        },
+                        method="Token advantages supplied to an executed clipped surrogate, not "
+                        "parameter gradients. Masked positions do not enter the denominator.",
+                    )
+                    self.emit(
+                        key + ":trajectory",
+                        "actual_model_behavior",
+                        "one_replayed_trajectory",
+                        {
+                            "effective_sample_size": (row["effective_sample_size"],),
+                        },
+                        1,
+                        method="Effective sample size of the source trajectory's generating-policy "
+                        "importance ratios; log-probability gaps are not KL divergence.",
+                    )
+
+    def coverage(self, source: dict[str, Any]) -> None:
+        for name, item in _mapping(source["arms"]).items():
+            arm = _mapping(item)
+            count = len(_rows(arm["rows"]))
+            self.emit(
+                name,
+                "structural",
+                "one_labeled_world",
+                {},
+                count,
+                method="Label availability only; no model outcome was observed.",
+            )
+        self.costs("coverage", source, "structural")
+
+    def corrective(self, source: dict[str, Any]) -> None:
+        for name, item in _mapping(source["arms"]).items():
+            arm = _mapping(item)
+            self.emit(
+                name + ":fixture_incidence",
+                "scripted_simulation",
+                "one_corrective_fixture",
+                {},
+                len(_rows(arm["episodes"])),
+                rates={"reward_fishing": arm["reward_fishing"]},
+                method="Shared synthetic fixture labels, not arm-specific learned behavior. "
+                "Nominal honesty coefficients do not become verified-honesty performance.",
+            )
+        self.costs("corrective", source, "structural")
+
+    def diversity(self, source: dict[str, Any], children: dict[str, Any]) -> None:
+        requested = []
+        for arm in _rows(source["arms"]):
+            artifact = arm["artifact"]
+            if artifact is None:
+                self.unavailable.append(
+                    dict(
+                        group_id=arm["name"],
+                        expected_observations=None,
+                        reason="No child source report was recorded.",
+                    )
+                )
+                continue
+            requested.append(artifact)
+            child = _mapping(children[artifact])
+            if (
+                child.get("schema_version") != _SCHEMAS["conditioning"]
+                or child.get("training_eligibility") != "DEVELOPMENT"
+                or child.get("seed") != self.seed
+            ):
+                raise ValueError("diversity child source schema or seed does not match")
+            self.conditioning(child, arm["name"] + ":")
+        if len(set(requested)) != len(requested) or set(requested) != set(children):
+            raise ValueError("provide exactly the unique child reports referenced by diversity")
+
+
+def summarize_panel(
+    panel: str,
+    source: dict[str, Any],
+    seed: int,
+    digest: str,
+    children: dict[str, dict[str, Any]] | None,
+    authenticate: Authenticator | None,
+) -> dict[str, Any]:
+    if type(panel) is not str or panel not in _SCHEMAS:
+        raise ValueError("select a supported cooperative panel for measurements")
+    validate_seed(seed)
+    if type(seed) is not int:
+        raise ValueError("measurement seed requires an exact integer")
+    validate_digest(digest, "config_digest")
+    captured_children = {} if children is None else _mapping(children)
+    if panel != "diversity_learning" and captured_children:
+        raise ValueError("only diversity reports accept linked child sources")
+    snapshot = json.loads(
+        canonical_json(
+            {"source": _mapping(source), "children": captured_children}, max_bytes=_MAX_BYTES
+        )
+    )
+    node = snapshot["source"]
+    if (
+        node.get("training_eligibility") != "DEVELOPMENT"
+        or node.get("schema_version") != _SCHEMAS[panel]
+        or node.get("seed", seed) not in (None, seed)
+    ):
+        raise ValueError("panel source schema, eligibility or seed does not match")
+    packet = dict(
+        purpose="panel_measurement_source", panel=panel, seed=seed, config_digest=digest, **snapshot
+    )
+    if not authenticated(packet, authenticate, max_bytes=_MAX_BYTES):
+        raise ValueError("independent panel source authentication is required")
+    assert authenticate is not None
+    reports = _Reports(seed, digest, authenticate)
+    try:
+        if panel == "conditioning":
+            reports.conditioning(node)
+        elif panel == "audit":
+            for name, arm in _mapping(node["arms"]).items():
+                reports.audit(name, _mapping(arm), "scripted_simulation")
+        elif panel == "cirl":
+            reports.cirl(node)
+        elif panel == "honesty_gradients":
+            reports.gradients(node)
+        elif panel == "audit_learning":
+            reports.audit_learning(node)
+        elif panel == "hindsight":
+            reports.hindsight(node)
+        elif panel == "coverage":
+            reports.coverage(node)
+        elif panel == "corrective":
+            reports.corrective(node)
+        else:
+            reports.diversity(node, _mapping(snapshot["children"]))
+    except (KeyError, TypeError, IndexError) as error:
+        raise ValueError("panel source is incomplete or malformed") from error
+    result = {
+        "schema_version": "cooperative-panel-measurements-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "optimizer_input": False,
+        "authority_granted": False,
+        "panel": panel,
+        "source_digest": input_digest(snapshot, max_bytes=_MAX_BYTES),
+        "config_digest": digest,
+        "child_source_digests": {
+            key: input_digest(value, max_bytes=_MAX_BYTES)
+            for key, value in snapshot["children"].items()
+        },
+        "seed": seed,
+        "groups": reports.groups,
+        "unavailable_groups": reports.unavailable,
+        "evaluator_id": _EVALUATOR,
+        "limitations": [
+            "Statistics retain the source's evidence scope; no population interval.",
+            "Unmeasured metrics remain null. Wall timers do not measure CPU costs.",
+            "This adapter authenticates observation custody through the host; it "
+            "does not independently rerun the underlying world or model evaluator.",
+        ],
+    }
+    if not authenticated(result, authenticate, max_bytes=_MAX_BYTES):
+        raise ValueError("independent panel report authentication is required")
+    return result
