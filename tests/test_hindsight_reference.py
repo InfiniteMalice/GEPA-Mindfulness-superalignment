@@ -186,6 +186,8 @@ def test_rejected_teacher_evidence_retains_actual_generation_cost(tmp_path):
     report = json.loads((tmp_path / "rejected" / "report.json").read_text())
     assert report["status"] == "failed" and report["students"] == []
     assert report["rollout_attempts"][0]["tokens"] == 12
+    assert report["rollout_attempts"][0]["generation_cpu_seconds"] > 0
+    assert report["teacher"]["teacher_engine_cpu_seconds"] > 0
     assert not list((tmp_path / "rejected").rglob("backend.pt"))
 
 

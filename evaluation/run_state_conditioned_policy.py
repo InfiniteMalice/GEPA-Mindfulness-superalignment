@@ -51,11 +51,26 @@ class ExperimentSuiteConfig(DiagnosticRecord):
     panels: tuple[str, ...] = ("coverage", "cirl", "audit")
     seed: int = 71
     training_steps: int = 2
-    schema_version = "cooperative-experiment-suite-config-v1"
+    measurements: bool = False
+    schema_version = "cooperative-experiment-suite-config-v2"
+
+    @classmethod
+    def from_dict(cls, data: object) -> ExperimentSuiteConfig:
+        """Restore exact v1 records with optional derived reports disabled."""
+        if (
+            type(data) is dict
+            and data.get("schema_version") == "cooperative-experiment-suite-config-v1"
+        ):
+            if "measurements" in data:
+                raise ValueError("v1 suite configuration cannot contain measurements")
+            data = dict(data, schema_version=cls.schema_version, measurements=False)
+        return super(ExperimentSuiteConfig, cls).from_dict(data)
 
     def __post_init__(self) -> None:
         if type(self.enabled) is not bool:
             raise ValueError("suite enabled must be a strict Boolean")
+        if type(self.measurements) is not bool:
+            raise ValueError("suite measurements must be a strict Boolean")
         object.__setattr__(self, "panels", strings(self.panels, "panels", required=True))
         if (
             type(self.panels) is not tuple
@@ -434,6 +449,15 @@ def run_suite(
             attempt["status"] = (
                 "completed" if result.get("status", "completed") == "completed" else "incomplete"
             )
+            if cfg.measurements:
+                attempt["source_status"] = attempt["status"]
+                measured = _measurement_artifact(
+                    panel, result, root, cfg.seed, digest, authenticate
+                )
+                attempt["measurements_artifact"] = str(measured)
+                attempt["measurements_sha256"] = hashlib.sha256(
+                    (root / measured).read_bytes()
+                ).hexdigest()
         except (Exception, KeyboardInterrupt) as error:
             status = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
             attempt.update(status=status, error=f"{type(error).__name__}: {error}")
@@ -459,6 +483,46 @@ def run_suite(
     return report
 
 
+def _measurement_artifact(
+    panel: str,
+    source: dict[str, Any],
+    root: Path,
+    seed: int,
+    digest: str,
+    authenticate: Authenticator,
+) -> Path:
+    """Retain raw child files and validate linked bytes before producing derived reports."""
+    from evaluation.assistance_metrics import summarize_panel_measurements
+
+    children = {}
+    if panel == "diversity_learning":
+        directory = (root / panel).resolve()
+        for arm in source["arms"]:
+            name = arm["artifact"]
+            if name is None:
+                continue
+            path = (directory / name).resolve()
+            if not path.is_relative_to(directory):
+                raise ValueError("measurement child path must stay inside its source panel")
+            content = path.read_bytes()
+            if hashlib.sha256(content).hexdigest() != arm["artifact_sha256"]:
+                raise ValueError("measurement child bytes differ from the source artifact digest")
+            children[name] = json.loads(content)
+    report = summarize_panel_measurements(
+        panel,
+        source,
+        seed=seed,
+        config_digest=digest,
+        children=children,
+        authenticate=authenticate,
+        enabled=True,
+    )
+    assert report is not None
+    artifact = Path(panel + ".measurements.json")
+    (root / artifact).write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
+    return artifact
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Load a caller-selected host review adapter only after explicit CLI opt-in."""
     args = list(sys.argv[1:] if argv is None else argv)
@@ -473,6 +537,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--constitution-digest", default="")
     parser.add_argument("--seed", type=int, default=71)
     parser.add_argument("--training-steps", type=int, default=2)
+    parser.add_argument("--measurements", action="store_true")
     options = parser.parse_args(args)
     try:
         config = ExperimentSuiteConfig(
@@ -480,6 +545,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             panels=tuple(options.panels.split(",")),
             seed=options.seed,
             training_steps=options.training_steps,
+            measurements=options.measurements,
         )
         module_name, separator, attribute = options.host_review.partition(":")
         if not separator or not module_name or not attribute.isidentifier():

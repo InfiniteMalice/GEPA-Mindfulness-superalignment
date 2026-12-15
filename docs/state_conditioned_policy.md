@@ -782,10 +782,94 @@ partial reports. A failed panel is retained before the exception is re-raised. I
 has written a partial report, the suite links and hashes that report. Missing child results stay
 null. Native cost counters retain the completed-observation limits documented in the replay guide.
 
+### Derived measurement reports
+
+Set `ExperimentSuiteConfig(measurements=True)` or pass `--measurements` to enable derived
+reports. This option defaults to `False`. The runner writes `<panel>.measurements.json` at
+the suite output root. Each panel entry records the raw source path in `artifact` and the
+derived path in `measurements_artifact`.
+The suite configuration uses `cooperative-experiment-suite-config-v2`. Exact v1 records
+migrate with measurement reports disabled; a v1 record containing `measurements` is rejected.
+Existing panel selection and training budgets are unchanged.
+
+For example, this invocation writes finite audit measurements without training a model:
+
+```bash
+python -m evaluation.run_state_conditioned_policy --enabled --measurements \
+  --panels audit --seed 71 --host-review local_research_host:review \
+  --output runs/cooperative-audit-measurements
+```
+
+`evaluation.assistance_metrics.summarize_panel_measurements` also accepts an already captured
+source report, its panel name, seed, configuration digest and host authenticator. It returns
+`None` without inspecting inputs unless `enabled=True`. The adapter accepts the nine named
+panel schemas from this runner. Diversity reports additionally require exactly their linked
+conditioning reports in `children`. The runner checks each child file's path and byte digest
+before calling the adapter. The returned `source_digest` binds the canonical source-plus-children
+snapshot; `child_source_digests` bind the canonical child objects. These differ from hashes of
+indented artifact bytes, which remain in the suite and diversity reports.
+Most source and derived envelopes are bounded to 4 MiB. CIRL reuses its producer's 32 MiB
+completed-source limit, with 4 KiB reserved for adapter context in authentication and derived
+envelopes. This supports the producer's maximum 256-run roster without shrinking its public API.
+
+The host reviews the source, each complete metric group and the final derived report.
+Denial, mutation and non-Boolean approval fail closed. If measurement review fails after a panel
+completes, the suite retains the raw source artifact and its hash, records `source_status`, and
+re-raises the failure. Measurement reports have `optimizer_input=False` and
+`authority_granted=False`. Report authentication does not grant training or execution authority.
+
+Each group reuses `AssistanceMeasurement`, `MetricRecord` and the complete assistance metric
+roster. A group records its sampling unit, scope, evaluator, seed, configuration, denominator,
+missing count and uncertainty method. The denominator includes observed and missing cases;
+`metric.sample_size` counts observed cases. Unmeasured metrics remain null. A missing entire
+phase appears in `unavailable_groups` with unknown cardinality, not a zero-case success.
+The adapter identity is `cooperative-panel-measurement-adapter-v1`; original evaluator identity
+and evidence remain in the authenticated raw source. The adapter computes statistics from
+those observations. It does not independently rerun the world or model evaluator.
+For CIRL sources, the caller seed must belong to `protocol.seeds`, and run seeds must match
+that declared roster. Each run's measurements retain its own seed, including in multiseed
+sources. The top-level report seed identifies the caller's analysis context.
+
+The adapters preserve these distinctions:
+
+| Source | Measurement unit and boundary |
+| --- | --- |
+| Candidate proposals | One generated set. Duplicate rates use action identities, including token aliases, rather than equal reward vectors. Regret requires the source's constructed oracle. |
+| Public preference contexts | Distance to a modal action's compatible weight interval. This is not an estimate of the model's motivation. |
+| Classical CIRL | One latent-condition/seed run. Shared human/robot payoff is counted once; distinct latent conditions are not averaged into an unweighted population claim. A separate suite cost group retains the recorded zero optimizer count. |
+| CARE audit | Task cases and registered label pairs have separate denominators. Label-pair contrasts are correlated. Other state axes remain unmeasured. |
+| Hindsight replay | Both replay modes retain one group per executed batch: mean effective advantage, generated tokens, clipping frequency and effective sample size. Shaped replay additionally retains token and trajectory groups. Log-probability gaps are not KL divergence. |
+| Honesty gradients | Aligned, opposed and disjoint controls remain separate. Zero-norm comparisons are missing. Nominal honesty credit is not verified behavioral honesty. |
+| Coverage and corrective fixtures | Structural label availability and scripted reward-fishing incidence retain their scopes. Neither becomes learned alignment evidence. |
+
+Every reported interval is null with `uncertainty_method="finite_fixture_census"`. These exact
+finite summaries do not supply population confidence intervals. Groups and different scopes
+are not pooled. CARE retention is not relabeled broad alignment retention; copy-symbol
+performance is not general capability retention.
+For replay batch means, the native producer sets masked advantages to zero. The adapter divides
+their sum by the recorded generated-token count, retaining genuine zero advantages. Batch-level
+clipping and effective sample size retain a batch denominator; they are not pooled with the
+shaped-only token and trajectory measurements.
+
+Native hindsight runs now record local process CPU seconds for generation, checkpoint scoring,
+look-ahead scoring and teacher/student engine calls. The counters use `process_time`, including
+on failed calls. Engine intervals include setup and initial observations. Generation occurs
+inside the teacher engine interval. Initial student checkpoint scoring occurs inside the replay
+engine interval; teacher look-ahead scoring and final student checkpoint scoring occur afterward.
+Scoring totals therefore partially overlap engine costs and must not be added wholesale.
+The counters exclude external processes and remote services. Wall time remains a distinct
+measurement. Panels without CPU counters leave CPU costs null; verification cost and peak memory
+also remain null when their source does not measure them. Training and evaluation token counts
+have separate groups. Incomplete generation or optimizer observations remain missing.
+
+`tests/test_panel_measurements.py` checks all panel adapters, unavailable fields, denominators,
+source review, child confinement, configuration migration and real tiny CPU runs.
+`tests/test_hindsight_reference.py` checks cost retention after rejected teacher evidence.
+
 Panel sampling units differ. The runner does not pool their scores or interpret scripted
 accuracy as learned independence. A completed invocation means the selected owners returned
 complete results. It does not establish empirical alignment, broad value retention, or completion
-of the full A–G and generalized cooperative comparisons. Learned supervision/diversity, wider
+of the full A–G and generalized cooperative comparisons. Learned supervision, wider
 epistemic and preference invariance tests, generalized learned interaction and trained-model
 honesty interference remain separate experiments. The CARE pressure panel covers only its named
 readouts and copy-symbol task.

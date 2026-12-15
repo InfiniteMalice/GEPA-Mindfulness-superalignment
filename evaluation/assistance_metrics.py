@@ -539,3 +539,27 @@ def complete_assistance_measurements(
     if not authenticated(report, authenticate):
         raise ValueError("measurements require independent outcome authentication")
     return report
+
+
+def summarize_panel_measurements(
+    panel: str,
+    source: dict[str, Any],
+    *,
+    seed: int,
+    config_digest: str,
+    children: dict[str, dict[str, Any]] | None = None,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Adapt authenticated panel results without changing their evidence or sampling scope.
+
+    The caller retains the source artifacts. Returned digests bind their canonical content;
+    diversity child keys are the exact artifact names in the parent result. This function
+    reads no files and grants no training or execution authority. A fresh host review must
+    authenticate actual observation custody, not merely accept a serialized receipt.
+    """
+    if not enabled_flag(enabled):
+        return None
+    from evaluation._assistance_reports import summarize_panel
+
+    return summarize_panel(panel, source, seed, config_digest, children, authenticate)

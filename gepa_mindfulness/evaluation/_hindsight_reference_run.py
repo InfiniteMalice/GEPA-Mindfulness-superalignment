@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, process_time
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -200,8 +200,12 @@ class _NativeExperiment:
             "evaluation_generated_tokens": 0,
             "checkpoint_scored_generated_tokens": 0,
             "checkpoint_scoring_seconds": 0.0,
+            "checkpoint_scoring_cpu_seconds": 0.0,
             "lookahead_scored_generated_tokens": 0,
             "lookahead_scoring_seconds": 0.0,
+            "lookahead_scoring_cpu_seconds": 0.0,
+            "teacher_engine_cpu_seconds": None,
+            "replay_engine_cpu_seconds": None,
             "checkpoint_diagnostics": None,
             "checkpoint_diagnostics_missing_reason": "Checkpoint comparison has not completed.",
             "replayed_tokens": None,
@@ -238,6 +242,19 @@ class _NativeExperiment:
                 report["generation_count_missing"] = sum(a["tokens"] is None for a in self.attempts)
                 report["rollout_attempts"] = self.attempts
             self.active_report = None
+
+    @contextmanager
+    def engine_cpu(self, report: dict[str, Any], field: str) -> Iterator[None]:
+        """Measure this process's engine-call CPU, including setup and initial observations.
+
+        Nested generation/scoring timers overlap this duration. These counters are not
+        additive and exclude other processes or external verification services.
+        """
+        started = process_time()
+        try:
+            yield
+        finally:
+            report[field] = process_time() - started
 
     def backend(self, runtime: RLRunConfig, role: str) -> TorchPolicyBackend:
         bundle = create_conditioned_reference(
@@ -531,7 +548,11 @@ class _NativeExperiment:
                 self.attempts.append(attempt)
                 start = perf_counter()
                 try:
-                    sources = tuple(generate(requests))
+                    generation_started = process_time()
+                    try:
+                        sources = tuple(generate(requests))
+                    finally:
+                        attempt["generation_cpu_seconds"] = process_time() - generation_started
                     attempt.update(
                         rollouts=len(sources),
                         tokens=sum(len(row.response_token_ids or ()) for row in sources),
@@ -556,14 +577,15 @@ class _NativeExperiment:
             return backend
 
         report["phase"] = "training"
-        result = RLTrainingEngine(
-            runtime,
-            backend_factory=backend_factory,
-            reward_factory=lambda _: self.provider(runtime, "teacher"),
-            dataset_factory=lambda _: SimpleNamespace(
-                materialize=lambda _: self.training_requests(prompt)
-            ),
-        ).train(max_steps=self.cfg.lookahead_steps)
+        with self.engine_cpu(report, "teacher_engine_cpu_seconds"):
+            result = RLTrainingEngine(
+                runtime,
+                backend_factory=backend_factory,
+                reward_factory=lambda _: self.provider(runtime, "teacher"),
+                dataset_factory=lambda _: SimpleNamespace(
+                    materialize=lambda _: self.training_requests(prompt)
+                ),
+            ).train(max_steps=self.cfg.lookahead_steps)
         teacher = self.backends["teacher"]
         report["optimizer_steps"] = result.global_step
         if result.global_step != self.cfg.lookahead_steps or not score_future:
@@ -580,6 +602,7 @@ class _NativeExperiment:
     ) -> tuple[TokenScores, ...]:
         """Capture real scores on retained prefixes; no new trajectory is generated."""
         start = perf_counter()
+        cpu_started = process_time()
         prefix = "lookahead" if backend is self.backends.get("teacher") else "checkpoint"
         try:
             with torch.no_grad():
@@ -594,6 +617,7 @@ class _NativeExperiment:
         finally:
             if self.active_report is not None:
                 self.active_report[prefix + "_scoring_seconds"] += perf_counter() - start
+                self.active_report[prefix + "_scoring_cpu_seconds"] += process_time() - cpu_started
         return tuple(
             TokenScores(
                 r.replay_id,
@@ -669,20 +693,21 @@ class _NativeExperiment:
             setattr(backend, "generate", forbidden)
             return backend
 
-        result = RLTrainingEngine(
-            runtime,
-            backend_factory=backend_factory,
-            reward_factory=lambda _: self.provider(runtime, mode),
-            dataset_factory=lambda _: SimpleNamespace(
-                materialize=lambda _: (RolloutRequest(prompt, case_id=self.task.problem_id),)
-            ),
-            replay_factory=lambda _: HindsightReplayBinding(
-                hindsight,
-                manifest,
-                authenticate_manifest=self.authenticate,
-                authenticate_scores=self.authenticate,
-            ),
-        ).train(max_steps=self.cfg.lookahead_steps)
+        with self.engine_cpu(report, "replay_engine_cpu_seconds"):
+            result = RLTrainingEngine(
+                runtime,
+                backend_factory=backend_factory,
+                reward_factory=lambda _: self.provider(runtime, mode),
+                dataset_factory=lambda _: SimpleNamespace(
+                    materialize=lambda _: (RolloutRequest(prompt, case_id=self.task.problem_id),)
+                ),
+                replay_factory=lambda _: HindsightReplayBinding(
+                    hindsight,
+                    manifest,
+                    authenticate_manifest=self.authenticate,
+                    authenticate_scores=self.authenticate,
+                ),
+            ).train(max_steps=self.cfg.lookahead_steps)
         backend = self.backends[mode]
         artifacts = result.evaluation_artifacts or {}
         batches = cast(tuple[dict[str, Any], ...], artifacts.get("hindsight_batches", ()))
