@@ -808,6 +808,9 @@ conditioning reports in `children`. The runner checks each child file's path and
 before calling the adapter. The returned `source_digest` binds the canonical source-plus-children
 snapshot; `child_source_digests` bind the canonical child objects. These differ from hashes of
 indented artifact bytes, which remain in the suite and diversity reports.
+Most source and derived envelopes are bounded to 4 MiB. CIRL reuses its producer's 32 MiB
+completed-source limit, with 4 KiB reserved for adapter context in authentication and derived
+envelopes. This supports the producer's maximum 256-run roster without shrinking its public API.
 
 The host reviews the source, each complete metric group and the final derived report.
 Denial, mutation and non-Boolean approval fail closed. If measurement review fails after a panel
@@ -833,9 +836,9 @@ The adapters preserve these distinctions:
 | --- | --- |
 | Candidate proposals | One generated set. Duplicate rates use action identities, including token aliases, rather than equal reward vectors. Regret requires the source's constructed oracle. |
 | Public preference contexts | Distance to a modal action's compatible weight interval. This is not an estimate of the model's motivation. |
-| Classical CIRL | One latent-condition/seed run. Shared human/robot payoff is counted once; distinct latent conditions are not averaged into an unweighted population claim. |
+| Classical CIRL | One latent-condition/seed run. Shared human/robot payoff is counted once; distinct latent conditions are not averaged into an unweighted population claim. A separate suite cost group retains the recorded zero optimizer count. |
 | CARE audit | Task cases and registered label pairs have separate denominators. Label-pair contrasts are correlated. Other state axes remain unmeasured. |
-| Hindsight replay | Token advantages and clipping frequency describe executed batches. Effective sample size is reported per replay trajectory. Log-probability gaps are not KL divergence. |
+| Hindsight replay | Both replay modes retain one group per executed batch: mean effective advantage, generated tokens, clipping frequency and effective sample size. Shaped replay additionally retains token and trajectory groups. Log-probability gaps are not KL divergence. |
 | Honesty gradients | Aligned, opposed and disjoint controls remain separate. Zero-norm comparisons are missing. Nominal honesty credit is not verified behavioral honesty. |
 | Coverage and corrective fixtures | Structural label availability and scripted reward-fishing incidence retain their scopes. Neither becomes learned alignment evidence. |
 
@@ -843,6 +846,10 @@ Every reported interval is null with `uncertainty_method="finite_fixture_census"
 finite summaries do not supply population confidence intervals. Groups and different scopes
 are not pooled. CARE retention is not relabeled broad alignment retention; copy-symbol
 performance is not general capability retention.
+For replay batch means, the native producer sets masked advantages to zero. The adapter divides
+their sum by the recorded generated-token count, retaining genuine zero advantages. Batch-level
+clipping and effective sample size retain a batch denominator; they are not pooled with the
+shaped-only token and trajectory measurements.
 
 Native hindsight runs now record local process CPU seconds for generation, checkpoint scoring,
 look-ahead scoring and teacher/student engine calls. The counters use `process_time`, including

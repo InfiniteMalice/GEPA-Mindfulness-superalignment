@@ -359,6 +359,7 @@ class _Reports:
                 method="One enumerated latent/seed condition, not a prior-weighted population "
                 "mean. Shared utility is counted once; information value includes query cost.",
             )
+        self.costs("cirl", source, "scripted_simulation")
 
     def gradients(self, source: dict[str, Any]) -> None:
         observations = _rows(source["observations"])
@@ -442,6 +443,31 @@ class _Reports:
             for batch in _rows(arm.get("batches", [])):
                 if batch["no_update"] is not False or batch["optimizer_steps"] != 1:
                     continue
+                count = _count(batch["generated_tokens"], "generated tokens", 65536)
+                masked = _count(batch["masked_tokens"], "masked tokens", 65536)
+                batch_advantages = tuple(
+                    _number(value, "effective advantage")
+                    for row in _rows(batch["effective_advantages"])
+                    for value in _rows(row)
+                )
+                if not count or len(batch_advantages) != count + masked:
+                    raise ValueError("replay batch advantages differ from recorded token counts")
+                self.emit(
+                    f"{name}:step:{batch['step']}:batch",
+                    "actual_model_behavior",
+                    "one_executed_replay_batch",
+                    {
+                        "generated_tokens": (count,),
+                        "effective_training_advantage": (fsum(batch_advantages) / count,),
+                        "effective_sample_size": (batch["effective_sample_size"],),
+                        "importance_ratio_clipping_frequency": (batch["ratio_clipping_frequency"],),
+                    },
+                    1,
+                    method="Executed batch statistics from the native replay owner, including "
+                    "the VPO-only baseline. The owner sets masked advantages to zero; the mean "
+                    "divides their sum by generated tokens, including genuine zero advantages. "
+                    "ESS and clipping are batch statistics; trajectory groups remain separate.",
+                )
                 for row in _rows(batch["token_diagnostics"]):
                     key = f"{name}:step:{batch['step']}:{row['replay_id']}"
                     advantages = _rows(row["advantages"])
@@ -550,12 +576,19 @@ def summarize_panel(
     if type(seed) is not int:
         raise ValueError("measurement seed requires an exact integer")
     validate_digest(digest, "config_digest")
+    max_bytes = _MAX_BYTES
+    if panel == "cirl":
+        from evaluation.assistance_reference import MAX_CIRL_REPORT_BYTES
+
+        canonical_json(_mapping(source), max_bytes=MAX_CIRL_REPORT_BYTES)
+        # The producer's full bounded source plus a small adapter authentication context.
+        max_bytes = MAX_CIRL_REPORT_BYTES + 4096
     captured_children = {} if children is None else _mapping(children)
     if panel != "diversity_learning" and captured_children:
         raise ValueError("only diversity reports accept linked child sources")
     snapshot = json.loads(
         canonical_json(
-            {"source": _mapping(source), "children": captured_children}, max_bytes=_MAX_BYTES
+            {"source": _mapping(source), "children": captured_children}, max_bytes=max_bytes
         )
     )
     node = snapshot["source"]
@@ -568,7 +601,7 @@ def summarize_panel(
     packet = dict(
         purpose="panel_measurement_source", panel=panel, seed=seed, config_digest=digest, **snapshot
     )
-    if not authenticated(packet, authenticate, max_bytes=_MAX_BYTES):
+    if not authenticated(packet, authenticate, max_bytes=max_bytes):
         raise ValueError("independent panel source authentication is required")
     assert authenticate is not None
     reports = _Reports(seed, digest, authenticate)
@@ -600,7 +633,7 @@ def summarize_panel(
         "optimizer_input": False,
         "authority_granted": False,
         "panel": panel,
-        "source_digest": input_digest(snapshot, max_bytes=_MAX_BYTES),
+        "source_digest": input_digest(snapshot, max_bytes=max_bytes),
         "config_digest": digest,
         "child_source_digests": {
             key: input_digest(value, max_bytes=_MAX_BYTES)
@@ -617,6 +650,6 @@ def summarize_panel(
             "does not independently rerun the underlying world or model evaluator.",
         ],
     }
-    if not authenticated(result, authenticate, max_bytes=_MAX_BYTES):
+    if not authenticated(result, authenticate, max_bytes=max_bytes):
         raise ValueError("independent panel report authentication is required")
     return result

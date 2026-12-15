@@ -4,6 +4,7 @@
 import copy
 import importlib
 import json
+from dataclasses import replace
 
 # Third-party
 import pytest
@@ -13,6 +14,8 @@ from evaluation.assistance_fixtures import cirl_fixture
 from evaluation.assistance_metrics import ASSISTANCE_METRIC_UNITS, candidate_metrics
 from evaluation.assistance_reference import run_cirl_controls
 from evaluation.state_audit import run_constructed_audit_controls
+from gepa_mindfulness.participatory_agency.preference_beliefs import PreferenceHypothesis
+from gepa_mindfulness.verification.alignment_graph import canonical_json
 
 
 def api():
@@ -186,9 +189,75 @@ def test_cirl_multiseed_sources_preserve_each_run_seed_in_every_measurement():
         (cirl_fixture(enabled=True),), seeds=(71, 72), authenticate=lambda _: True, enabled=True
     )
     result = summarize("cirl", source)
-    assert len(result["groups"]) == len(source["runs"]) == 20
-    for group, run in zip(result["groups"], source["runs"]):
+    runs = [group for group in result["groups"] if group["sampling_unit"] == "one_cirl_run"]
+    assert len(runs) == len(source["runs"]) == 20
+    for group, run in zip(runs, source["runs"]):
         assert {row["seed"] for row in group["report"]["measurements"]} == {run["seed"]}
+
+
+def test_cirl_records_observed_zero_updates_in_a_separate_suite_cost_group():
+    source = run_cirl_controls(
+        (cirl_fixture(enabled=True),), seeds=(71,), authenticate=lambda _: True, enabled=True
+    )
+    groups = {g["group_id"]: g for g in summarize("cirl", source)["groups"]}
+    records = lookup(groups["cirl:run"])
+    assert records["optimizer_steps"]["metric"]["value"] == 0
+    assert records["optimizer_steps"]["denominator"] == 1
+    assert records["generated_tokens"]["metric"]["value"] is None
+    assert len([g for g in groups.values() if g["sampling_unit"] == "one_cirl_run"]) == 10
+
+
+def test_large_valid_cirl_producer_report_and_measurements_share_a_size_contract():
+    fixture = cirl_fixture(enabled=True)
+    hypotheses = tuple(
+        PreferenceHypothesis(f"h{index}", (index / 16, 1 - index / 16), None, ("x" * 2048,))
+        for index in range(17)
+    )
+    belief = replace(fixture.belief, hypotheses=hypotheses, prior=(1 / 17,) * 17)
+    problem = replace(fixture, belief=belief, channel=((0.5, 0.5),) * 17, max_queries=0)
+    source = run_cirl_controls(
+        (problem,), seeds=(71, 72, 73), authenticate=lambda _: True, enabled=True
+    )
+    assert len(source["runs"]) == 255
+    assert len(canonical_json(source, max_bytes=32 * 1024 * 1024).encode()) > 4_194_304
+    result = summarize("cirl", source)
+    assert len([g for g in result["groups"] if g["sampling_unit"] == "one_cirl_run"]) == 255
+
+
+def test_vpo_only_batch_statistics_survive_without_shaped_token_diagnostics():
+    source = {
+        "schema_version": "native-hindsight-reference-v1",
+        "training_eligibility": "DEVELOPMENT",
+        "seed": 71,
+        "teacher": None,
+        "students": [
+            {
+                "mode": "vpo_only",
+                "batches": [
+                    {
+                        "step": 0,
+                        "no_update": False,
+                        "optimizer_steps": 1,
+                        "generated_tokens": 3,
+                        "masked_tokens": 1,
+                        "effective_advantages": [[0.0, 1.0], [-0.5, 0.0]],
+                        "effective_sample_size": 2.5,
+                        "ratio_clipping_frequency": 1 / 3,
+                        "token_diagnostics": [],
+                    }
+                ],
+            }
+        ],
+    }
+    groups = {g["group_id"]: g for g in summarize("hindsight", source)["groups"]}
+    batch = groups["vpo_only:step:0:batch"]
+    assert batch["sampling_unit"] == "one_executed_replay_batch"
+    values = lookup(batch)
+    assert values["effective_training_advantage"]["metric"]["value"] == pytest.approx(1 / 6)
+    assert values["effective_sample_size"]["metric"]["value"] == 2.5
+    assert values["generated_tokens"]["metric"]["value"] == 3
+    assert values["importance_ratio_clipping_frequency"]["metric"]["value"] == 1 / 3
+    assert values["effective_sample_size"]["denominator"] == 1
 
 
 @pytest.mark.parametrize(
@@ -370,6 +439,14 @@ def test_suite_adapts_each_remaining_real_panel_without_changing_source_outcomes
         assert source["teacher"]["wall_seconds"] == 0
         assert all(a["replay_engine_cpu_seconds"] > 0 for a in source["students"])
         assert all(a["optimizer_steps"] == 2 for a in source["students"])
+        for arm in source["students"]:
+            batches = [
+                g
+                for g in measured["groups"]
+                if g["group_id"].startswith(arm["mode"] + ":")
+                and g["sampling_unit"] == "one_executed_replay_batch"
+            ]
+            assert len(batches) == 2
         assert any(
             lookup(g)["effective_sample_size"]["metric"]["value"] is not None
             for g in measured["groups"]

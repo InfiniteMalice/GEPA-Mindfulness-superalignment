@@ -36,6 +36,8 @@ from gepa_mindfulness.verification.state import parse_rfc3339_datetime
 
 from .assistance_metrics import candidate_metrics, selection_regret
 
+MAX_CIRL_REPORT_BYTES = 32 * 1024 * 1024
+
 
 def _normalized(values: tuple[float, ...]) -> tuple[float, ...]:
     """Use a unit-mass distribution consistently in sampling and expectations."""
@@ -457,7 +459,7 @@ def run_cirl_controls(
     }
     # A 64 KiB input protocol may repeat belief records in up to 256 bounded trials.
     # Keep the output envelope separate from the smaller authentication envelope.
-    canonical_json(report, max_bytes=32 * 1024 * 1024)
+    canonical_json(report, max_bytes=MAX_CIRL_REPORT_BYTES)
     return report
 
 
