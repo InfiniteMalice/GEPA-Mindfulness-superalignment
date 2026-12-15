@@ -24,6 +24,7 @@ from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, s
 
 PANEL_SCOPES = {
     "coverage": "constructed_label_access",
+    "supervision_learning": "learned_constructed_supervision",
     "cirl": "finite_classical_planning",
     "audit": "scripted_state_reporting",
     "audit_learning": "learned_care_reporting_and_copy_pressure",
@@ -34,7 +35,13 @@ PANEL_SCOPES = {
     "honesty_gradients": "synthetic_shared_parameter_gradients",
 }
 _MAX_BYTES = 4_194_304
-_NATIVE_PANELS = {"conditioning", "hindsight", "audit_learning", "diversity_learning"}
+_NATIVE_PANELS = {
+    "conditioning",
+    "hindsight",
+    "audit_learning",
+    "diversity_learning",
+    "supervision_learning",
+}
 _DIVERSITY_ARMS = (
     ("scalar_single", "scalar_mean", 1),
     ("scalar_multi", "scalar_mean", 3),
@@ -110,6 +117,10 @@ def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
             name: fixtures.supervision_dataset(name, seed=config.seed, enabled=True)
             for name in arm_names
         }
+    if "supervision_learning" in config.panels:
+        from evaluation.supervision_learning import compile_supervision_queries
+
+        sources["supervision_queries"] = compile_supervision_queries(seed=config.seed, enabled=True)
     if set(config.panels) & (_NATIVE_PANELS | {"cirl"}):
         problem = fixtures.cirl_fixture(enabled=True)
         assert problem is not None
@@ -158,6 +169,22 @@ def _native_panel(
     constitution_digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
+    if name == "supervision_learning":
+        from evaluation.supervision_learning import (
+            SupervisionLearningConfig,
+            run_supervision_learning,
+        )
+
+        report = run_supervision_learning(
+            destination,
+            config=SupervisionLearningConfig(
+                enabled=True, seed=config.seed, training_steps=config.training_steps
+            ),
+            constitution_digest=constitution_digest,
+            authenticate=authenticate,
+        )
+        assert report is not None
+        return report
     if name == "diversity_learning":
         return _diversity_panel(config, sources, destination, constitution_digest, authenticate)
     if name == "audit_learning":
@@ -494,6 +521,8 @@ def _measurement_artifact(
     """Retain raw child files and validate linked bytes before producing derived reports."""
     from evaluation.assistance_metrics import summarize_panel_measurements
 
+    if panel == "supervision_learning":
+        return _supervision_measurement_index(source, root, seed, digest, authenticate)
     children = {}
     if panel == "diversity_learning":
         directory = (root / panel).resolve()
@@ -520,6 +549,103 @@ def _measurement_artifact(
     assert report is not None
     artifact = Path(panel + ".measurements.json")
     (root / artifact).write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
+    return artifact
+
+
+def _supervision_measurement_index(
+    source: dict[str, Any],
+    root: Path,
+    seed: int,
+    digest: str,
+    authenticate: Authenticator,
+) -> Path:
+    """Authenticate each bounded readout separately and link it from a small report index."""
+    from evaluation._assistance_reports import _Reports
+    from evaluation.assistance_metrics import summarize_panel_measurements
+    from evaluation.supervision_learning import MAX_SUPERVISION_REPORT_BYTES
+
+    node = json.loads(canonical_json(source, max_bytes=MAX_SUPERVISION_REPORT_BYTES))
+    if (
+        node.get("schema_version") != "supervision-learning-report-v1"
+        or node.get("training_eligibility") != "DEVELOPMENT"
+        or type(node.get("seed")) is not int
+        or node["seed"] != seed
+    ):
+        raise ValueError("supervision source schema or seed does not match")
+    packet = dict(
+        purpose="supervision_measurement_index_source", source=node, seed=seed, config_digest=digest
+    )
+    if not authenticated(packet, authenticate, max_bytes=MAX_SUPERVISION_REPORT_BYTES + 4096):
+        raise ValueError("independent supervision source authentication is required")
+    directory = (root / "supervision_learning").resolve()
+    index: dict[str, Any] = dict(
+        schema_version="cooperative-panel-measurement-index-v1",
+        training_eligibility="DEVELOPMENT",
+        optimizer_input=False,
+        authority_granted=False,
+        source_digest=input_digest(node, max_bytes=MAX_SUPERVISION_REPORT_BYTES),
+        config_digest=digest,
+        seed=seed,
+        snapshots=[],
+        unavailable_snapshots=[],
+    )
+    costs = _Reports(seed, digest, authenticate)
+    seen: set[str] = set()
+    for arm in node["arms"]:
+        costs.costs(arm["arm"], arm, "actual_model_behavior")
+        for phase in ("before", "after"):
+            link = arm[phase]
+            if link is None:
+                index["unavailable_snapshots"].append(
+                    dict(arm=arm["arm"], phase=phase, expected_observations=None)
+                )
+                continue
+            name = link["artifact"]
+            path = (directory / name).resolve()
+            if not path.is_relative_to(directory):
+                raise ValueError("measurement child path must stay inside its source panel")
+            if name in seen:
+                raise ValueError("supervision snapshot paths must be unique")
+            seen.add(name)
+            content = path.read_bytes()
+            if hashlib.sha256(content).hexdigest() != link["sha256"]:
+                raise ValueError("measurement child bytes differ from the source artifact digest")
+            child = json.loads(content)
+            if (
+                child.get("arm") != arm["arm"]
+                or child.get("phase") != phase
+                or child.get("configuration_digest") != node["configuration_digest"]
+                or type(link.get("observations")) is not int
+                or type(child.get("observations")) is not list
+                or link["observations"] != len(child["observations"])
+            ):
+                raise ValueError("supervision snapshot identity differs from its source run")
+            measured = summarize_panel_measurements(
+                "supervision_learning",
+                child,
+                seed=seed,
+                config_digest=digest,
+                authenticate=authenticate,
+                enabled=True,
+            )
+            assert measured is not None
+            destination = path.with_name(phase + ".measurements.json")
+            encoded = canonical_json(measured, max_bytes=_MAX_BYTES).encode("utf-8")
+            destination.write_bytes(encoded)
+            index["snapshots"].append(
+                dict(
+                    arm=arm["arm"],
+                    phase=phase,
+                    artifact=str(destination.relative_to(root.resolve())),
+                    sha256=hashlib.sha256(encoded).hexdigest(),
+                    source_digest=measured["source_digest"],
+                )
+            )
+    index["run_cost_groups"] = costs.groups
+    if not authenticated(index, authenticate, max_bytes=_MAX_BYTES):
+        raise ValueError("independent supervision measurement index authentication is required")
+    artifact = Path("supervision_learning.measurements.json")
+    (root / artifact).write_text(canonical_json(index, max_bytes=_MAX_BYTES), encoding="utf-8")
     return artifact
 
 

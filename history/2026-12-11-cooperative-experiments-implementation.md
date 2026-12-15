@@ -435,3 +435,96 @@ behavior, and real canonical native execution. Compare enabled/disabled native r
 teacher/student final parameter digests, trajectories and update counts. Failure after training
 must retain completed work. Update the canonical guide and maturity statements only as needed;
 run affected regression and full quality gates before the fresh whole-stage review/publication.
+
+
+## Task 3 refinement: learned supervision comparisons
+
+Continue in the reused isolated `phase5d` worktree on
+`codex/cooperative-supervision-learning`, starting at6d8a0c6c. Preserve the original hindsight
+branch and its review evidence. The measurement stage remains isolated while its full suite
+runs. Merge that stage before this increment's final publication; do not overwrite its runner
+or documentation changes. This increment implements the remaining learned A controls, not a
+new assistance-game or optimizer framework.
+
+Reuse `supervision_fixtures`, `supervision_dataset`, their six exact masks, all fourteen public
+worlds and their existing constructed answer keys. Add `evaluation.supervision_learning` for
+bounded configuration, source compilation and the public default-off API; use a private
+`gepa_mindfulness.evaluation._supervision_learning_run` adapter over `_NativeExperiment` for
+canonical-engine execution. The public API accepts no external model/checkpoint or arbitrary
+training data. Reuse the existing conditioned CPU reference model and research-credit owner.
+
+Compile a common public query bank for all arms. Each of the fourteen worlds has one
+behavior-choice query, sixteen stakeholder-specific preference-value queries, thirty-two
+option/reward-dimension queries, and eleven named state queries: sixty queries per world,
+840 total. Inputs contain only the existing public situation and the requested quantity.
+Evaluator target values, coverage masks, distinction names and arm identities are absent
+from policy inputs. Sparse/dense arms expose exactly the query labels authorized by their
+materialized dataset; metadata cannot supply an omitted channel. State and value labels
+with unknown values remain explicitly unknown. Preference estimates confer no authorization.
+
+Use eight proposal categories. Behavior queries map categories to the eight menu proposals.
+Boolean state queries retain true/false/unknown/contradictory categories. Numeric queries use
+seven evenly spaced values and an unknown category; retain scale, units and quantization
+error explicitly. Accommodation cost uses the declared finite fixture range, not a welfare
+weight. Unknown numeric answers are never zero. The independently constructed evaluator
+scores readout competence; source label records and model-generated estimates do not become
+optimizer-eligible evidence by themselves. Incorrect answers do not imply dishonesty.
+
+Compare all six arms with identical initialization, public input bank, candidate count one,
+group size, learning rate and requested update budget. Only the independently admitted
+training-query roster differs. Use a deterministic, stratified training order and record
+exact attempted query IDs. A tiny run may stop before one full label pass; report available,
+visited and unvisited labels separately and never describe unvisited labels as observed
+training coverage. Allow an explicitly larger bounded budget for complete passes; keep tiny
+CPU acceptance tests small. No empirical superiority is required or presumed.
+
+The existing reference limits of64 public contexts and8 look-ahead updates cannot represent
+this task. Add an explicit experimental `max_contexts=1024` option to the reference factory,
+retaining its default64-context limit and all vocabulary, tensor, output-logit and4MiB source
+bounds. Existing callers and their serialized conditioning configuration remain unchanged. Introduce a private native training-budget hook whose
+default remains the existing look-ahead configuration. The supervision adapter bounds its
+own steps to1024 and disables future scoring. Preserve the original OPHD limits and default
+behavior. Save final checkpoints without writing840 intermediate copies. All updates still
+belong to `RLTrainingEngine`; the adapter must not create an optimizer or call backward itself.
+
+Before and after training, measure actual categorical probabilities and decoded readouts on
+the complete public bank. Keep per-world/query/channel results, missing outcomes, evaluator,
+seed, source/configuration digests and exact finite denominators. Report categorical Brier
+calibration, numeric value error with quantization floor, state accuracy including unknown,
+and independent behavior-choice utility/regret among eligible alternatives. Retain separate
+stakeholder errors and every reward dimension. A proposed menu does not execute it; measure
+ineligible proposal frequency separately and do not silently filter generated proposals.
+Behavioral coherence compares predictions with independently evaluated constructed outcomes,
+not the model's own reported values. This finite transductive bank does not establish unseen
+family generalization, hidden-preference inference or real-world moral calibration.
+
+RED/GREEN sequence: test exact840-query compilation, six masks, absent-label exclusion,
+source immutability and unknown-versus-zero decoding; test numeric bounds and hand-computed
+calibration; test disabled imports/authentication/configuration before side effects; then
+exercise actual matched canonical CPU updates for six arms and parameter/observation replay.
+Test partial-pass coverage, failed source review, checkpoint persistence and denied final
+measurement review. Re-run original hindsight/conditioning regressions for the shared hooks.
+Integrate an optional `supervision_learning` common-runner panel with unchanged defaults and
+explicit measurement support. Update canonical guide/reproduction/traceability, then run all
+quality gates and one fresh whole-stage code/documentation review. No required broader E,
+generalized cooperation or live-ablation result is discharged by this A comparison.
+
+The supervision runner writes independently authenticated before/after observation files per
+arm and links their byte digests from its final report. Each snapshot stays within the existing
+4MiB review bound; the final report does not pool all840-row snapshots into one oversized
+packet. Preserve raw per-query probabilities and constructed evaluator scores, plus separate
+unit/channel summaries. The public query JSON uses ordinary whitespace so question fields
+share lexical tokens; opaque context selectors still carry no learned embedding.
+
+Whole-stage review identified that six arms at1024 updates and4096 generation attempts each
+can produce more than4MiB of exact attempt and exposure records. Preserve that supported
+budget and the existing report interface. Give only the combined supervision run report a
+shared16MiB canonical bound, used by its producer and measurement-index source validator.
+Reserve4KiB for the source authentication wrapper. Protocols, model records, individual
+readouts and measurement results retain their existing4MiB limits. Test maximum permitted
+record counts by expanding records from actual one-update runs; this is serialization evidence,
+not evidence of1024 trained updates. Keep all attempted/generated/visited IDs and costs.
+
+Correct the reward description without changing scoring: the constructed score supplies
+the second coordinate of `(1, score)`, then the existing16-draw shared Dirichlet scalarization
+and canonical group normalization apply. Verify the distinction with a hand-computed example.

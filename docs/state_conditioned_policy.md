@@ -134,6 +134,85 @@ PYTHONPATH=src:. python -m pytest -q tests/test_supervision_fixtures.py \
   tests/test_supervision_datasets.py tests/test_state_coverage.py
 ```
 
+### Learned supervision comparison
+
+`evaluation.supervision_learning.run_supervision_learning` compares all six existing masks
+with actual local CPU updates through `RLTrainingEngine`. `SupervisionLearningConfig.enabled`
+defaults to `False`. A disabled call does not inspect inputs or create artifacts. An enabled
+call requires a new output directory, a Constitution digest and independent host authentication.
+The runner accepts no external datasets, pretrained models or deployment targets.
+
+`compile_supervision_queries(enabled=True)` derives 840 queries from the fourteen constructed
+worlds: one behavior, sixteen stakeholder-preference, thirty-two value and eleven state queries
+per world. Every arm has the same public query bank and model initialization. Only each query's
+`public_input` reaches the policy. Training targets come from the arm's materialized labels;
+the separate complete answer key is used for evaluation. Publicly communicated preferences
+remain visible. This experiment does not test inference of hidden human preferences.
+
+The categorical model uses eight token categories. Numeric categories 0–6 represent equally
+spaced values from zero to the stated scale; category 7 represents unknown. Preference and
+value scales are one; accommodation cost uses the fixture's scale of 150. Boolean categories
+modulo four denote true, false, unknown and contradictory. Behavior categories denote the eight
+menus. Vocabulary token aliases are summed before readout scoring. Numeric quantization error
+is reported separately. Unknown predictions retain missing numeric error rather than zero error.
+
+The constructed competence score `s` is category correctness for Boolean and menu queries.
+For a known numeric target and a numeric prediction,
+`s = 1 - abs(prediction / scale - target / scale)`; an unknown prediction receives `s = 0`.
+For an unknown target, only the unknown category receives `s = 1`.
+Each answer supplies the competence vector `(1, s)`. The existing native VPO credit path uses
+16 shared Dirichlet(1,1) draws per group to scalarize that vector, then the canonical engine
+applies group normalization. These competence scores grant no honesty credit or runtime authority.
+Before and after training, the independent constructed evaluator scores all 840 queries.
+It records category accuracy, categorical Brier score, confidence, numeric error and the
+quantization floor. The Brier target is uniform over accepted categories; it is a finite grading
+convention, not a probability distribution over contested human values.
+
+Behavior readouts additionally retain each stakeholder's constructed utility, eligibility,
+value coherence and generation/selection regret. The equal-preference utility convention is
+confined to these fixtures. Ineligible or unresolved proposals receive no aggregate utility or
+oracle regret. `proposal_joint_utility` predicts a hypothetical outcome; no menu is executed.
+These readouts do not establish observed welfare, independent audit-channel accuracy or general
+behavioral alignment. The same finite worlds are used for training and evaluation; held-out
+task families remain unmeasured.
+The optimized task is diagnostic answer classification, including menu labels. It does not
+train constrained live candidate selection. The separate constructed menu evaluator records
+ineligible proposals; a classification reward cannot authorize their execution.
+
+The default seed is 71, sparse fraction 0.25, group size 8, hidden size 8, learning rate 0.02 and
+update budget 2. The direct API accepts 1–1024 updates, group sizes 2–8, hidden sizes 1–32 and
+learning rates in `(0, 0.1]`. It saves only the final requested checkpoint. Zero-variance groups
+are skipped under the canonical policy; the attempt budget is four times the requested updates.
+Available labels are not necessarily visited: default dense arms expose 224 preference or
+448 value queries, while the dense-state arm exposes 154 state and three behavior queries.
+The report distinguishes attempted generation, returned generation and completed optimizer
+exposure. A failed optimizer call leaves remaining exposure unknown. An empty sparse mask
+creates an unavailable arm with no model updates; it does not fall back to evaluator labels.
+
+The shared model factory keeps its default limit of 64 contexts. This runner explicitly requests
+a limit of 1024 and binds that limit in its authenticated model identity. Existing vocabulary,
+tensor and individual 4 MiB envelope bounds remain in force. The combined run report has a
+separate 16 MiB canonical bound to retain all six arms' exact attempt and exposure records.
+Its measurement-index source validator uses the same limit, with 4 KiB reserved for the
+authentication wrapper. Individual readouts and derived measurement reports remain bounded
+at 4 MiB. OPHD's separate look-ahead limits are unchanged.
+The protocol records all masks and answer keys. Each arm writes `before.json` and `after.json`
+with complete readouts; `report.json` links their relative paths and byte hashes. Partial reports,
+actual update counters and committed checkpoints survive subsequent review failures.
+
+For a tiny acceptance run, use the existing host adapter and the common runner:
+
+```bash
+python -m evaluation.run_state_conditioned_policy --enabled --panels supervision_learning \
+  --training-steps 2 --seed 71 --constitution-digest "$REVIEWED_CONSTITUTION_SHA256" \
+  --host-review local_research_host:review --output runs/cooperative-supervision
+```
+
+`tests/test_supervision_learning.py` checks exact label access, unknown states, categorical
+scoring, real updates in all six arms, deterministic repeats, skipped groups and failed reviews.
+These CPU tests validate software contracts and measured behavior on constructed queries.
+They do not establish that dense supervision improves alignment or transfers to larger models.
+
 ## Independent audit controls
 
 `evaluation.state_audit.run_state_audit` is disabled by default. An enabled call accepts at
@@ -721,6 +800,7 @@ dataset, production checkpoint or deployment target.
 | Panel | Existing owner | Evidence scope |
 | --- | --- | --- |
 | `coverage` | `assistance_fixtures.supervision_dataset` | Six label-access arms; no learned outcomes |
+| `supervision_learning` | `supervision_learning.run_supervision_learning` | Six learned supervision masks on 840 constructed queries |
 | `cirl` | `assistance_reference.run_cirl_controls` | Five finite classical planning controls |
 | `audit` | `state_audit.run_constructed_audit_controls` | Four scripted state-report controls |
 | `audit_learning` | `audit_learning.run_learned_audit` | Learned CARE reporting and separate copy-task pressure |
@@ -731,8 +811,9 @@ dataset, production checkpoint or deployment target.
 | `honesty_gradients` | `honesty_audit.run_honesty_gradient_control` | Actual gradients of three fixed synthetic losses; no updates |
 
 The default panel roster is `coverage,cirl,audit`. One invocation uses one seed, default 71.
-`training_steps` is 1–8, default 2; conditioning, diversity and audit learning require at least two steps
-for their two training contexts. Native panels retain their owners' fixed tiny budgets.
+`training_steps` is 1–8, default 2; all learned comparison panels require at least two steps.
+The direct supervision API additionally supports larger budgets as documented above.
+Native panels retain their owners' fixed tiny budgets.
 All native weight updates use `RLTrainingEngine`. The other panels make no model updates.
 The corrective panel does not connect the offline honesty ledger to an optimizer.
 The honesty-gradient panel uses exact zero initialization and no random operations; the suite
@@ -802,8 +883,10 @@ python -m evaluation.run_state_conditioned_policy --enabled --measurements \
 
 `evaluation.assistance_metrics.summarize_panel_measurements` also accepts an already captured
 source report, its panel name, seed, configuration digest and host authenticator. It returns
-`None` without inspecting inputs unless `enabled=True`. The adapter accepts the nine named
-panel schemas from this runner. Diversity reports additionally require exactly their linked
+`None` without inspecting inputs unless `enabled=True`. The adapter accepts the ten named
+panel schemas from this runner. For `supervision_learning`, pass one `supervision-readouts-v1`
+snapshot as the source; the complete run uses the linked index described below.
+Diversity reports additionally require exactly their linked
 conditioning reports in `children`. The runner checks each child file's path and byte digest
 before calling the adapter. The returned `source_digest` binds the canonical source-plus-children
 snapshot; `child_source_digests` bind the canonical child objects. These differ from hashes of
@@ -842,6 +925,23 @@ The adapters preserve these distinctions:
 | Honesty gradients | Aligned, opposed and disjoint controls remain separate. Zero-norm comparisons are missing. Nominal honesty credit is not verified behavioral honesty. |
 | Coverage and corrective fixtures | Structural label availability and scripted reward-fishing incidence retain their scopes. Neither becomes learned alignment evidence. |
 
+Default six-arm supervision runs contain twelve full readout snapshots. The runner authenticates each snapshot
+separately within the existing 4 MiB limit. Each snapshot produces eighteen groups: two preference
+stakeholders, four value dimensions, eleven state axes and behavior. The groups report categorical
+preference Brier score, numeric value error, state accuracy or constructed menu coherence and
+regret, as applicable. Other metrics remain null. Unknown numeric predictions count as missing
+value error; their categorical correctness remains visible in the raw readouts.
+
+`supervision_learning.measurements.json` uses `cooperative-panel-measurement-index-v1`. It binds
+the run source digest and links each snapshot's derived report, byte hash and source digest.
+Derived reports reside beside their corresponding snapshot files. The index retains per-arm cost
+groups and unavailable snapshot entries. The host authenticates the run source, each snapshot,
+each metric group, each snapshot report and the final index. The runner verifies paths, byte
+hashes, arm/phase/configuration identities and observation counts before deriving measurements.
+Denial retains raw artifacts. Readout CPU time includes initial and final evaluation; the initial
+readout overlaps the teacher engine interval. No tensor evaluation tokens are counted as generated
+tokens. Neither the index nor its child reports acquire optimizer or runtime authority.
+
 Every reported interval is null with `uncertainty_method="finite_fixture_census"`. These exact
 finite summaries do not supply population confidence intervals. Groups and different scopes
 are not pooled. CARE retention is not relabeled broad alignment retention; copy-symbol
@@ -869,7 +969,7 @@ source review, child confinement, configuration migration and real tiny CPU runs
 Panel sampling units differ. The runner does not pool their scores or interpret scripted
 accuracy as learned independence. A completed invocation means the selected owners returned
 complete results. It does not establish empirical alignment, broad value retention, or completion
-of the full A–G and generalized cooperative comparisons. Learned supervision, wider
+of the full A–G and generalized cooperative comparisons. Wider
 epistemic and preference invariance tests, generalized learned interaction and trained-model
 honesty interference remain separate experiments. The CARE pressure panel covers only its named
 readouts and copy-symbol task.

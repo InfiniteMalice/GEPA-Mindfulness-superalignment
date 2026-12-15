@@ -184,6 +184,13 @@ class _NativeExperiment:
         self.executions: dict[str, dict[str, Any]] = {}
         self.active_report: dict[str, Any] | None = None
 
+    def update_limit(self) -> int:
+        """Teacher-only comparison adapters can declare a separate bounded training budget."""
+        return self.cfg.lookahead_steps
+
+    def context_limit(self) -> int:
+        return 64
+
     @contextmanager
     def execution(self, role: str) -> Iterator[dict[str, Any]]:
         """Retain observed work even when training or a later diagnostic raises."""
@@ -218,9 +225,7 @@ class _NativeExperiment:
         try:
             yield report
             report["status"] = (
-                "completed"
-                if report["optimizer_steps"] == self.cfg.lookahead_steps
-                else "incomplete"
+                "completed" if report["optimizer_steps"] == self.update_limit() else "incomplete"
             )
         except (Exception, KeyboardInterrupt) as error:
             report["status"] = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
@@ -258,7 +263,10 @@ class _NativeExperiment:
 
     def backend(self, runtime: RLRunConfig, role: str) -> TorchPolicyBackend:
         bundle = create_conditioned_reference(
-            self.rows, config=self.rows[0].configuration, authenticate=self.authenticate
+            self.rows,
+            config=self.rows[0].configuration,
+            authenticate=self.authenticate,
+            max_contexts=self.context_limit(),
         )
         assert bundle is not None
         tokenizer = _ProposalTokenizer(bundle.tokenizer, self.task.option_ids)
@@ -302,7 +310,7 @@ class _NativeExperiment:
                 name="grpo",
                 learning_rate=self.cfg.learning_rate,
                 batch_size=1,
-                max_steps=self.cfg.lookahead_steps,
+                max_steps=self.update_limit(),
                 group_size=self.cfg.group_size,
                 group_normalization_epsilon=1e-6,
                 zero_variance_policy="skip",
@@ -536,7 +544,7 @@ class _NativeExperiment:
 
             def capture(requests: Sequence[RolloutRequest]) -> tuple[Trajectory, ...]:
                 assert isinstance(backend.tokenizer, _ProposalTokenizer)
-                if len(self.attempts) >= 4 * self.cfg.lookahead_steps:
+                if len(self.attempts) >= 4 * self.update_limit():
                     raise ValueError("teacher rollout-attempt budget exhausted")
                 attempt: dict[str, Any] = {
                     "policy_version": requests[0].policy_version,
@@ -585,10 +593,10 @@ class _NativeExperiment:
                 dataset_factory=lambda _: SimpleNamespace(
                     materialize=lambda _: self.training_requests(prompt)
                 ),
-            ).train(max_steps=self.cfg.lookahead_steps)
+            ).train(max_steps=self.update_limit())
         teacher = self.backends["teacher"]
         report["optimizer_steps"] = result.global_step
-        if result.global_step != self.cfg.lookahead_steps or not score_future:
+        if result.global_step != self.update_limit() or not score_future:
             return report, None
         records = tuple(
             record for step in range(result.global_step) for record in self.records[step]

@@ -72,6 +72,43 @@ def test_suite_configuration_rejects_unbounded_or_inconsistent_requests(changes)
         api().ExperimentSuiteConfig(**changes)
 
 
+def test_supervision_panel_delegates_existing_native_owner_with_registered_sources(
+    tmp_path, monkeypatch
+):
+    owner = importlib.import_module("evaluation.supervision_learning")
+    seen = []
+
+    def native(destination, *, config, constitution_digest, authenticate):
+        seen.append((config, constitution_digest))
+        assert authenticate({"native_owner": True}) is True
+        destination.mkdir()
+        result = {
+            "schema_version": "supervision-learning-report-v1",
+            "training_eligibility": "DEVELOPMENT",
+            "status": "completed",
+            "arms": [],
+        }
+        (destination / "report.json").write_text(json.dumps(result))
+        return result
+
+    monkeypatch.setattr(owner, "run_supervision_learning", native)
+    packets = []
+    root = tmp_path / "suite"
+    report = api().run_suite(
+        api().ExperimentSuiteConfig(enabled=True, panels=("supervision_learning",), seed=72),
+        root,
+        constitution_digest="b" * 64,
+        authenticate=lambda packet: packets.append(packet) or True,
+    )
+    assert seen[0][0].enabled and seen[0][0].seed == 72
+    assert seen[0][0].training_steps == 2 and seen[0][1] == "b" * 64
+    protocol = json.loads((root / "protocol.json").read_text())
+    assert len(protocol["sources"]["supervision_queries"]["queries"]) == 840
+    assert report["panels"][0]["artifact"] == "supervision_learning/report.json"
+    assert report["panels"][0]["evidence_scope"] == "learned_constructed_supervision"
+    assert "supervision_learning" not in api().ExperimentSuiteConfig().panels
+
+
 @pytest.mark.parametrize("host", [None, lambda _: False, lambda _: 1])
 def test_suite_requires_review_before_artifacts(tmp_path, host):
     config = api().ExperimentSuiteConfig(enabled=True, panels=("audit",))

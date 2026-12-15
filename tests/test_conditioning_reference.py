@@ -60,6 +60,28 @@ def test_reference_is_default_off_and_requires_fresh_authentication():
         create_conditioned_reference(rows, config=config, authenticate=mutate_source)
 
 
+def test_larger_reference_bank_requires_explicit_bound_and_preserves_default_limit():
+    config, original = bank()
+    rows = tuple(replace(original[0], public_observation=f"Public question {i}") for i in range(65))
+    with pytest.raises(ValueError, match="context count"):
+        create_conditioned_reference(rows, config=config, authenticate=lambda _: True)
+    seen = []
+    bundle = create_conditioned_reference(
+        rows,
+        config=config,
+        max_contexts=1024,
+        authenticate=lambda packet: seen.append(packet) or True,
+    )
+    assert bundle.model.context_count == 65
+    assert seen[0]["max_contexts"] == 1024
+    assert create_conditioned_reference(object(), max_contexts=object()) is None
+    for bound in (True, 0, 1025):
+        with pytest.raises(ValueError, match="max_contexts"):
+            create_conditioned_reference(
+                rows, config=config, max_contexts=bound, authenticate=lambda _: True
+            )
+
+
 def test_reference_is_explicitly_fp32_despite_process_default_dtype():
     original = torch.get_default_dtype()
     try:

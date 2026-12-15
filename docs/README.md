@@ -4,7 +4,7 @@ The [VPO admissibility protocol](vector_policy.md) documents default-off set-sco
 The [cooperative state-conditioning guide](state_conditioned_policy.md) also documents six
 default-off neural conditioning mechanisms, native CPU checks and learned public-preference
 comparisons, plus learned CARE reporting under separate copy-task pressure. It describes
-experimental state records and supervision coverage, with explicit
+experimental state records and six learned supervision arms on constructed queries, with explicit
 missing evidence and unvalidated alignment claims.
 The [common experiment runner](state_conditioned_policy.md#common-experiment-runner) reproduces
 selected fixed-fixture panels with explicit host review and separate evidence scopes.
