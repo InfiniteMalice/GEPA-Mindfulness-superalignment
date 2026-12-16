@@ -21,7 +21,7 @@ Start with:
 - [Corrective alignment experiments](docs/corrective_alignment.md) for opt-in offline diagnosis,
   scoped recovery, independent telemetry, synthetic ablations, and their host boundaries.
 - [Cooperative state conditioning](docs/state_conditioned_policy.md) for descriptive state records,
-  audit controls, supervision coverage, learned CPU preference comparisons and CARE pressure tests.
+  audit controls, learned supervision and preference comparisons, and CARE pressure tests.
 - [Cooperative experiment runner](docs/state_conditioned_policy.md#common-experiment-runner)
   for explicit local opt-in, host review and reproducible panel artifacts.
 - [Cooperative assistance games](docs/cooperative_assistance.md) for bounded interactions,

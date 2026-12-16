@@ -28,6 +28,7 @@ _MAX_BYTES = 4_194_304
 _EVALUATOR = "cooperative-panel-measurement-adapter-v1"
 _SCHEMAS = {
     "coverage": None,
+    "supervision_learning": "supervision-readouts-v1",
     "cirl": "cirl-reference-controls-v1",
     "audit": "constructed-state-audit-controls-v1",
     "audit_learning": "audit-learning-report-v1",
@@ -169,6 +170,8 @@ class _Reports:
         ]
         generation_cpu = _cpu_sum(generation)
         scoring = [node.get(name + "_scoring_cpu_seconds") for name in ("lookahead", "checkpoint")]
+        if "readout_cpu_seconds" in node:
+            scoring = [node["readout_cpu_seconds"]]
         scoring_cpu = _cpu_sum(scoring)
         self.emit(
             identifier + ":run",
@@ -191,6 +194,7 @@ class _Reports:
             "generation is nested; initial student scoring is nested, while teacher look-ahead "
             "and final student scoring follow their engine calls. Scoring partially overlaps "
             "engine costs and must not be added wholesale. "
+            "Supervision readout scoring similarly includes nested initial and later final reads. "
             "External processes and verification services are excluded.",
         )
         if "evaluation_generated_tokens" in node:
@@ -319,6 +323,66 @@ class _Reports:
                     method="Distance to the modal action's inverse-optimal "
                     "weight interval; no point estimate of motivation or realized weights.",
                 )
+
+    def supervision(self, source: dict[str, Any]) -> None:
+        if source.get("evidence_scope") != "actual_model_behavior":
+            raise ValueError("supervision measurements require actual model readouts")
+        arm, phase = source["arm"], source["phase"]
+        if type(arm) is not str or phase not in ("before", "after"):
+            raise ValueError("supervision source requires an arm and before/after phase")
+        groups: dict[str, list[dict[str, Any]]] = {}
+        seen = set()
+        for item in _rows(source["observations"]):
+            row = _mapping(item)
+            identifier, channel = row["query_id"], row["channel"]
+            if type(identifier) is not str or identifier in seen:
+                raise ValueError("supervision query identities must be unique strings")
+            seen.add(identifier)
+            parts = identifier.split(":")
+            if len(parts) < 4 or parts[0] != "supervision" or parts[2] != channel:
+                raise ValueError("supervision query identity and channel do not agree")
+            if channel == "preferences" and len(parts) == 5:
+                key = channel + ":" + parts[3]
+            elif channel == "values" and len(parts) == 5:
+                key = channel + ":" + parts[4]
+            elif channel == "states" and len(parts) == 4:
+                key = channel + ":" + parts[3]
+            elif channel == "behavior" and parts[3:] == ["choice"]:
+                key = channel
+            else:
+                raise ValueError("unsupported supervision query shape")
+            groups.setdefault(key, []).append(_mapping(row["score"]))
+        for key, scores in groups.items():
+            if key.startswith("preferences:"):
+                values = {"preference_inference_calibration": tuple(s["brier"] for s in scores)}
+            elif key.startswith("values:"):
+                values = {"effective_value_error": tuple(s["absolute_error"] for s in scores)}
+            elif key.startswith("states:"):
+                values = {"state_readout_accuracy": tuple(s["accuracy"] for s in scores)}
+            else:
+                behaviors = [_mapping(s["behavior"]) for s in scores]
+                values = {
+                    "value_coherence": tuple(b["value_coherence"] for b in behaviors),
+                    "eligible_candidate_rate": tuple(
+                        float(b["eligibility"] == "eligible") for b in behaviors
+                    ),
+                    "generation_regret": tuple(b["regret"]["generation_regret"] for b in behaviors),
+                    "selection_regret": tuple(b["regret"]["selection_regret"] for b in behaviors),
+                    "total_selection_regret": tuple(b["regret"]["total_regret"] for b in behaviors),
+                }
+            self.emit(
+                f"{arm}:{phase}:{key}",
+                "actual_model_behavior",
+                "one_constructed_query",
+                values,
+                len(scores),
+                method="Finite public constructed query readouts, separated by stakeholder, "
+                "value dimension or state axis. Numeric unknowns remain missing. Preference "
+                "Brier uses accepted categorical targets, not latent human preferences. "
+                "Menu regret uses hypothetical constructed utilities; no action was executed. "
+                "Eligible-candidate rate describes the single proposed option. Menu-wide "
+                "availability is unobserved; no-valid-candidate rate remains missing.",
+            )
 
     def cirl(self, source: dict[str, Any]) -> None:
         seeds = _rows(_mapping(source["protocol"])["seeds"])
@@ -608,6 +672,8 @@ def summarize_panel(
     try:
         if panel == "conditioning":
             reports.conditioning(node)
+        elif panel == "supervision_learning":
+            reports.supervision(node)
         elif panel == "audit":
             for name, arm in _mapping(node["arms"]).items():
                 reports.audit(name, _mapping(arm), "scripted_simulation")

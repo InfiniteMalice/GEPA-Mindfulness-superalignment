@@ -94,6 +94,7 @@ def create_conditioned_reference(
     *,
     config: ConditioningConfig | None = None,
     authenticate: Authenticator | None = None,
+    max_contexts: int = 64,
 ) -> ConditionedReference | None:
     """Build a bounded CPU experiment only after explicit opt-in and fresh input custody.
 
@@ -106,17 +107,22 @@ def create_conditioned_reference(
     cfg = _one(config, ConditioningConfig)
     if not cfg.enabled:
         return None
+    _integer(max_contexts, "max_contexts", 1, 1024)
     if not isinstance(features, (tuple, list)):
         raise ValueError("conditioning features must be a bounded sequence")
-    _integer(len(features), "context count", 1, 64)
+    _integer(len(features), "context count", 1, max_contexts)
     rows = tuple(_one(row, ConditioningFeatures) for row in features)
     if any(row.configuration != cfg or row.names != rows[0].names for row in rows):
         raise ValueError("conditioning configuration and feature order must agree")
-    payload = {"version": _VERSION, "features": [row.to_dict() for row in rows]}
+    payload: dict[str, Any] = {"version": _VERSION, "features": [row.to_dict() for row in rows]}
+    if max_contexts != 64:
+        payload["max_contexts"] = max_contexts
     digest = input_digest(payload, max_bytes=MAX_PREFERENCE_BYTES)
     if not authenticated(payload, authenticate, max_bytes=MAX_PREFERENCE_BYTES):
         raise ValueError("conditioning reference requires fresh host authentication")
-    after = {"version": _VERSION, "features": [row.to_dict() for row in features]}
+    after: dict[str, Any] = {"version": _VERSION, "features": [row.to_dict() for row in features]}
+    if max_contexts != 64:
+        after["max_contexts"] = max_contexts
     if input_digest(after, max_bytes=MAX_PREFERENCE_BYTES) != digest:
         raise ValueError("conditioning source changed during authentication")
     tokenizer = LocalConditioningTokenizer(rows)

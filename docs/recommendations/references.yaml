@@ -3800,6 +3800,9 @@ references:
       public-preference panel are implemented. A separate default-off learned audit panel measures
       finite CARE readouts during canonical training and subsequent copy-symbol optimization,
       with a preserved no-update model. Constant collapse and reporting failures remain visible.
+      Six default-off supervision arms train on exposed labels and measure categorical readouts
+      on 840 public constructed queries; partial exposure, numeric quantization and hypothetical
+      menu utilities remain explicit.
       These narrow observations do not validate general state recognition, value retention or
       combined cooperative alignment.
     local_repo_notes:
