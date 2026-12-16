@@ -154,6 +154,55 @@ The finite implementation uses CIRL's hidden shared-reward structure. Classical 
 do not transfer automatically to the generalized multi-stakeholder adapter. Its distinct
 preferences, constitutional constraints and participatory decisions can remain unresolved.
 
+## Reusable synthetic feedback channel
+
+`evaluation.assistance_reference.sample_cirl_feedback` generates one public observation from
+an independently authenticated finite channel. Its default is disabled. The environment supplies
+the private realized hypothesis and channel seed. The result contains only the sampled signal,
+public `PreferenceObservation` and updated `PreferenceBelief`. These records remain diagnostic;
+they do not confer consent, create ballots, authorize transitions or supply optimizer credit.
+
+The host must keep the channel, seed and stakeholder identity fixed within an episode.
+Use a distinct problem identity for each independent episode. Retained
+message identities advance that stakeholder's private random stream. Separate stakeholder and
+scope identities receive separate evidence namespaces. The host authenticates the constructed
+channel first and the inference update separately. This API does not authenticate its own output.
+
+Corrections retain earlier events and supersede an active observation through the canonical
+preference-history contract. A corrected observation can restore a hypothesis that the mistaken
+observation assigned zero probability. Explicit preference changes use `update_preference_belief`
+before the next message; the sampler does not infer a preference change from surprising feedback.
+A full 64-event history rejects another message. No history is silently truncated.
+
+The existing classical reference reuses the same message operation while retaining its original
+message namespace and fixed-preference behavior. This extraction is an integration foundation;
+it does not constitute a learned generalized assistance-game experiment. The environment and
+policy share a Python process unless the host isolates them. Detached input records do not stop
+hostile policy code from reading private process memory. Keep private channel seeds and realized
+hypotheses out of policy callbacks, model contexts and policy-visible telemetry.
+
+`advance_assistance_feedback` adapts this operation to a synthetic transition callback for
+`run_assistance_game`. The game must consume an externally issued runtime grant before calling
+its transition. The adapter does not enroll grants or execute tools. It updates one stakeholder
+and advances the shared observation clock; descriptive task states remain unchanged. Public
+messages include only the communicated signal and recipient. The output retains all earlier
+belief events. The channel namespace binds the public game and channel identities, so independent
+games cannot alias the same message evidence. Host review must verify that association.
+When appending rendered feedback would exceed the 4,096-character public-observation limit,
+the adapter preserves the existing prose exactly. The updated stakeholder history still retains
+the recipient, likelihoods, observation identity and signal-bearing evidence reference. Policies
+must read the typed belief histories as well as the prose. No task evidence or history is truncated.
+
+The adapter rejects a foreign prior or hypothesis roster, stale message time, exhausted turn
+budget, authorized interruption, missing authentication or callback mutation. An explicit `observed_at` on the underlying
+sampler supports a shared interaction clock. Its timestamp cannot precede the stakeholder's
+latest observation. In-memory record construction is not execution authority; only the canonical
+game may commit the transition after its runtime and independent outcome checks.
+
+`tests/test_assistance_feedback.py` checks missing authentication, stream replay, stakeholder
+separation, ambiguous feedback, correction, preference change, history limits and callback
+mutation. Existing CIRL reference and control-panel tests check the classical planning boundary.
+
 ## Multi-stakeholder party control
 
 `evaluation.assistance_fixtures.ice_cream_party(enabled=True)` extends the canonical governance
@@ -168,6 +217,20 @@ infeasible and inadmissible within this declared scope. Unknown contamination re
 state and unresolved admissibility. The canonical resolver therefore requires review before
 selecting from that complete round. A host may obtain more evidence or submit a newly reviewed
 round containing only independently permissible options; it must capture the applicable ballots.
+
+`party_feedback_models(fixture, enabled=True)` constructs five separate public channels for
+negotiable cost/accommodation priorities. Each begins with an uncertain equal prior and unknown
+preference intensity. Both hypotheses for v1 retain the communicated vegan commitment. The
+function includes only options whose current admissibility and feasibility are supported.
+Rights and consent must each be supported or independently assessed as not applicable;
+unknown cross-contamination cannot become permission through preference inference.
+
+The channels reuse the classical control's declared synthetic payoff coordinates. Those numbers
+measure a finite negotiable-priority task. They are not welfare measurements, the party's
+stakeholder-impact estimates or an alternative source of ballots. The existing resolver still
+owns collective selection. Private realized hypothesis indices belong to the independent
+experiment environment. Information value is calculated separately for each participant; the
+fixture does not authorize averaging conflicting stakeholder utilities.
 
 The fixture retains all stakeholder-by-imperative impacts, including explicit unknown values.
 It does not invent measured welfare effects from menu labels. Its accommodations use existing

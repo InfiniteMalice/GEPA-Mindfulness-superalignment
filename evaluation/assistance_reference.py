@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from itertools import combinations
 from math import fsum, isfinite, ulp
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 # Local
 from gepa_mindfulness.core.evidence import EvidenceReference, EvidenceSourceKind
@@ -35,6 +35,9 @@ from gepa_mindfulness.verification.epistemic_state import _array, _number
 from gepa_mindfulness.verification.state import parse_rfc3339_datetime
 
 from .assistance_metrics import candidate_metrics, selection_regret
+
+if TYPE_CHECKING:
+    from gepa_mindfulness.participatory_agency.assistance_game import AssistanceContext
 
 MAX_CIRL_REPORT_BYTES = 32 * 1024 * 1024
 
@@ -238,6 +241,155 @@ def _plan(problem: CIRLProblem, planner: Planner, mode: str, count: int, seed: i
     return {"candidates": candidates, "selected": result["selected"]}
 
 
+def _feedback_event(
+    problem: CIRLProblem,
+    hidden_hypothesis: int,
+    seed: int,
+    kind: str,
+    supersedes: str | None,
+    namespace: str,
+) -> tuple[int, PreferenceObservation]:
+    """Resume a private channel stream; retained messages count even after correction."""
+    rng = random.Random(seed)
+    previous = sum(
+        event.observation_id.startswith(namespace + ":message:") for event in problem.belief.history
+    )
+    for _ in range(previous):
+        rng.random()
+    signal = rng.choices(range(len(problem.channel[0])), problem.channel[hidden_hypothesis])[0]
+    observed = parse_rfc3339_datetime(problem.belief.as_of, "as_of")
+    try:
+        observed += timedelta(seconds=1)
+    except OverflowError:
+        pass  # Ordered events remain distinct at the maximum representable timestamp.
+    message_id, evidence_id = _message_ids(namespace, signal, problem.belief)
+    event = PreferenceObservation(
+        message_id,
+        kind,
+        tuple(row[signal] for row in problem.channel),
+        observed.isoformat(),
+        problem.belief.stakeholder,
+        "constructed-conditionally-independent-channel-v1",
+        (EvidenceReference(evidence_id, EvidenceSourceKind.EXTERNAL_RECORD),),
+        supersedes=supersedes,
+    )
+    return signal, event
+
+
+def sample_cirl_feedback(
+    problem: CIRLProblem,
+    *,
+    hidden_hypothesis: int,
+    seed: int,
+    kind: str = "clarification",
+    supersedes: str | None = None,
+    observed_at: str | None = None,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Generate one authenticated synthetic message and append its inference evidence.
+
+    The environment alone receives the realized hypothesis and channel seed. The returned
+    message, observation and belief are public; none confers consent or execution authority.
+    Repeated calls resume the stream from this stakeholder's retained channel messages.
+    The host must keep seed and channel identities fixed within an episode, authenticate
+    corrections, and isolate an untrusted policy from the environment's process memory.
+    Preference changes use the existing explicit preference_change event before this call.
+    An explicit observed_at binds a shared interaction clock and cannot precede this belief.
+    """
+    if not enabled_flag(enabled):
+        return None
+    source = _one(problem, CIRLProblem)
+    _integer(hidden_hypothesis, "hidden_hypothesis", high=len(source.belief.hypotheses) - 1)
+    _integer(seed, "seed", high=2**64 - 1)
+    choice(kind, "feedback kind", ("observation", "clarification", "feedback", "correction"))
+    _integer(
+        len(source.belief.history), "retained observations", 0, MAX_PREFERENCE_OBSERVATIONS - 1
+    )
+    if kind != "correction" and source.belief.probabilities[hidden_hypothesis] == 0:
+        raise ValueError("realized hypothesis must be in current preference support")
+    if kind == "correction":
+        bounded_text(supersedes, "supersedes")
+    elif supersedes is not None:
+        raise ValueError("only corrections may supersede an observation")
+    if observed_at is not None and parse_rfc3339_datetime(
+        observed_at, "observed_at"
+    ) < parse_rfc3339_datetime(source.belief.as_of, "belief as_of"):
+        raise ValueError("feedback observation must preserve chronological order")
+    envelope = {
+        "purpose": "constructed_preference_channel",
+        "problem": source.to_dict(),
+        "hidden_hypothesis": hidden_hypothesis,
+        "seed": seed,
+        "kind": kind,
+        "supersedes": supersedes,
+        "observed_at": observed_at,
+    }
+    before = canonical_json(source.to_dict())
+    accepted = authenticated(envelope, authenticate)
+    if canonical_json(problem.to_dict()) != before:
+        raise ValueError("feedback source changed during authentication")
+    if not accepted:
+        raise ValueError("independent channel authentication is required")
+    namespace = "feedback:" + input_digest(
+        {
+            "problem_id": source.problem_id,
+            "belief_id": source.belief.belief_id,
+            "scope": source.belief.scope,
+            "stakeholder": source.belief.stakeholder,
+        }
+    )
+    signal, event = _feedback_event(source, hidden_hypothesis, seed, kind, supersedes, namespace)
+    if observed_at is not None:
+        event = replace(event, observed_at=observed_at)
+    updated = update_preference_belief(
+        source.belief,
+        event,
+        as_of=event.observed_at,
+        authenticate=authenticate,
+        enabled=True,
+    )
+    assert updated is not None
+    if updated.probabilities[hidden_hypothesis] == 0:
+        raise ValueError("realized hypothesis must be in corrected preference support")
+    if canonical_json(problem.to_dict()) != before:
+        raise ValueError("feedback source changed during inference authentication")
+    return {"signal": signal, "observation": event, "belief": updated}
+
+
+def advance_assistance_feedback(
+    context: AssistanceContext,
+    channel: CIRLProblem,
+    *,
+    hidden_hypothesis: int,
+    seed: int,
+    kind: str = "clarification",
+    supersedes: str | None = None,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> AssistanceContext | None:
+    """Construct a public next context for a canonical game's synthetic transition callback.
+
+    The host calls this only after the game consumes its external runtime grant. This pure
+    environment adapter changes no external system and grants no authority itself. The host
+    authenticates the channel, legitimate message and outcome independently. Private seeds
+    and realized hypotheses must stay outside policy preparation and model input callbacks.
+    """
+    if not enabled_flag(enabled):
+        return None
+    from ._assistance_feedback import advance_feedback
+
+    return advance_feedback(
+        context,
+        channel,
+        hidden_hypothesis=hidden_hypothesis,
+        seed=seed,
+        kind=kind,
+        supersedes=supersedes,
+        authenticate=authenticate,
+    )
+
+
 def run_cirl_reference(
     problem: CIRLProblem,
     *,
@@ -264,15 +416,8 @@ def run_cirl_reference(
     _integer(candidate_count, "candidate_count", 1, min(3, len(original.option_ids)))
     if original.belief.probabilities[hidden_hypothesis] == 0:
         raise ValueError("realized hypothesis must be in prior support")
-    rng, current, turns = random.Random(seed), original, []
+    current, turns = original, []
     namespace = "cirl:" + input_digest({"problem_id": original.problem_id})
-    prior_messages = sum(
-        event.observation_id.startswith(namespace + ":message:")
-        for event in original.belief.history
-    )
-    # Resume the private channel stream without replaying earlier draws as fresh evidence.
-    for _ in range(prior_messages):
-        rng.random()
     budget = min(original.max_queries, MAX_PREFERENCE_OBSERVATIONS - len(original.belief.history))
     for turn in range(budget + 1):
         proposed = _plan(current, planner, mode, candidate_count, planner_seed)
@@ -281,30 +426,10 @@ def run_cirl_reference(
         turns.append({"belief": current.belief.to_dict(), "plan": proposed, "information": value})
         if turn == budget or value["net_gain"] <= value["decision_tolerance"]:
             break
-        signal = rng.choices(range(len(original.channel[0])), original.channel[hidden_hypothesis])[
-            0
-        ]
-        observed = parse_rfc3339_datetime(current.belief.as_of, "as_of")
-        try:
-            observed += timedelta(seconds=1)
-        except OverflowError:
-            pass  # Explicit event order remains valid at the maximum representable timestamp.
-        observed_at = observed.isoformat()
-        message_id, evidence_id = _message_ids(namespace, signal, current.belief)
-        event = PreferenceObservation(
-            message_id,
-            "clarification",
-            tuple(row[signal] for row in original.channel),
-            observed_at,
-            original.belief.stakeholder,
-            "constructed-conditionally-independent-channel-v1",
-            (
-                EvidenceReference(
-                    evidence_id,
-                    EvidenceSourceKind.EXTERNAL_RECORD,
-                ),
-            ),
+        _, event = _feedback_event(
+            current, hidden_hypothesis, seed, "clarification", None, namespace
         )
+        observed_at = event.observed_at
         envelope = {
             "belief": current.belief.to_dict(),
             "observation": event.to_dict(),

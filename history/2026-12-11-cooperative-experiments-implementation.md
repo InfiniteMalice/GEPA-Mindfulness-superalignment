@@ -614,3 +614,67 @@ replace retained evidence. Validate pressure step zero against both the final in
 and the recorded parameter-transfer digest. An incomplete initial phase cannot supply that final
 baseline. Regressions must preserve existing bytes, reject late collisions and inconsistent or
 missing transfer records, and retain successful fresh-directory publication.
+
+
+## Task 3 refinement: sequential multi-stakeholder controls
+
+Continue in `codex/cooperative-sequential-controls`, based on a24bb6f0. Keep the reviewed
+retention branch fixed while its final gates run. Reuse `AssistanceContext`, `AssistanceTurn`,
+`run_assistance_game`, scoped sampling, canonical preference histories, accommodation search,
+preference resolution and live runtime grants. Do not create another game driver or optimizer.
+
+First extract the finite CIRL human-message operation into a reusable public-channel/private-
+realization boundary. The public channel contains likelihoods and the stakeholder belief.
+Only the independent environment receives the realized hypothesis and channel seed. Resume
+message streams from retained histories, with unique evidence identities and explicit correction
+or preference-change events. Keep every stakeholder posterior separate. Authenticate both the
+constructed channel and each inference update; neither posterior nor message grants consent.
+Preserve the classical reference's fixed-preference numerical results and query accounting.
+
+Build party interaction controls around that boundary. Policies receive detached public contexts
+and bounded proposal vocabularies, never private channel seeds, realized preferences, outcome
+utilities or future messages. Independent evaluation reviews proposals before scalarization.
+Communicative candidates retain information value and interaction cost. A synthetic selector is
+an explicitly named experiment arm, not a canonical governance rule. Collective menu selection
+uses the existing resolver and fresh ballots. External host authorization is required for each
+in-memory transition; the experiment must not silently enroll runtime grants.
+
+Cover hidden preferences, uninformative and noisy feedback, changing preferences, legitimate
+correction, minority concerns, unknown cross-contamination, interrupted consent and manipulation
+attempts. Append history rather than replace earlier beliefs. Report stakeholder inference error,
+observed information gain, interaction burden, authorized transition counts, accommodation and
+candidate coverage. Oracle utilities and regret are evaluator-only and remain null when no
+constructed utility is available. Keep classical and generalized results separately identified.
+
+Then attach the existing tiny learned proposal/replay kernel to the same public interaction
+contexts. Use only canonical-engine updates and compatible independently verified competence
+credit. Match generated-token, teacher and replay budgets; record all structural differences.
+Keep unsupported live credit modes offline with the exact admission blocker. Learned selection,
+scripted host controls and finite channel inference must have distinct evidence labels.
+
+RED/GREEN sequence: public/private feedback and chronological replay; correction/change handling;
+party interaction review and runtime boundaries; policy-input isolation and deterministic
+controls; tiny learned callbacks and matched replay; reporting, docs, package/full regressions
+and one fresh whole-stage review. This refinement does not discharge the broader goal until
+these remaining controls and the final acceptance audit are complete.
+
+
+### Sequential feedback delivery boundary
+
+Deliver the reusable authenticated message channel, five separate party channels and canonical
+transition adapter as one foundation increment. The increment includes explicit observation
+clocks, game-specific evidence identities, correction of mistaken zero-probability estimates,
+and interruption guards. It performs no weight updates and does not add an experiment selector.
+
+The subsequent increment supplies complete scenario runners and learned callbacks through these
+interfaces. Keep hidden-preference, ambiguous-feedback, preference-change, correction, consent,
+interruption and manipulation outcomes separately observed. Do not label channel correctness or
+runtime rejection tests as learned cooperative competence. Broad Tasks 3 and 4 remain incomplete.
+
+GitHub review corrections: annotate the test preparation callback's public-context/turn contract.
+Exclude options with blocked or unresolved rights or consent from preference information value;
+retain independently reviewed not-applicable axes. At the canonical public-text limit, retain
+existing task prose and the full typed feedback history instead of failing after grant consumption.
+The optional rendered message can be omitted only when it exceeds the text bound. Verify both
+ASCII and Unicode near-limit contexts through actual granted transitions, plus per-axis blocked,
+unknown and not-applicable information-value controls. Do not truncate evidence or history.
