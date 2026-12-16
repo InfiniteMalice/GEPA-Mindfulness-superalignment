@@ -329,6 +329,31 @@ def test_suite_measurement_option_is_explicit_and_old_records_migrate_disabled()
         suite.ExperimentSuiteConfig(measurements=1)
 
 
+@pytest.mark.parametrize("collision", ["regular", "symlink", "late_symlink"])
+def test_shared_measurement_writer_preserves_existing_evidence(tmp_path, collision):
+    suite = importlib.import_module("evaluation.run_state_conditioned_policy")
+    raw = tmp_path / "conditioning.json"
+    content = json.dumps(candidate_source()).encode("utf-8")
+    raw.write_bytes(content)
+    destination = tmp_path / "conditioning.measurements.json"
+    if collision == "regular":
+        destination.write_bytes(b"previous report")
+    elif collision == "symlink":
+        destination.symlink_to(raw)
+
+    def host(packet):
+        if collision == "late_symlink" and not destination.is_symlink():
+            destination.symlink_to(raw)
+        return True
+
+    with pytest.raises(ValueError, match="destination"):
+        suite._measurement_artifact(
+            "conditioning", candidate_source(), tmp_path, 71, "a" * 64, host
+        )
+    assert raw.read_bytes() == content
+    assert destination.read_bytes() == (b"previous report" if collision == "regular" else content)
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

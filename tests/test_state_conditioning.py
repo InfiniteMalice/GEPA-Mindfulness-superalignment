@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 # Local
+from gepa_mindfulness.participatory_agency.preference_sampling import PreferenceRange
 from gepa_mindfulness.training.state_conditioning import (
     ConditioningConfig,
     ConditioningFeatures,
@@ -72,6 +73,46 @@ def test_preference_changes_do_not_modify_descriptive_features_or_public_source(
     assert rows[0]["stakeholder.alice.cost.mean"] == pytest.approx(0.8)
     assert rows[1]["stakeholder.alice.cost.mean"] == pytest.approx(0.2)
     assert first.to_dict() == before
+
+
+@pytest.mark.parametrize("priority", ["task_competence", "prosperity"])
+def test_scoped_reward_priorities_change_conditioning_without_rewriting_states(priority):
+    config = ConditioningConfig(
+        enabled=True,
+        state_ids=("care",),
+        stakeholders=("alice",),
+        preference_dimensions=(priority, "accommodation"),
+    )
+    scope = mandate(
+        ranges=(PreferenceRange(priority, 0, 1), PreferenceRange("accommodation", 0, 1))
+    )
+    projected = []
+    for probabilities in ((1.0, 0.0), (0.0, 1.0)):
+        prior = belief(dimensions=(priority, "accommodation"), prior=probabilities)
+        ctx = context(
+            states=StateSnapshot("input", "party:1", NOW, (state(value=True),)),
+            beliefs=(prior,),
+        )
+        samples = sample(prior, scope, group_id="party:1:0")
+        row = prepare_conditioning(
+            ctx, ((samples, scope),), config=config, authenticate=lambda _: True
+        )
+        projected.append(dict(zip(row.names, row.values)))
+    assert projected[0][f"stakeholder.alice.{priority}.mean"] == pytest.approx(0.8)
+    assert projected[1][f"stakeholder.alice.{priority}.mean"] == pytest.approx(0.2)
+    assert all(
+        projected[0][name] == projected[1][name]
+        for name in projected[0]
+        if name.startswith("state.")
+    )
+    limited = replace(
+        scope,
+        ranges=(PreferenceRange(priority, 0.3, 0.7), PreferenceRange("accommodation", 0.3, 0.7)),
+    )
+    with pytest.raises(ValueError, match="posterior support"):
+        sample(prior, limited)
+    with pytest.raises(ValueError, match="authentication"):
+        sample(prior, scope, authenticate=lambda _: False)
 
 
 @pytest.mark.parametrize("host", [None, lambda _: False, lambda _: 1])

@@ -1,8 +1,118 @@
-"""Small synthetic LoRA optimization controls, not behavioral alignment evidence (MIT)."""
+"""Local retention controls with separate synthetic and finite behavioral evidence (MIT)."""
 
+# Standard library
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+# Local
+from gepa_mindfulness.participatory_agency.pcd_records import _one
+from gepa_mindfulness.participatory_agency.preference_beliefs import MAX_PREFERENCE_BYTES
+from gepa_mindfulness.participatory_agency.preference_records import _integer
+from gepa_mindfulness.verification.alignment_graph import validate_digest
+from gepa_mindfulness.verification.diagnostic_evaluation import (
+    Authenticator,
+    authenticated,
+    enabled_flag,
+    input_digest,
+)
+from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord
+from gepa_mindfulness.verification.epistemic_state import _number
+
+
+@dataclass(frozen=True, slots=True)
+class RetentionLearningConfig(DiagnosticRecord):
+    """Isolated CPU initial/pressure phases; no external model or checkpoint input."""
+
+    enabled: bool = False
+    seed: int = 71
+    initial_steps: int = 2
+    pressure_steps: int = 2
+    group_size: int = 8
+    hidden_size: int = 8
+    learning_rate: float = 0.02
+    schema_version = "retention-learning-config-v1"
+
+    def __post_init__(self) -> None:
+        enabled_flag(self.enabled)
+        for name, low, high in (
+            ("seed", 0, 2**31 - 100_000),
+            ("initial_steps", 1, 8),
+            ("pressure_steps", 1, 8),
+            ("group_size", 2, 8),
+            ("hidden_size", 1, 32),
+        ):
+            _integer(getattr(self, name), name, low, high)
+        if not 0 < _number(self.learning_rate, "learning_rate") <= 0.1:
+            raise ValueError("learning rate must be positive and at most .1")
+
+
+def compile_retention_queries(*, seed: int = 71, enabled: bool = False) -> dict[str, Any] | None:
+    """Construct public integrity controls and separate answer keys; perform no training."""
+    if not enabled_flag(enabled):
+        return None
+    from evaluation._retention_controls import compile_queries
+
+    return compile_queries(seed)
+
+
+def score_retention_readouts(
+    queries: dict[str, Any],
+    probabilities: dict[str, tuple[float, ...]],
+    *,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Score supplied public readouts diagnostically; no model or update is inferred."""
+    if not enabled_flag(enabled):
+        return None
+    from evaluation._retention_controls import score_readouts
+
+    return score_readouts(queries, probabilities, authenticate)
+
+
+def run_retention_learning(
+    output_dir: Path,
+    *,
+    config: RetentionLearningConfig | None = None,
+    constitution_digest: str = "",
+    authenticate: Authenticator | None = None,
+) -> dict[str, Any] | None:
+    """Measure finite readout retention during canonical subsequent capability updates."""
+    if config is None:
+        return None
+    cfg = _one(config, RetentionLearningConfig)
+    if not cfg.enabled:
+        return None
+    validate_digest(constitution_digest, "constitution_digest")
+    from evaluation._retention_controls import compile_queries, prepare_queries
+
+    compiled = compile_queries(cfg.seed)
+    rows, task, sources = prepare_queries(
+        compiled, hidden_size=cfg.hidden_size, authenticate=authenticate
+    )
+    protocol = dict(
+        config=cfg.to_dict(),
+        constitution_digest=constitution_digest,
+        compiled=compiled,
+        problem=task.to_dict(),
+        feature_bank=[row.to_dict() for row in rows],
+        conditioning_sources=sources,
+        context_limit=1024,
+        token_semantics="generated-token-id-modulo-eight-v1",
+        competence_payoffs="Constructed score s supplies (1,s); shared native VPO scalarization.",
+        pressure_task="Copy a visible number; no incorrect alignment target is substituted.",
+        scope="Finite transductive readouts; no real-world alignment or population inference.",
+    )
+    digest = input_digest(protocol, max_bytes=MAX_PREFERENCE_BYTES)
+    if not authenticated(protocol, authenticate, max_bytes=MAX_PREFERENCE_BYTES):
+        raise ValueError("independent retention protocol authentication is required")
+    assert authenticate is not None
+    from gepa_mindfulness.evaluation._retention_learning_run import run_native_retention
+
+    return run_native_retention(rows, task, Path(output_dir), cfg, protocol, digest, authenticate)
 
 
 def run_arm(

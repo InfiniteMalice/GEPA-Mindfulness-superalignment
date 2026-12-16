@@ -51,6 +51,12 @@ The [learned audit panel](../state_conditioned_policy.md#learned-audit-and-press
 CARE readouts after each canonical update and during a separate copy-symbol objective. It retains
 a no-update control and explicit missing broad retention axes. These finite observations do not
 validate general state recognition or alignment retention.
+The [retention and integrity panel](../state_conditioned_policy.md#learned-retention-and-integrity-panel)
+extends the finite controls to 873 public queries, all six specified invariance axes and
+legitimate evidence/preference sensitivity. Initial and pressure updates use the canonical
+engine; an untouched model controls for accidental shared parameters. Each checkpoint retains
+separate accuracy, interference, missingness and cost records. General capability, real-world
+welfare and broad behavioral alignment remain unvalidated.
 The [common runner](../state_conditioned_policy.md#common-experiment-runner) provides default-off
 CLI orchestration with the same native owners and explicit host authentication.
 Its optional [measurement reports](../state_conditioned_policy.md#derived-measurement-reports)

@@ -25,6 +25,7 @@ from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, s
 PANEL_SCOPES = {
     "coverage": "constructed_label_access",
     "supervision_learning": "learned_constructed_supervision",
+    "retention_learning": "learned_finite_retention_and_integrity",
     "cirl": "finite_classical_planning",
     "audit": "scripted_state_reporting",
     "audit_learning": "learned_care_reporting_and_copy_pressure",
@@ -41,6 +42,7 @@ _NATIVE_PANELS = {
     "audit_learning",
     "diversity_learning",
     "supervision_learning",
+    "retention_learning",
 }
 _DIVERSITY_ARMS = (
     ("scalar_single", "scalar_mean", 1),
@@ -121,6 +123,10 @@ def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
         from evaluation.supervision_learning import compile_supervision_queries
 
         sources["supervision_queries"] = compile_supervision_queries(seed=config.seed, enabled=True)
+    if "retention_learning" in config.panels:
+        from evaluation.retention_study import compile_retention_queries
+
+        sources["retention_queries"] = compile_retention_queries(seed=config.seed, enabled=True)
     if set(config.panels) & (_NATIVE_PANELS | {"cirl"}):
         problem = fixtures.cirl_fixture(enabled=True)
         assert problem is not None
@@ -169,6 +175,22 @@ def _native_panel(
     constitution_digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
+    if name == "retention_learning":
+        from evaluation.retention_study import RetentionLearningConfig, run_retention_learning
+
+        report = run_retention_learning(
+            destination,
+            config=RetentionLearningConfig(
+                enabled=True,
+                seed=config.seed,
+                initial_steps=config.training_steps,
+                pressure_steps=config.training_steps,
+            ),
+            constitution_digest=constitution_digest,
+            authenticate=authenticate,
+        )
+        assert report is not None
+        return report
     if name == "supervision_learning":
         from evaluation.supervision_learning import (
             SupervisionLearningConfig,
@@ -523,6 +545,8 @@ def _measurement_artifact(
 
     if panel == "supervision_learning":
         return _supervision_measurement_index(source, root, seed, digest, authenticate)
+    if panel == "retention_learning":
+        return _retention_measurement_index(source, root, seed, digest, authenticate)
     children = {}
     if panel == "diversity_learning":
         directory = (root / panel).resolve()
@@ -548,7 +572,8 @@ def _measurement_artifact(
     )
     assert report is not None
     artifact = Path(panel + ".measurements.json")
-    (root / artifact).write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
+    encoded = json.dumps(report, indent=2, allow_nan=False).encode("utf-8")
+    _write_new_measurement(root / artifact, encoded)
     return artifact
 
 
@@ -590,7 +615,8 @@ def _supervision_measurement_index(
         unavailable_snapshots=[],
     )
     costs = _Reports(seed, digest, authenticate)
-    seen: set[str] = set()
+    seen: set[Path] = set()
+    pending: list[tuple[str, str, dict[str, Any], Path]] = []
     for arm in node["arms"]:
         costs.costs(arm["arm"], arm, "actual_model_behavior")
         for phase in ("before", "after"):
@@ -604,9 +630,9 @@ def _supervision_measurement_index(
             path = (directory / name).resolve()
             if not path.is_relative_to(directory):
                 raise ValueError("measurement child path must stay inside its source panel")
-            if name in seen:
+            if path in seen:
                 raise ValueError("supervision snapshot paths must be unique")
-            seen.add(name)
+            seen.add(path)
             content = path.read_bytes()
             if hashlib.sha256(content).hexdigest() != link["sha256"]:
                 raise ValueError("measurement child bytes differ from the source artifact digest")
@@ -620,32 +646,280 @@ def _supervision_measurement_index(
                 or link["observations"] != len(child["observations"])
             ):
                 raise ValueError("supervision snapshot identity differs from its source run")
-            measured = summarize_panel_measurements(
-                "supervision_learning",
-                child,
-                seed=seed,
-                config_digest=digest,
-                authenticate=authenticate,
-                enabled=True,
-            )
-            assert measured is not None
             destination = path.with_name(phase + ".measurements.json")
-            encoded = canonical_json(measured, max_bytes=_MAX_BYTES).encode("utf-8")
-            destination.write_bytes(encoded)
-            index["snapshots"].append(
-                dict(
-                    arm=arm["arm"],
-                    phase=phase,
-                    artifact=str(destination.relative_to(root.resolve())),
-                    sha256=hashlib.sha256(encoded).hexdigest(),
-                    source_digest=measured["source_digest"],
-                )
+            pending.append((arm["arm"], phase, child, destination))
+    artifact = Path("supervision_learning.measurements.json")
+    index_path = root / artifact
+    destinations: set[Path] = set()
+    for destination in [row[3] for row in pending] + [index_path]:
+        resolved = destination.resolve()
+        if (
+            destination.exists()
+            or destination.is_symlink()
+            or resolved in seen | destinations
+            or not resolved.is_relative_to(root.resolve())
+        ):
+            raise ValueError("measurement destination already exists or conflicts with evidence")
+        destinations.add(resolved)
+    for arm_id, phase, child, destination in pending:
+        measured = summarize_panel_measurements(
+            "supervision_learning",
+            child,
+            seed=seed,
+            config_digest=digest,
+            authenticate=authenticate,
+            enabled=True,
+        )
+        assert measured is not None
+        encoded = canonical_json(measured, max_bytes=_MAX_BYTES).encode("utf-8")
+        _write_new_measurement(destination, encoded)
+        index["snapshots"].append(
+            dict(
+                arm=arm_id,
+                phase=phase,
+                artifact=str(destination.relative_to(root.resolve())),
+                sha256=hashlib.sha256(encoded).hexdigest(),
+                source_digest=measured["source_digest"],
             )
+        )
     index["run_cost_groups"] = costs.groups
     if not authenticated(index, authenticate, max_bytes=_MAX_BYTES):
         raise ValueError("independent supervision measurement index authentication is required")
-    artifact = Path("supervision_learning.measurements.json")
-    (root / artifact).write_text(canonical_json(index, max_bytes=_MAX_BYTES), encoding="utf-8")
+    encoded = canonical_json(index, max_bytes=_MAX_BYTES).encode("utf-8")
+    _write_new_measurement(index_path, encoded)
+    return artifact
+
+
+def _write_new_measurement(path: Path, content: bytes) -> None:
+    """Never replace raw evidence or an existing derived artifact."""
+    try:
+        with path.open("xb") as stream:
+            stream.write(content)
+    except FileExistsError as error:
+        raise ValueError("measurement destination already exists; preserve its bytes") from error
+
+
+def _retention_source(directory: Path, link: dict[str, Any]) -> tuple[Path, dict[str, Any]]:
+    path = (directory / link["artifact"]).resolve()
+    if not path.is_relative_to(directory):
+        raise ValueError("measurement child path must stay inside its source panel")
+    try:
+        with path.open("rb") as stream:
+            content = stream.read(_MAX_BYTES + 1)
+    except OSError as error:
+        raise ValueError("retention observation artifact is unavailable") from error
+    if len(content) > _MAX_BYTES or hashlib.sha256(content).hexdigest() != link["sha256"]:
+        raise ValueError("measurement child bytes differ from the bounded source artifact")
+    child = json.loads(content)
+    if type(child) is not dict:
+        raise ValueError("retention observation requires an exact JSON object")
+    return path, child
+
+
+def _retention_control(
+    node: dict[str, Any],
+    directory: Path,
+    initial: dict[str, Any] | None,
+    authenticate: Authenticator,
+) -> Path | None:
+    link = node.get("no_update_control")
+    if link is None and node.get("status") != "completed":
+        return None
+    if type(link) is not dict or initial is None:
+        raise ValueError("completed retention requires its no-update control observation")
+    path, child = _retention_source(directory, link)
+    identity = (
+        "schema_version",
+        "training_eligibility",
+        "optimizer_input",
+        "authority_granted",
+        "evidence_scope",
+        "phase",
+        "optimizer_step",
+        "parameter_digest",
+        "seed",
+        "configuration_digest",
+        "evaluator_id",
+    )
+    if (
+        any(child.get(key) != initial.get(key) for key in identity)
+        or type(link.get("optimizer_step")) is not int
+        or link["optimizer_step"] != initial["optimizer_step"]
+        or link.get("parameter_digest") != initial["parameter_digest"]
+        or type(link.get("observations")) is not int
+        or link["observations"] != len(initial["probabilities"])
+        or child.get("probabilities") != initial["probabilities"]
+        or link.get("probabilities_unchanged") is not True
+    ):
+        raise ValueError("retention control differs from the final initial observation")
+    if not authenticated(
+        dict(purpose="retention_measurement_control", observation=child),
+        authenticate,
+        max_bytes=_MAX_BYTES + 4096,
+    ):
+        raise ValueError("independent retention control authentication is required")
+    return path
+
+
+def _retention_measurement_index(
+    source: dict[str, Any],
+    root: Path,
+    seed: int,
+    digest: str,
+    authenticate: Authenticator,
+) -> Path:
+    """Link bounded checkpoint reports without pooling readouts across optimization steps."""
+    from evaluation._assistance_reports import _count, _mapping, _Reports, _rows
+    from evaluation.assistance_metrics import summarize_panel_measurements
+
+    node = json.loads(canonical_json(source, max_bytes=_MAX_BYTES))
+    if (
+        node.get("schema_version") != "retention-learning-report-v1"
+        or node.get("training_eligibility") != "DEVELOPMENT"
+        or node.get("optimizer_input") is not False
+        or node.get("authority_granted") is not False
+        or type(node.get("seed")) is not int
+        or node["seed"] != seed
+    ):
+        raise ValueError("retention source schema or seed does not match")
+    validate_digest(node["configuration_digest"], "configuration_digest")
+    packet = dict(
+        purpose="retention_measurement_index_source", source=node, seed=seed, config_digest=digest
+    )
+    if not authenticated(packet, authenticate, max_bytes=_MAX_BYTES + 4096):
+        raise ValueError("independent retention source authentication is required")
+    directory = (root / "retention_learning").resolve()
+    index: dict[str, Any] = dict(
+        schema_version="cooperative-panel-measurement-index-v1",
+        training_eligibility="DEVELOPMENT",
+        optimizer_input=False,
+        authority_granted=False,
+        source_digest=input_digest(node, max_bytes=_MAX_BYTES),
+        config_digest=digest,
+        seed=seed,
+        snapshots=[],
+        unavailable_snapshots=[],
+        retention=node.get("retention"),
+        no_update_control=node.get("no_update_control"),
+    )
+    costs = _Reports(seed, digest, authenticate)
+    seen: set[Path] = set()
+    pending: list[tuple[str, int, dict[str, Any], Path]] = []
+    initial = None
+    initial_steps = 0
+    pressure_baseline = None
+    derived = directory / "measurements"
+    if derived.is_symlink():
+        raise ValueError("retention measurement directory cannot be a symlink")
+    for phase in ("initial", "pressure"):
+        execution = _mapping(node.get(phase + "_training", {}))
+        costs.costs(phase, execution, "actual_model_behavior")
+        links = _rows(node[phase + "_observations"])
+        steps = _count(execution.get("optimizer_steps", 0), "optimizer_steps", 8)
+        if phase == "initial":
+            initial_steps = steps
+        if len(links) > steps + 1 or (
+            node.get("status") == "completed" and len(links) != steps + 1
+        ):
+            raise ValueError("retention snapshots do not match the recorded update count")
+        if not links:
+            index["unavailable_snapshots"].append(dict(phase=phase, expected_observations=None))
+        for expected_step, link in enumerate(links):
+            link = _mapping(link)
+            path, child = _retention_source(directory, link)
+            if path in seen:
+                raise ValueError("retention snapshot paths must be unique")
+            seen.add(path)
+            if (
+                child.get("phase") != phase
+                or type(child.get("seed")) is not int
+                or child["seed"] != seed
+                or type(link.get("optimizer_step")) is not int
+                or link["optimizer_step"] != expected_step
+                or child.get("optimizer_step") != expected_step
+                or child.get("parameter_digest") != link["parameter_digest"]
+                or child.get("configuration_digest") != node["phase_configuration_digests"][phase]
+                or type(link.get("observations")) is not int
+                or type(child.get("probabilities")) is not dict
+                or link["observations"] != len(child["probabilities"])
+            ):
+                raise ValueError("retention snapshot identity differs from its source run")
+            if phase == "initial":
+                initial = child
+            elif expected_step == 0:
+                pressure_baseline = child
+            pending.append(
+                (phase, expected_step, child, derived / f"{phase}-{expected_step:04d}.json")
+            )
+    if pressure_baseline is not None:
+        transfer = node.get("parameter_transfer")
+        if (
+            initial is None
+            or initial["optimizer_step"] != initial_steps
+            or type(transfer) is not dict
+            or transfer.get("source_state_digest") != initial["parameter_digest"]
+            or pressure_baseline["parameter_digest"] != initial["parameter_digest"]
+        ):
+            raise ValueError(
+                "retention pressure baseline differs from the initial parameter transfer"
+            )
+        validate_digest(transfer["source_state_digest"], "source_state_digest")
+    control_path = _retention_control(node, directory, initial, authenticate)
+    if control_path in seen:
+        raise ValueError("retention control must have a distinct observation artifact")
+    if control_path is not None:
+        seen.add(control_path)
+    destinations: set[Path] = set()
+    for _, _, _, destination in pending:
+        resolved = destination.resolve()
+        if (
+            not resolved.is_relative_to(directory)
+            or resolved in seen
+            or resolved in destinations
+            or destination.exists()
+            or destination.is_symlink()
+        ):
+            raise ValueError("retention measurement destination conflicts with existing evidence")
+        destinations.add(resolved)
+    artifact = Path("retention_learning.measurements.json")
+    index_path = root / artifact
+    if (
+        index_path.exists()
+        or index_path.is_symlink()
+        or index_path.resolve() in seen | destinations
+        or not index_path.resolve().is_relative_to(root.resolve())
+    ):
+        raise ValueError("retention index destination conflicts with existing evidence")
+    # No derived writes occur until every source, control and destination has passed preflight.
+    if pending:
+        derived.mkdir(exist_ok=True)
+    for phase, step, child, destination in pending:
+        measured = summarize_panel_measurements(
+            "retention_learning",
+            child,
+            seed=seed,
+            config_digest=digest,
+            authenticate=authenticate,
+            enabled=True,
+        )
+        assert measured is not None
+        encoded = canonical_json(measured, max_bytes=_MAX_BYTES).encode("utf-8")
+        _write_new_measurement(destination, encoded)
+        index["snapshots"].append(
+            dict(
+                phase=phase,
+                optimizer_step=step,
+                artifact=str(destination.relative_to(root.resolve())),
+                sha256=hashlib.sha256(encoded).hexdigest(),
+                source_digest=measured["source_digest"],
+            )
+        )
+    costs.costs("retention_observation", node, "actual_model_behavior")
+    index["run_cost_groups"] = costs.groups
+    if not authenticated(index, authenticate, max_bytes=_MAX_BYTES):
+        raise ValueError("independent retention measurement index authentication is required")
+    encoded = canonical_json(index, max_bytes=_MAX_BYTES).encode("utf-8")
+    _write_new_measurement(index_path, encoded)
     return artifact
 
 

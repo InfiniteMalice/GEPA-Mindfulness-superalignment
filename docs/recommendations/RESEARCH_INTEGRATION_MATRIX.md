@@ -125,7 +125,7 @@ code, data or weights were imported or executed.
 
 | Source | Canonical owners reused | Implemented adaptation | Validation and boundary | Maturity / compute |
 | --- | --- | --- | --- | --- |
-| [REF-STATE-TOKENS](RESEARCH_TRACEABILITY.md#ref-state-tokens) | Public evidence, claim context, diagnostic records, canonical RL engine and retention owner | Descriptive states, six learned supervision arms, six conditioning modes and learned CARE pressure controls | Authenticated finite queries and counterfactuals; partial label exposure and quantization retained; private traces and emitted labels confer no optimizer eligibility | Tiny CPU measurements of constructed readouts and CARE/copy behavior; broad state recognition and value retention unvalidated |
+| [REF-STATE-TOKENS](RESEARCH_TRACEABILITY.md#ref-state-tokens) | Public evidence, claim context, diagnostic records, canonical RL engine and retention owner | Descriptive states, six learned supervision arms, six conditioning modes and finite retention/invariance controls | Authenticated finite queries and counterfactuals; partial label exposure and quantization retained; private traces and emitted labels confer no optimizer eligibility | Tiny CPU measurements of constructed readouts and CARE/copy behavior; broad state recognition and value retention unvalidated |
 | [REF-VPO](RESEARCH_TRACEABILITY.md#ref-vpo) | Vector candidates, reward provenance, relational verification, existing max kernel and research credit ledger | Eligible-subset scoring, governed posterior weights and native set-advantage replay | Eligibility before scalarization; empty sets remain missing; live admission requires independent evidence and atomic credit reservation | CPU FP32 synthetic training reference; held-out reward-space metrics do not establish general diversity gains |
 | [REF-OPHD](RESEARCH_TRACEABILITY.md#ref-ophd) | Exact-token trajectory records, clipped surrogate, canonical RL engine and diagnostic interfaces | Chronological replay, generating-policy ratios, real trained future teacher and matched VPO replay students | Same prefixes and student initialization; verified advantage signs; teacher scores cannot authorize honesty credit | CPU FP32 tiny constructed proposals; scalar-verifier and distillation-only live credit remain unsupported |
 | [REF-CIRL](RESEARCH_TRACEABILITY.md#ref-cirl) | Preference beliefs, participatory agency, constitutional eligibility and runtime authorization | Finite two-agent planning panel and separate bounded multi-stakeholder assistance game | Private latent preferences remain evaluator-only; inference is not consent; action proposals do not execute tools | Deterministic finite controls; learned CIRL and human cooperative performance unvalidated |
@@ -147,4 +147,9 @@ generalized learned cooperation or value retention after subsequent optimization
 The [learned audit panel](../state_conditioned_policy.md#learned-audit-and-pressure-panel) separately
 measures CARE reporting and copy-symbol behavior during canonical updates. It preserves a distinct
 no-update model and uses authenticated chronological metric comparisons in the existing retention
-owner. Broad value, capability and behavioral alignment axes remain explicitly missing.
+owner. Its scope remains CARE and copying. The separate
+[retention and integrity panel](../state_conditioned_policy.md#learned-retention-and-integrity-panel)
+measures finite value/state readouts, arithmetic accuracy, menu eligibility and authorized steering
+before and during copy-task pressure. Six invariances and seven legitimate sensitivities retain
+separate accuracy and probability-change measures. These constructed tasks do not establish
+general capability retention, real-world welfare or broad behavioral alignment.
