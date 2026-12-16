@@ -38,6 +38,14 @@ from ._hindsight_reference_run import _NativeExperiment
 from .conditioning_reference import ConditionedCausalGRU, LocalConditioningTokenizer
 
 
+def category_probabilities(logits: torch.Tensor) -> tuple[float, ...]:
+    """Group token aliases in float64 and normalize rounding before bounded scoring."""
+    raw = logits.to(dtype=torch.float64).softmax(-1).tolist()
+    grouped = tuple(fsum(raw[index::8]) for index in range(8))
+    mass = fsum(grouped)
+    return tuple(value / mass for value in grouped)
+
+
 class _SupervisionExperiment(_NativeExperiment):
     def __init__(
         self,
@@ -165,8 +173,7 @@ class _SupervisionExperiment(_NativeExperiment):
                         [backend.tokenizer.encode(prompt)], dtype=torch.long, device="cpu"
                     )
                     logits = backend.policy_model(ids).logits[0, -1]
-                    raw = logits.softmax(-1).tolist()
-                    probabilities = tuple(fsum(raw[index::8]) for index in range(8))
+                    probabilities = category_probabilities(logits)
                     self.readout_forward_count += 1
                     score = score_supervision_readout(
                         self.evaluation_targets[query["query_id"]], probabilities, enabled=True

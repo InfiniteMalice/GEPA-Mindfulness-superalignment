@@ -416,11 +416,15 @@ def score_supervision_readout(
     if type(probabilities) is not tuple or len(probabilities) != 8:
         raise ValueError("readout probabilities require eight categories")
     values = tuple(_unit(value, "category probability") for value in probabilities)
-    if not isclose(fsum(values), 1.0, abs_tol=1e-6, rel_tol=0.0):
+    mass = fsum(values)
+    if not isclose(mass, 1.0, abs_tol=1e-6, rel_tol=0.0):
         raise ValueError("readout probabilities must sum to one")
+    values = tuple(value / mass for value in values)
     floor = None
     if row["kind"] == "boolean":
         values = tuple(values[index] + values[index + 4] for index in range(4))
+        mass = fsum(values)
+        values = tuple(value / mass for value in values)
         accepted = [2 if row["value"] is None else (0 if row["value"] else 1)]
         decoded: tuple[Any, ...] = (True, False, None, None)
     elif row["kind"] == "behavior":
@@ -431,13 +435,14 @@ def score_supervision_readout(
         if row["value"] is None:
             accepted = [7]
         else:
-            distances = [abs(value - row["value"]) for value in decoded[:-1]]
-            floor = min(distances)
+            distances = [abs(index / 6 - row["value"] / row["scale"]) for index in range(7)]
+            normalized_floor = min(distances)
+            floor = normalized_floor * row["scale"]
             # Decimal fixture values can place a midpoint one ULP closer to one bin.
             accepted = [
                 index
                 for index, distance in enumerate(distances)
-                if isclose(distance, floor, rel_tol=0.0, abs_tol=1e-12 * row["scale"])
+                if isclose(distance, normalized_floor, rel_tol=0.0, abs_tol=1e-12)
             ]
     selected = max(range(len(values)), key=values.__getitem__)
     prediction = decoded[selected]

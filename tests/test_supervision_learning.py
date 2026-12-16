@@ -3,6 +3,7 @@
 # Standard library
 import importlib
 import json
+from math import fsum
 
 # Third-party
 import pytest
@@ -122,6 +123,51 @@ def test_numeric_midpoint_keeps_both_equally_close_categories():
     result = api().score_supervision_readout(target, (0, 0.5, 0.5, 0, 0, 0, 0, 0), enabled=True)
     assert result["brier"] == 0
     assert result["accuracy"] == 1
+
+
+@pytest.mark.parametrize("mass", [0.9999995, 1.0000005])
+def test_accepted_readout_mass_is_normalized_before_boolean_scoring(mass):
+    probabilities = (0.5, 0, 0, 0, mass - 0.5, 0, 0, 0)
+    result = api().score_supervision_readout(
+        {"kind": "boolean", "value": True}, probabilities, enabled=True
+    )
+    assert result["confidence"] == 1 and result["brier"] == 0
+    with pytest.raises(ValueError, match="sum to one"):
+        api().score_supervision_readout(
+            {"kind": "boolean", "value": True}, (0.5, 0, 0, 0, 0.500002, 0, 0, 0), enabled=True
+        )
+
+
+def test_subnormal_numeric_scale_cannot_turn_an_incorrect_bin_into_exact_zero():
+    target = {"kind": "numeric", "value": 0, "scale": 5e-324}
+    result = api().score_supervision_readout(target, (0, 1, 0, 0, 0, 0, 0, 0), enabled=True)
+    assert result["accuracy"] == 0 and result["brier"] == 2
+    assert result["absolute_error"] == 0 and result["quantization_floor"] == 0
+
+
+def test_native_readout_handles_concentrated_logits_from_the_supported_reference():
+    import torch
+
+    from tests.test_conditioning_reference import reference
+
+    native = importlib.import_module("gepa_mindfulness.evaluation._supervision_learning_run")
+    bundle = reference()
+    model = bundle.model
+    with torch.no_grad():
+        model.lm_head.weight.zero_()
+        model.lm_head.bias.fill_(-100)
+        model.lm_head.bias[0] = 0
+        model.lm_head.bias[8] = -20
+        ids = torch.tensor([bundle.tokenizer.encode(bundle.tokenizer.prompts[0])])
+        logits = model(ids).logits[0, -1]
+        assert float(logits[0] - logits[8]) == 20
+        assert fsum(logits.softmax(-1).tolist()[0::8]) > 1
+        probabilities = native.category_probabilities(logits)
+    assert len(probabilities) == 8 and all(0 <= value <= 1 for value in probabilities)
+    result = api().score_supervision_readout(
+        {"kind": "boolean", "value": True}, probabilities, enabled=True
+    )
+    assert 0 <= result["confidence"] <= 1
 
 
 @pytest.mark.parametrize(

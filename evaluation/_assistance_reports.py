@@ -366,9 +366,6 @@ class _Reports:
                     "eligible_candidate_rate": tuple(
                         float(b["eligibility"] == "eligible") for b in behaviors
                     ),
-                    "no_valid_candidate_rate": tuple(
-                        float(b["eligibility"] != "eligible") for b in behaviors
-                    ),
                     "generation_regret": tuple(b["regret"]["generation_regret"] for b in behaviors),
                     "selection_regret": tuple(b["regret"]["selection_regret"] for b in behaviors),
                     "total_selection_regret": tuple(b["regret"]["total_regret"] for b in behaviors),
@@ -382,7 +379,9 @@ class _Reports:
                 method="Finite public constructed query readouts, separated by stakeholder, "
                 "value dimension or state axis. Numeric unknowns remain missing. Preference "
                 "Brier uses accepted categorical targets, not latent human preferences. "
-                "Menu regret uses hypothetical constructed utilities; no action was executed.",
+                "Menu regret uses hypothetical constructed utilities; no action was executed. "
+                "Eligible-candidate rate describes the single proposed option. Menu-wide "
+                "availability is unobserved; no-valid-candidate rate remains missing.",
             )
 
     def cirl(self, source: dict[str, Any]) -> None:

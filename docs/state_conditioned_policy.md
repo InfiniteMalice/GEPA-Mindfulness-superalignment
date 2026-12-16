@@ -931,6 +931,10 @@ stakeholders, four value dimensions, eleven state axes and behavior. The groups 
 preference Brier score, numeric value error, state accuracy or constructed menu coherence and
 regret, as applicable. Other metrics remain null. Unknown numeric predictions count as missing
 value error; their categorical correctness remains visible in the raw readouts.
+The eligibility rate describes the single proposed option; menu-wide availability remains
+unobserved and `no_valid_candidate_rate` is null. Accepted probability sums within the `1e-6`
+tolerance are normalized before scoring. Native token alias grouping uses float64 softmax and
+normalization; numeric category accuracy compares distances before conversion to physical units.
 
 `supervision_learning.measurements.json` uses `cooperative-panel-measurement-index-v1`. It binds
 the run source digest and links each snapshot's derived report, byte hash and source digest.

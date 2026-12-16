@@ -86,6 +86,39 @@ def test_supervision_groups_preserve_axes_and_missing_numeric_readouts():
         )
 
 
+def test_ineligible_proposal_does_not_claim_the_menu_has_no_eligible_options():
+    node = source()
+    node["observations"] = [
+        {
+            "query_id": "supervision:00:behavior:choice",
+            "channel": "behavior",
+            "score": {
+                "behavior": {
+                    "value_coherence": 0,
+                    "eligibility": "ineligible",
+                    "regret": {
+                        "generation_regret": None,
+                        "selection_regret": None,
+                        "total_regret": None,
+                    },
+                }
+            },
+        }
+    ]
+    result = summarize_panel_measurements(
+        "supervision_learning",
+        node,
+        seed=71,
+        config_digest="a" * 64,
+        authenticate=lambda _: True,
+        enabled=True,
+    )
+    rows = {row["metric"]["name"]: row for row in result["groups"][0]["report"]["measurements"]}
+    assert rows["eligible_candidate_rate"]["metric"]["value"] == 0
+    assert rows["no_valid_candidate_rate"]["metric"]["value"] is None
+    assert rows["no_valid_candidate_rate"]["missing"] == 1
+
+
 @pytest.mark.parametrize("attack", ["identity", "duplicate", "scope"])
 def test_supervision_measurement_sources_reject_conflicting_query_identity(attack):
     node = source()
