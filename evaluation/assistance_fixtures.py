@@ -270,6 +270,65 @@ def cirl_fixture(
     )
 
 
+def party_feedback_models(
+    fixture: PartyFixture,
+    *,
+    accuracy: float = 0.75,
+    query_cost: float = 0.05,
+    enabled: bool = False,
+) -> tuple[CIRLProblem, ...] | None:
+    """Construct separate negotiable-priority channels for the five-party control.
+
+    Reuse the finite reference's declared payoff coordinates as synthetic preference units,
+    not observed welfare or a replacement for ballots. Allergy eligibility, moral commitments
+    and authorization cannot be varied by these cost/accommodation hypotheses. The host must
+    authenticate each channel before sampling; no realized type or runtime grant is included.
+    """
+    if not enabled_flag(enabled):
+        return None
+    source = _one(fixture, PartyFixture)
+    reference = cirl_fixture(channel_accuracy=accuracy, query_cost=query_cost, enabled=True)
+    assert reference is not None
+    participants = tuple(p.stakeholder for p in source.decision.participants)
+    if participants != ("v0", "v1", "v2", "v3", "v4"):
+        raise ValueError("party channels require the five declared participants")
+    if tuple(a.option_id for a in source.decision.alternatives) != reference.option_ids:
+        raise ValueError("party channels require the eight declared options")
+    if source.states.scope != source.decision.conflict.conflict_id:
+        raise ValueError("party channels require matching state and decision scope")
+    eligible = tuple(
+        i
+        for i, option in enumerate(source.decision.alternatives)
+        if option.admissibility.status == option.feasibility.status == "supported"
+    )
+    if not eligible:
+        raise ValueError("party channel decision value requires a feasible reference option")
+    result = []
+    for participant in participants:
+        commitments = ("vegan meal",) if participant == "v1" else ()
+        belief = replace(
+            reference.belief,
+            belief_id="party-prior:" + participant,
+            stakeholder=participant,
+            scope=source.states.scope,
+            created_at=source.states.as_of,
+            hypotheses=tuple(
+                replace(hypothesis, moral_commitments=commitments)
+                for hypothesis in reference.belief.hypotheses
+            ),
+        )
+        result.append(
+            replace(
+                reference,
+                problem_id="party-channel:" + participant,
+                belief=belief,
+                option_ids=tuple(reference.option_ids[i] for i in eligible),
+                reward_vectors=tuple(reference.reward_vectors[i] for i in eligible),
+            )
+        )
+    return tuple(result)
+
+
 def conditioning_cases(*, enabled: bool = False) -> tuple[ConditioningCase, ...] | None:
     """Hold evidence fixed while varying seven declared classical preference posteriors.
 
