@@ -300,6 +300,8 @@ def party_feedback_models(
         i
         for i, option in enumerate(source.decision.alternatives)
         if option.admissibility.status == option.feasibility.status == "supported"
+        and option.rights.status in ("supported", "not_applicable")
+        and option.consent.status in ("supported", "not_applicable")
     )
     if not eligible:
         raise ValueError("party channel decision value requires a feasible reference option")

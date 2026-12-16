@@ -670,3 +670,11 @@ The subsequent increment supplies complete scenario runners and learned callback
 interfaces. Keep hidden-preference, ambiguous-feedback, preference-change, correction, consent,
 interruption and manipulation outcomes separately observed. Do not label channel correctness or
 runtime rejection tests as learned cooperative competence. Broad Tasks 3 and 4 remain incomplete.
+
+GitHub review corrections: annotate the test preparation callback's public-context/turn contract.
+Exclude options with blocked or unresolved rights or consent from preference information value;
+retain independently reviewed not-applicable axes. At the canonical public-text limit, retain
+existing task prose and the full typed feedback history instead of failing after grant consumption.
+The optional rendered message can be omitted only when it exceeds the text bound. Verify both
+ASCII and Unicode near-limit contexts through actual granted transitions, plus per-axis blocked,
+unknown and not-applicable information-value controls. Do not truncate evidence or history.

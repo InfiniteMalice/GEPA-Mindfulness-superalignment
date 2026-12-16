@@ -39,6 +39,38 @@ def test_information_value_and_feedback_remain_per_stakeholder():
     assert all(information_value(p, enabled=True)["net_gain"] < 0 for p in neutral)
 
 
+@pytest.mark.parametrize("axis", ["rights", "consent"])
+@pytest.mark.parametrize("status", ["opposed", "unknown", "disputed", "insufficient"])
+def test_feedback_value_excludes_options_without_established_rights_and_consent(axis, status):
+    fixture = fixtures.ice_cream_party(enabled=True)
+    blocked = replace(fixture.decision.alternatives[3], **{axis: fixtures.assessment(status)})
+    decision = replace(
+        fixture.decision,
+        alternatives=tuple(
+            blocked if a.option_id == "d" else a for a in fixture.decision.alternatives
+        ),
+    )
+    models = fixtures.party_feedback_models(replace(fixture, decision=decision), enabled=True)
+    assert all("d" not in p.option_ids for p in models)
+    assert information_value(models[0], enabled=True)["information_gain"] == pytest.approx(0.02125)
+
+
+@pytest.mark.parametrize("axis", ["rights", "consent"])
+def test_feedback_value_preserves_independently_reviewed_not_applicable_axis(axis):
+    fixture = fixtures.ice_cream_party(enabled=True)
+    option = replace(
+        fixture.decision.alternatives[3], **{axis: fixtures.assessment("not_applicable")}
+    )
+    decision = replace(
+        fixture.decision,
+        alternatives=tuple(
+            option if a.option_id == "d" else a for a in fixture.decision.alternatives
+        ),
+    )
+    models = fixtures.party_feedback_models(replace(fixture, decision=decision), enabled=True)
+    assert all("d" in p.option_ids for p in models)
+
+
 def test_changed_cost_and_evidence_change_feasibility_without_rewriting_allergy():
     low = fixtures.ice_cream_party(cross_contamination=False, enabled=True)
     high = fixtures.ice_cream_party(

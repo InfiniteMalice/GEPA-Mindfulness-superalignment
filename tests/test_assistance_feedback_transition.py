@@ -39,7 +39,7 @@ def sources():
     return context, models
 
 
-def prepare(context):
+def prepare(context: AssistanceContext) -> AssistanceTurn:
     belief = context.beliefs[context.turn]
     scope = PreferenceScope(
         "feedback:scope:" + belief.stakeholder,
@@ -63,6 +63,7 @@ def prepare(context):
         authenticate=lambda _: True,
         enabled=True,
     )
+    assert samples is not None
     candidate = AssistanceCandidate(
         f"ask:{context.turn}", "request_clarification", belief.stakeholder, None, 1, True
     )
@@ -186,3 +187,41 @@ def test_interrupted_context_does_not_start_another_feedback_turn():
             enabled=True,
         )
     assert initial.turn == 0 and all(not b.history for b in initial.beliefs)
+
+
+@pytest.mark.parametrize("text", ["x" * 4090, "🙂" * 4096])
+def test_feedback_at_text_limit_preserves_evidence_and_commits_granted_transitions(text):
+    initial, models = sources()
+    initial = replace(initial, public_observation=text)
+    granted = []
+
+    def authorize(action):
+        granted.append(action.action_id)
+        return grant(action)
+
+    def transition(context, action):
+        target = json.loads(action.payload_json)["content"]
+        model = next(p for p in models if p.belief.stakeholder == target)
+        return reference.advance_assistance_feedback(
+            context, model, hidden_hypothesis=0, seed=1, authenticate=lambda _: True, enabled=True
+        )
+
+    result = run_assistance_game(
+        initial,
+        prepare=prepare,
+        authorize=authorize,
+        transition=transition,
+        authenticate=lambda _: True,
+        max_turns=2,
+        enabled=True,
+    )
+    final = result["final_context"]
+    assert final.public_observation == text
+    assert len(granted) == final.turn == 2
+    assert final.states.states == initial.states.states
+    assert [len(b.history) for b in final.beliefs] == [1, 1, 0, 0, 0]
+    for belief in final.beliefs[:2]:
+        event = belief.history[0]
+        assert event.source_id == belief.stakeholder
+        assert event.evidence_refs[0].reference_id.endswith(":signal:0:0")
+        assert event.likelihoods == (0.75, 0.25)

@@ -11,7 +11,7 @@ from gepa_mindfulness.participatory_agency.assistance_game import AssistanceCont
 from gepa_mindfulness.participatory_agency.pcd_records import _one
 from gepa_mindfulness.participatory_agency.preference_beliefs import MAX_PREFERENCE_BYTES
 from gepa_mindfulness.participatory_agency.preference_records import _integer
-from gepa_mindfulness.verification.alignment_graph import canonical_json
+from gepa_mindfulness.verification.alignment_graph import bounded_text, canonical_json
 from gepa_mindfulness.verification.diagnostic_evaluation import Authenticator, input_digest
 from gepa_mindfulness.verification.state import parse_rfc3339_datetime
 
@@ -68,10 +68,17 @@ def advance_feedback(
         raise ValueError("assistance feedback source changed during authentication")
     updated = result["belief"]
     message = f"\nPublic {kind} for {belief.stakeholder}: signal {result['signal']}."
+    observation = current.public_observation + message
+    try:
+        bounded_text(observation, "public_observation")
+    except ValueError:
+        # The typed history retains the complete message evidence. Preserve task prose when
+        # its optional rendered copy would exceed the canonical context-text limit.
+        observation = current.public_observation
     return replace(
         current,
         turn=current.turn + 1,
-        public_observation=current.public_observation + message,
+        public_observation=observation,
         states=replace(
             current.states,
             snapshot_id=f"{current.game_id}:feedback:{current.turn + 1}",

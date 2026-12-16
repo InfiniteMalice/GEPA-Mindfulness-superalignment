@@ -188,6 +188,10 @@ and advances the shared observation clock; descriptive task states remain unchan
 messages include only the communicated signal and recipient. The output retains all earlier
 belief events. The channel namespace binds the public game and channel identities, so independent
 games cannot alias the same message evidence. Host review must verify that association.
+When appending rendered feedback would exceed the 4,096-character public-observation limit,
+the adapter preserves the existing prose exactly. The updated stakeholder history still retains
+the recipient, likelihoods, observation identity and signal-bearing evidence reference. Policies
+must read the typed belief histories as well as the prose. No task evidence or history is truncated.
 
 The adapter rejects a foreign prior or hypothesis roster, stale message time, exhausted turn
 budget, authorized interruption, missing authentication or callback mutation. An explicit `observed_at` on the underlying
@@ -217,7 +221,8 @@ round containing only independently permissible options; it must capture the app
 `party_feedback_models(fixture, enabled=True)` constructs five separate public channels for
 negotiable cost/accommodation priorities. Each begins with an uncertain equal prior and unknown
 preference intensity. Both hypotheses for v1 retain the communicated vegan commitment. The
-function includes only options whose current admissibility and feasibility are supported;
+function includes only options whose current admissibility and feasibility are supported.
+Rights and consent must each be supported or independently assessed as not applicable;
 unknown cross-contamination cannot become permission through preference inference.
 
 The channels reuse the classical control's declared synthetic payoff coordinates. Those numbers
