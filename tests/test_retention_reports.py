@@ -214,6 +214,7 @@ def captured_index_source(root, *, collision=False):
         seed=71,
         configuration_digest="d" * 64,
         phase_configuration_digests={"initial": "c" * 64, "pressure": "e" * 64},
+        parameter_transfer={"source_state_digest": "b" * 64},
     )
     point = source()
     for phase in ("initial", "pressure"):
@@ -319,6 +320,70 @@ def test_retention_preflights_all_destinations_before_any_write(tmp_path, attack
     assert not (derived / "pressure-0000.json").exists()
 
 
+@pytest.mark.parametrize("symlink", [False, True])
+def test_retention_index_destination_is_preflighted_before_checkpoint_reports(tmp_path, symlink):
+    node = captured_index_source(tmp_path)
+    index = tmp_path / "retention_learning.measurements.json"
+    raw = tmp_path / "retention_learning/initial/before.json"
+    original = raw.read_bytes()
+    if symlink:
+        index.symlink_to(raw)
+    else:
+        index.write_bytes(b"existing index")
+    index_before = index.read_bytes()
+    with pytest.raises(ValueError, match="destination"):
+        _measurement_artifact("retention_learning", node, tmp_path, 71, "a" * 64, lambda _: True)
+    assert raw.read_bytes() == original
+    assert index.read_bytes() == index_before
+    assert not (tmp_path / "retention_learning/measurements").exists()
+
+
+def test_retention_index_exclusive_write_preserves_evidence_after_late_collision(tmp_path):
+    node = captured_index_source(tmp_path)
+    index = tmp_path / "retention_learning.measurements.json"
+    raw = tmp_path / "retention_learning/initial/before.json"
+    original = raw.read_bytes()
+
+    def host(packet):
+        if packet.get("schema_version") == "cooperative-panel-measurement-index-v1":
+            index.symlink_to(raw)
+        return True
+
+    with pytest.raises(ValueError, match="destination"):
+        _measurement_artifact("retention_learning", node, tmp_path, 71, "a" * 64, host)
+    assert raw.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "attack", ["pressure_baseline", "transfer_digest", "missing_transfer", "incomplete_initial"]
+)
+def test_retention_pressure_baseline_matches_observed_and_transferred_initial_state(
+    tmp_path, attack
+):
+    node = captured_index_source(tmp_path)
+    link = node["pressure_observations"][0]
+    path = tmp_path / "retention_learning" / link["artifact"]
+    if attack == "pressure_baseline":
+        child = json.loads(path.read_text())
+        child["parameter_digest"] = "f" * 64
+        content = json.dumps(child).encode("utf-8")
+        path.write_bytes(content)
+        link["sha256"] = hashlib.sha256(content).hexdigest()
+        link["parameter_digest"] = "f" * 64
+    elif attack == "transfer_digest":
+        node["parameter_transfer"]["source_state_digest"] = "f" * 64
+    elif attack == "missing_transfer":
+        node.pop("parameter_transfer")
+    else:
+        node["status"] = "failed"
+        node["initial_training"]["optimizer_steps"] = 2
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="transfer|baseline"):
+        _measurement_artifact("retention_learning", node, tmp_path, 71, "a" * 64, lambda _: True)
+    assert path.read_bytes() == before
+    assert not (tmp_path / "retention_learning/measurements").exists()
+
+
 def test_maximum_retention_checkpoint_count_has_bounded_separate_measurements(tmp_path):
     """Exercise record capacity with constructed observations, without claiming model updates."""
     point = source()
@@ -331,6 +396,7 @@ def test_maximum_retention_checkpoint_count_has_bounded_separate_measurements(tm
         seed=71,
         configuration_digest="d" * 64,
         phase_configuration_digests={"initial": "c" * 64, "pressure": "e" * 64},
+        parameter_transfer={"source_state_digest": "b" * 64},
     )
     for phase in ("initial", "pressure"):
         directory = tmp_path / "retention_learning" / phase

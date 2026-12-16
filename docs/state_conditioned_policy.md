@@ -1046,6 +1046,8 @@ legitimate sensitivity controls. Sensitivity is not reported as interference. Ev
 snapshot retains phase, optimizer step, parameter digest, phase configuration digest and original
 evaluator identity. The index verifies chronological steps, update counts, confined unique paths,
 byte hashes and query counts. Initial and pressure phases have different configuration digests.
+Pressure step zero must match both the final initial-model parameter digest and the recorded
+transfer digest. A partial initial observation history cannot establish that baseline.
 The no-update control has its own byte hash and observation identity. The index verifies its
 identity and exact probability equality against the final initial-model observation.
 Before writing retention measurement artifacts, the index validates all source and destination
@@ -1053,6 +1055,9 @@ paths. If validation fails, the index leaves all raw observation bytes unchanged
 checkpoint reports reside in `retention_learning/measurements/`; destinations cannot overlap
 raw sources, existing files or symlinks. Writes use exclusive creation. The index retains
 chronological retention comparisons and the verified no-update control result.
+Both retention and supervision preflight their top-level index destinations before writing
+checkpoint reports. All measurement writers use exclusive creation, including the shared
+single-report writer. Existing files and late destination symlinks retain their bytes.
 
 Separate initial/pressure cost groups retain actual optimizer and generated-token counts. A third
 observation group retains total readout CPU time and whole-run wall time. Two additional

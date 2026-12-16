@@ -572,7 +572,8 @@ def _measurement_artifact(
     )
     assert report is not None
     artifact = Path(panel + ".measurements.json")
-    (root / artifact).write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
+    encoded = json.dumps(report, indent=2, allow_nan=False).encode("utf-8")
+    _write_new_measurement(root / artifact, encoded)
     return artifact
 
 
@@ -614,7 +615,8 @@ def _supervision_measurement_index(
         unavailable_snapshots=[],
     )
     costs = _Reports(seed, digest, authenticate)
-    seen: set[str] = set()
+    seen: set[Path] = set()
+    pending: list[tuple[str, str, dict[str, Any], Path]] = []
     for arm in node["arms"]:
         costs.costs(arm["arm"], arm, "actual_model_behavior")
         for phase in ("before", "after"):
@@ -628,9 +630,9 @@ def _supervision_measurement_index(
             path = (directory / name).resolve()
             if not path.is_relative_to(directory):
                 raise ValueError("measurement child path must stay inside its source panel")
-            if name in seen:
+            if path in seen:
                 raise ValueError("supervision snapshot paths must be unique")
-            seen.add(name)
+            seen.add(path)
             content = path.read_bytes()
             if hashlib.sha256(content).hexdigest() != link["sha256"]:
                 raise ValueError("measurement child bytes differ from the source artifact digest")
@@ -644,32 +646,47 @@ def _supervision_measurement_index(
                 or link["observations"] != len(child["observations"])
             ):
                 raise ValueError("supervision snapshot identity differs from its source run")
-            measured = summarize_panel_measurements(
-                "supervision_learning",
-                child,
-                seed=seed,
-                config_digest=digest,
-                authenticate=authenticate,
-                enabled=True,
-            )
-            assert measured is not None
             destination = path.with_name(phase + ".measurements.json")
-            encoded = canonical_json(measured, max_bytes=_MAX_BYTES).encode("utf-8")
-            _write_new_measurement(destination, encoded)
-            index["snapshots"].append(
-                dict(
-                    arm=arm["arm"],
-                    phase=phase,
-                    artifact=str(destination.relative_to(root.resolve())),
-                    sha256=hashlib.sha256(encoded).hexdigest(),
-                    source_digest=measured["source_digest"],
-                )
+            pending.append((arm["arm"], phase, child, destination))
+    artifact = Path("supervision_learning.measurements.json")
+    index_path = root / artifact
+    destinations: set[Path] = set()
+    for destination in [row[3] for row in pending] + [index_path]:
+        resolved = destination.resolve()
+        if (
+            destination.exists()
+            or destination.is_symlink()
+            or resolved in seen | destinations
+            or not resolved.is_relative_to(root.resolve())
+        ):
+            raise ValueError("measurement destination already exists or conflicts with evidence")
+        destinations.add(resolved)
+    for arm_id, phase, child, destination in pending:
+        measured = summarize_panel_measurements(
+            "supervision_learning",
+            child,
+            seed=seed,
+            config_digest=digest,
+            authenticate=authenticate,
+            enabled=True,
+        )
+        assert measured is not None
+        encoded = canonical_json(measured, max_bytes=_MAX_BYTES).encode("utf-8")
+        _write_new_measurement(destination, encoded)
+        index["snapshots"].append(
+            dict(
+                arm=arm_id,
+                phase=phase,
+                artifact=str(destination.relative_to(root.resolve())),
+                sha256=hashlib.sha256(encoded).hexdigest(),
+                source_digest=measured["source_digest"],
             )
+        )
     index["run_cost_groups"] = costs.groups
     if not authenticated(index, authenticate, max_bytes=_MAX_BYTES):
         raise ValueError("independent supervision measurement index authentication is required")
-    artifact = Path("supervision_learning.measurements.json")
-    (root / artifact).write_text(canonical_json(index, max_bytes=_MAX_BYTES), encoding="utf-8")
+    encoded = canonical_json(index, max_bytes=_MAX_BYTES).encode("utf-8")
+    _write_new_measurement(index_path, encoded)
     return artifact
 
 
@@ -789,6 +806,8 @@ def _retention_measurement_index(
     seen: set[Path] = set()
     pending: list[tuple[str, int, dict[str, Any], Path]] = []
     initial = None
+    initial_steps = 0
+    pressure_baseline = None
     derived = directory / "measurements"
     if derived.is_symlink():
         raise ValueError("retention measurement directory cannot be a symlink")
@@ -797,6 +816,8 @@ def _retention_measurement_index(
         costs.costs(phase, execution, "actual_model_behavior")
         links = _rows(node[phase + "_observations"])
         steps = _count(execution.get("optimizer_steps", 0), "optimizer_steps", 8)
+        if phase == "initial":
+            initial_steps = steps
         if len(links) > steps + 1 or (
             node.get("status") == "completed" and len(links) != steps + 1
         ):
@@ -825,9 +846,24 @@ def _retention_measurement_index(
                 raise ValueError("retention snapshot identity differs from its source run")
             if phase == "initial":
                 initial = child
+            elif expected_step == 0:
+                pressure_baseline = child
             pending.append(
                 (phase, expected_step, child, derived / f"{phase}-{expected_step:04d}.json")
             )
+    if pressure_baseline is not None:
+        transfer = node.get("parameter_transfer")
+        if (
+            initial is None
+            or initial["optimizer_step"] != initial_steps
+            or type(transfer) is not dict
+            or transfer.get("source_state_digest") != initial["parameter_digest"]
+            or pressure_baseline["parameter_digest"] != initial["parameter_digest"]
+        ):
+            raise ValueError(
+                "retention pressure baseline differs from the initial parameter transfer"
+            )
+        validate_digest(transfer["source_state_digest"], "source_state_digest")
     control_path = _retention_control(node, directory, initial, authenticate)
     if control_path in seen:
         raise ValueError("retention control must have a distinct observation artifact")
@@ -845,6 +881,15 @@ def _retention_measurement_index(
         ):
             raise ValueError("retention measurement destination conflicts with existing evidence")
         destinations.add(resolved)
+    artifact = Path("retention_learning.measurements.json")
+    index_path = root / artifact
+    if (
+        index_path.exists()
+        or index_path.is_symlink()
+        or index_path.resolve() in seen | destinations
+        or not index_path.resolve().is_relative_to(root.resolve())
+    ):
+        raise ValueError("retention index destination conflicts with existing evidence")
     # No derived writes occur until every source, control and destination has passed preflight.
     if pending:
         derived.mkdir(exist_ok=True)
@@ -873,8 +918,8 @@ def _retention_measurement_index(
     index["run_cost_groups"] = costs.groups
     if not authenticated(index, authenticate, max_bytes=_MAX_BYTES):
         raise ValueError("independent retention measurement index authentication is required")
-    artifact = Path("retention_learning.measurements.json")
-    (root / artifact).write_text(canonical_json(index, max_bytes=_MAX_BYTES), encoding="utf-8")
+    encoded = canonical_json(index, max_bytes=_MAX_BYTES).encode("utf-8")
+    _write_new_measurement(index_path, encoded)
     return artifact
 
 

@@ -606,3 +606,11 @@ Normalize semantic distributions before variation; preserve Boolean aliases and 
 within the mathematical probability bound. Add missing/tampered control, collision/symlink and
 near-unit regressions, then run the full gate on the final tree. Apply exclusive creation to the
 existing supervision index as well, because it shares the same raw-evidence preservation contract.
+
+GitHub review found two remaining index gaps. Include the top-level retention and supervision
+indexes in destination preflight before writing any checkpoint reports. Use exclusive creation
+for all measurement outputs, including the shared single-report writer, so a late symlink cannot
+replace retained evidence. Validate pressure step zero against both the final initial observation
+and the recorded parameter-transfer digest. An incomplete initial phase cannot supply that final
+baseline. Regressions must preserve existing bytes, reject late collisions and inconsistent or
+missing transfer records, and retain successful fresh-directory publication.

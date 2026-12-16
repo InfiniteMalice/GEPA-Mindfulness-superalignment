@@ -149,6 +149,54 @@ def test_supervision_measurements_cannot_replace_the_raw_source(tmp_path):
     assert path.read_bytes() == content
 
 
+@pytest.mark.parametrize("collision", ["regular", "symlink", "late_symlink", "later_child"])
+def test_supervision_preflights_destinations_and_exclusively_creates_index(tmp_path, collision):
+    directory = tmp_path / "supervision_learning" / "dense_preference"
+    directory.mkdir(parents=True)
+    arm = dict(arm="dense_preference")
+    originals = {}
+    for phase in ("before", "after"):
+        child = dict(source(), phase=phase, configuration_digest="c" * 64)
+        raw = directory / (phase + ".json")
+        content = json.dumps(child).encode("utf-8")
+        raw.write_bytes(content)
+        originals[raw] = content
+        arm[phase] = dict(
+            artifact="dense_preference/" + raw.name,
+            observations=3,
+            sha256=hashlib.sha256(content).hexdigest(),
+        )
+    node = dict(
+        schema_version="supervision-learning-report-v1",
+        training_eligibility="DEVELOPMENT",
+        seed=71,
+        configuration_digest="c" * 64,
+        arms=[arm],
+    )
+    destination = tmp_path / "supervision_learning.measurements.json"
+    evidence = directory / "before.json"
+    if collision == "regular":
+        destination.write_bytes(b"previous index")
+    elif collision == "symlink":
+        destination.symlink_to(evidence)
+    elif collision == "later_child":
+        destination = directory / "after.measurements.json"
+        destination.write_bytes(b"previous checkpoint report")
+    expected = destination.read_bytes() if destination.exists() else originals[evidence]
+
+    def host(packet):
+        if collision == "late_symlink" and packet.get("snapshots"):
+            destination.symlink_to(evidence)
+        return True
+
+    with pytest.raises(ValueError, match="destination"):
+        _measurement_artifact("supervision_learning", node, tmp_path, 71, "a" * 64, host)
+    assert destination.read_bytes() == expected
+    assert all(path.read_bytes() == content for path, content in originals.items())
+    if collision != "late_symlink":
+        assert not (directory / "before.measurements.json").exists()
+
+
 @pytest.mark.parametrize("attack", ["identity", "duplicate", "scope"])
 def test_supervision_measurement_sources_reject_conflicting_query_identity(attack):
     node = source()
