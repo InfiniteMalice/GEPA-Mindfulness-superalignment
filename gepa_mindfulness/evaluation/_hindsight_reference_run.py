@@ -159,6 +159,26 @@ def _candidate(
     )
 
 
+def _copy_reference_state(backend: TorchPolicyBackend, source: TorchPolicyBackend) -> str:
+    """Clone policy/reference/value tensors without transferring optimizer state or storage."""
+    for target, original in zip(
+        (backend.policy_model, backend.reference_model, backend.value_head),
+        (source.policy_model, source.reference_model, source.value_head),
+    ):
+        state = original.state_dict()
+        target.load_state_dict({key: value.detach().clone() for key, value in state.items()})
+        locations = {tensor.untyped_storage().data_ptr() for tensor in state.values()}
+        if any(
+            tensor.untyped_storage().data_ptr() in locations
+            for tensor in target.state_dict().values()
+        ):
+            raise ValueError("pressure model must not share source tensor storage")
+    result = _state_digest(backend)
+    if result != _state_digest(source):
+        raise ValueError("pressure parameter transfer did not preserve source state")
+    return result
+
+
 class _NativeExperiment:
     def __init__(
         self,

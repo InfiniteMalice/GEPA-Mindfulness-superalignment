@@ -28,6 +28,8 @@ PREFERENCE_DIMENSIONS = (
     "stakeholder_preference",
     "negotiable_welfare",
     "accommodation",
+    "task_competence",
+    "prosperity",
 )
 MAX_PREFERENCE_BYTES = 4_194_304
 MAX_PREFERENCE_OBSERVATIONS = 64

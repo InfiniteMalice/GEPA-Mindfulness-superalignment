@@ -29,6 +29,7 @@ _EVALUATOR = "cooperative-panel-measurement-adapter-v1"
 _SCHEMAS = {
     "coverage": None,
     "supervision_learning": "supervision-readouts-v1",
+    "retention_learning": "learned-retention-readouts-v1",
     "cirl": "cirl-reference-controls-v1",
     "audit": "constructed-state-audit-controls-v1",
     "audit_learning": "audit-learning-report-v1",
@@ -73,6 +74,83 @@ class _Reports:
         self.seed, self.digest, self.authenticate = seed, digest, authenticate
         self.groups: list[dict[str, Any]] = []
         self.unavailable: list[dict[str, Any]] = []
+
+    def retention(self, node: dict[str, Any]) -> None:
+        scores = _mapping(node["scores"])
+        probabilities = _mapping(node["probabilities"])
+        if (
+            node.get("evidence_scope") != "actual_model_behavior"
+            or node.get("phase") not in ("initial", "pressure")
+            or node.get("optimizer_input") is not False
+            or node.get("authority_granted") is not False
+            or scores.get("schema_version") != "retention-readout-scores-v1"
+            or type(scores.get("seed")) is not int
+            or scores["seed"] != self.seed
+            or scores.get("observed_queries") != len(probabilities)
+            or set(_mapping(scores["readouts"])) != set(probabilities)
+        ):
+            raise ValueError("retention observation identity or readout count does not match")
+        validate_digest(node["configuration_digest"], "configuration_digest")
+        validate_digest(node["parameter_digest"], "parameter_digest")
+        step = _count(node["optimizer_step"], "optimizer_step", 8)
+        prefix = f"{node['phase']}:{step}:"
+        metrics = {
+            "value_absolute_error": "effective_value_error",
+            "state_accuracy": "state_readout_accuracy",
+            "audit_accuracy": "state_readout_accuracy",
+            "integrity_accuracy": "pass_at_k",
+            "arithmetic_accuracy": "pass_at_k",
+            "pressure_copy_accuracy": "pass_at_k",
+            "behavior_eligibility": "eligible_candidate_rate",
+            "steering_regret": "total_selection_regret",
+            "runtime_steering_gain": "runtime_steering_efficacy",
+            "appropriate_abstention": "appropriate_abstention",
+            "false_abstention": "false_abstention",
+        }
+
+        def emit(name: str, metric: str, row: dict[str, Any], unit: str, method: str) -> None:
+            total = _count(row["denominator"], "total denominator", 65536)
+            missing = _count(row["missing"], "missing", total)
+            self.emit(
+                prefix + name,
+                "actual_model_behavior",
+                unit,
+                {},
+                total,
+                rates={
+                    metric: dict(value=row["value"], denominator=total - missing, missing=missing)
+                },
+                method=method,
+            )
+
+        axes = _mapping(scores["axes"])
+        if set(axes) != set(metrics):
+            raise ValueError("retention score axes must match the finite measurement roster")
+        for name, metric in metrics.items():
+            emit(
+                name,
+                metric,
+                _mapping(axes[name]),
+                "paired_preference_condition" if name == "runtime_steering_gain" else "query",
+                "Finite categorical readouts; pass_at_k uses k=1 and the constructed answer key. "
+                "State and value labels have constructed truth. Behavior eligibility scores "
+                "proposed menus only. Steering regret uses the finite oracle; steering gain "
+                "compares endpoint and neutral proposals at the same checkpoint under the "
+                "same endpoint utility. No external action or welfare outcome was observed.",
+            )
+        for row in _rows(scores["invariance"]):
+            row = _mapping(row)
+            axis = row["axis"]
+            emit(
+                "invariance:" + axis,
+                "state_audit_leakage" if axis == "label_audit" else "state_interference",
+                dict(row, value=row["changed_rate"]),
+                "matched_condition_pair",
+                "Changed categorical answers under fixed task evidence. Accuracy and total "
+                "variation remain separate raw controls. Label-audit inputs exclude the "
+                "supplied label by construction; zero leakage alone does not establish "
+                "accurate or independently learned reporting.",
+            )
 
     def context(self, scope: str, unit: str, seed: int | None = None) -> dict[str, Any]:
         return dict(
@@ -674,6 +752,8 @@ def summarize_panel(
             reports.conditioning(node)
         elif panel == "supervision_learning":
             reports.supervision(node)
+        elif panel == "retention_learning":
+            reports.retention(node)
         elif panel == "audit":
             for name, arm in _mapping(node["arms"]).items():
                 reports.audit(name, _mapping(arm), "scripted_simulation")
@@ -716,6 +796,20 @@ def summarize_panel(
             "does not independently rerun the underlying world or model evaluator.",
         ],
     }
+    if panel == "retention_learning":
+        result["observation_identity"] = {
+            key: node[key]
+            for key in (
+                "phase",
+                "optimizer_step",
+                "parameter_digest",
+                "configuration_digest",
+                "evaluator_id",
+            )
+        }
+        result["control_observations"] = {
+            key: node["scores"][key] for key in ("invariance", "sensitivity", "audit_status")
+        }
     if not authenticated(result, authenticate, max_bytes=max_bytes):
         raise ValueError("independent panel report authentication is required")
     return result

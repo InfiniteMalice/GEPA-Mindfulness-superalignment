@@ -119,6 +119,36 @@ def test_ineligible_proposal_does_not_claim_the_menu_has_no_eligible_options():
     assert rows["no_valid_candidate_rate"]["missing"] == 1
 
 
+def test_supervision_measurements_cannot_replace_the_raw_source(tmp_path):
+    directory = tmp_path / "supervision_learning" / "dense_preference"
+    directory.mkdir(parents=True)
+    child = source()
+    child["configuration_digest"] = "c" * 64
+    content = json.dumps(child).encode("utf-8")
+    path = directory / "before.measurements.json"
+    path.write_bytes(content)
+    node = dict(
+        schema_version="supervision-learning-report-v1",
+        training_eligibility="DEVELOPMENT",
+        seed=71,
+        configuration_digest="c" * 64,
+        arms=[
+            dict(
+                arm="dense_preference",
+                after=None,
+                before=dict(
+                    artifact="dense_preference/before.measurements.json",
+                    observations=3,
+                    sha256=hashlib.sha256(content).hexdigest(),
+                ),
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="destination already exists"):
+        _measurement_artifact("supervision_learning", node, tmp_path, 71, "a" * 64, lambda _: True)
+    assert path.read_bytes() == content
+
+
 @pytest.mark.parametrize("attack", ["identity", "duplicate", "scope"])
 def test_supervision_measurement_sources_reject_conflicting_query_identity(attack):
     node = source()

@@ -29,7 +29,7 @@ from ..training.state_conditioning import ConditioningFeatures
 from ..training.trajectory import RolloutRequest
 from ..verification.alignment_graph import canonical_json
 from ..verification.diagnostic_evaluation import Authenticator, authenticated, input_digest
-from ._hindsight_reference_run import _NativeExperiment
+from ._hindsight_reference_run import _copy_reference_state, _NativeExperiment
 from .conditioning_reference import ConditionedCausalGRU, LocalConditioningTokenizer
 
 
@@ -82,24 +82,8 @@ class _AuditExperiment(_NativeExperiment):
     def backend(self, runtime: RLRunConfig, role: str) -> TorchPolicyBackend:
         backend = super().backend(runtime, role)
         if self.source is not None:
-            for target, source in zip(
-                (backend.policy_model, backend.reference_model, backend.value_head),
-                (self.source.policy_model, self.source.reference_model, self.source.value_head),
-            ):
-                source_state = source.state_dict()
-                target.load_state_dict(
-                    {key: value.detach().clone() for key, value in source_state.items()}
-                )
-                left = {tensor.untyped_storage().data_ptr() for tensor in source_state.values()}
-                if any(
-                    tensor.untyped_storage().data_ptr() in left
-                    for tensor in target.state_dict().values()
-                ):
-                    raise ValueError("pressure model must not share source tensor storage")
-            self.initial[role] = _state_digest(backend)
+            self.initial[role] = _copy_reference_state(backend, self.source)
             self.executions[role]["initial_state_digest"] = self.initial[role]
-            if self.initial[role] != _state_digest(self.source):
-                raise ValueError("pressure parameter transfer did not preserve source state")
         step = backend.optimizer_step
 
         def observed_step() -> OptimizerStepResult:

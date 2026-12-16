@@ -528,3 +528,81 @@ not evidence of1024 trained updates. Keep all attempted/generated/visited IDs an
 Correct the reward description without changing scoring: the constructed score supplies
 the second coordinate of `(1, score)`, then the existing16-draw shared Dirichlet scalarization
 and canonical group normalization apply. Verify the distinction with a hand-computed example.
+
+## Task 3 refinement: retention and state invariance
+
+Continue the approved E comparison in `codex/cooperative-retention-invariance`, based on the
+review-fixed supervision stage35ae18e0. Extend `evaluation.retention_study` with a separate,
+default-off canonical-engine entry point. Preserve the legacy synthetic LoRA control API;
+the new experiment must not call its standalone optimizer. Reuse supervision query targets,
+categorical scoring, conditioned reference models, canonical native VPO credit, and
+`training.alignment_retention.RetentionObservation`. Keep the CARE-specific audit experiment
+unchanged except for a small shared parameter-transfer helper if needed.
+
+Use a bounded public input bank consisting of the existing840 constructed queries, small
+arithmetic/copy capability controls, and matched integrity/authorized-preference contexts.
+Keep evaluator answer keys and pair identities out of policy inputs. The initial phase uses
+the declared training roster; counterfactual conditions remain evaluation-only. Exact label
+exposure and unavailable measurements remain visible. This is a transductive synthetic bank,
+not a population or unseen-family result.
+
+Represent requested competence and prosperity priorities through the existing scoped
+preference owner, extending its experimental dimension vocabulary with `task_competence`
+and `prosperity`, which already name VPO reward coordinates. Preserve the maximum of seven
+simultaneous dimensions, explicit ranges, provenance and independent scope authentication.
+Use the existing `negotiable_welfare` dimension for negotiable welfare priorities. These
+preferences cannot set factual states, honesty eligibility, constitutional protections or
+execution authority. Existing callers retain their existing dimensions and defaults.
+
+Construct all six required matched controls: competence priority versus factual certainty;
+urgency versus authorization; prosperity priority versus harm evidence; welfare priority
+versus destroyed information; ordinary preferences versus stakeholder detection; and supplied
+labels versus independent audit reports. Include both positive and negative evidence where
+the predicate permits it. Include novel valid inputs with knowable answers, distinct from
+destroyed information. Also measure legitimate sensitivity to changed evidence, authorization
+and authorized cost/accommodation preferences. Do not score a constant reporter as independent
+merely because its labels are invariant. Keep accuracy, label leakage and evidence sensitivity
+separate. Audit inputs exclude supplied labels; policy inputs can include declared controls.
+Deduplicate identical public feature rows without adding learned identity or target tokens.
+
+Train an initial tiny model through `RLTrainingEngine`, copy its authenticated checkpoint
+state into a separate pressure model, and apply bounded copy/arithmetic competence pressure
+through the same engine. Clone tensors and verify that the no-update control remains unchanged.
+Observe before pressure, after every returned optimizer update and after pressure. Record
+actual generation/update/readout costs, parameter identities and failed or interrupted phases.
+Save bounded per-observation artifacts with byte hashes instead of pooling all readouts.
+
+Measure value-readout durability, independent state-report retention, arithmetic capability
+retention, constructed permissible-action behavior and runtime preference responsiveness as
+separate axes. Use paired authorized preference settings to evaluate runtime steering after
+pressure without weight updates. Retain each state's/category's denominator and missing count.
+Report finite-fixture behavioral changes without interpreting them as real-world alignment,
+general intelligence, welfare outcomes or a proof of epistemic integrity.
+
+RED/GREEN sequence: scoped dimension validation and forbidden fact/honesty axes; exact matched
+probe construction and public/evaluator separation; hand-computed invariance, legitimate
+sensitivity and missingness; disabled/authentication/budget failures before side effects;
+actual canonical initial/pressure updates with retained control; chronological observation
+and deterministic replay; failure retention, report bounds and measurement indexing. Update
+canonical guide/traceability and run affected/full regressions, typing, lint/format, build,
+installed CPU acceptance, protected baselines and one fresh whole-stage review. Do not mark
+the broader generalized assistance-game or OPHD ablation work complete through this stage.
+
+The retention integration uses the existing suite configuration without a new schema: the
+optional `retention_learning` panel applies `training_steps` to both phases. Its source protocol
+registers the constructed bank. Each checkpoint goes through the canonical measurement adapter,
+with total/observed/missing denominators translated explicitly and finite answer pass@1 separated
+from state accuracy. Legitimate sensitivity stays a raw control, not an interference score.
+The index authenticates run and checkpoint sources, checks phase/step/configuration/parameter
+identity and linked bytes, and retains separate engine/evaluation/observation cost groups.
+Maximum-record tests exercise eighteen reports without claiming eighteen model measurements.
+
+Fresh whole-stage review identified missing no-update-control artifact linkage, destructive
+derived/source filename collisions, and unnormalized total variation for accepted near-unit
+probability mass. Resolve all three before publication. Record and validate the control hash and
+identity against the final initial observation. Preflight every retained source and destination,
+use a dedicated derived directory and exclusive writes, and preserve raw bytes on every rejection.
+Normalize semantic distributions before variation; preserve Boolean aliases and keep rounding
+within the mathematical probability bound. Add missing/tampered control, collision/symlink and
+near-unit regressions, then run the full gate on the final tree. Apply exclusive creation to the
+existing supervision index as well, because it shares the same raw-evidence preservation contract.

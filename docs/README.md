@@ -5,7 +5,9 @@ The [cooperative state-conditioning guide](state_conditioned_policy.md) also doc
 default-off neural conditioning mechanisms, native CPU checks and learned public-preference
 comparisons, plus learned CARE reporting under separate copy-task pressure. It describes
 experimental state records and six learned supervision arms on constructed queries, with explicit
-missing evidence and unvalidated alignment claims.
+missing evidence and unvalidated alignment claims. Its
+[retention panel](state_conditioned_policy.md#learned-retention-and-integrity-panel) measures
+separate value, state, arithmetic, proposal and steering readouts during copy-task pressure.
 The [common experiment runner](state_conditioned_policy.md#common-experiment-runner) reproduces
 selected fixed-fixture panels with explicit host review and separate evidence scopes.
 The [cooperative assistance guide](cooperative_assistance.md) covers bounded interactions,

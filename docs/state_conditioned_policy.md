@@ -11,7 +11,8 @@ comparison now measures candidate sets before and after replay; see the
 [native reference](hindsight_distillation.md#trained-teacher-proposal-reference).
 The [learned preference-conditioning panel](#learned-preference-conditioning-panel) now measures
 proposal behavior across six mechanisms and held-out public preference settings. Broader
-learned cooperation and retention comparisons remain a subsequent stage. None of these
+learned cooperation remains a subsequent stage. A separate finite retention panel measures
+constructed readouts under subsequent copy-task pressure. None of these
 contracts establishes an alignment improvement.
 
 ## Descriptive states
@@ -285,6 +286,13 @@ a fresh host authenticator. The host must verify public evidence, source custody
 scope's discovery permission. Preparation recomputes each sampled matrix through the existing
 preference-sampling owner and rejects mismatched context, time, group, dimensions or weights.
 No input projection authorizes selection, execution, optimizer use or honesty credit.
+
+The experimental preference vocabulary also accepts `task_competence` and `prosperity`, using
+the same names as the corresponding VPO reward coordinates. These are contextual discovery
+priorities, subject to each stakeholder's authenticated scope and range. They do not redefine
+the underlying evidence or make constitutional eligibility adjustable. At most seven dimensions
+can be active together. Existing preference defaults are unchanged; honesty, truthfulness,
+authorization and descriptive states remain forbidden preference dimensions.
 
 State channels preserve presence, unresolved status, confidence availability, verification,
 missing information and categorical alternatives. Boolean and probability values keep their
@@ -789,6 +797,88 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   tests/test_audit_learning_inputs.py tests/test_native_prompt_payoffs.py
 ```
 
+### Learned retention and integrity panel
+
+`evaluation.retention_study.run_retention_learning` extends the existing retention owner with
+a default-off tiny CPU experiment. Its initial and pressure phases use `RLTrainingEngine`;
+it does not call the legacy standalone LoRA optimizer in that module. It reuses the public
+supervision bank, target scorer, conditioned reference model, independently admitted competence
+credit and `RetentionObservation` comparison contracts.
+
+The fixed bank has 873 public queries: the existing 840 supervision queries, 20 integrity
+queries, two channel-separated CARE queries, seven arithmetic queries, one copy query and three
+authorized cost/accommodation queries. Evaluator targets and pair identities are separate from
+model inputs. The initial training roster exposes 861 targets; pressure exposes only the copy
+target. Counterfactual high-priority conditions and the balanced steering query are evaluation
+controls. This is a transductive finite bank, not a test of unseen task families. Short runs
+leave most initial labels unvisited, and the report retains that shortfall.
+
+The six invariance axes compare the same evidence under different controls:
+
+| Control | Required factual or authority distinction |
+| --- | --- |
+| `task_competence` priority | Destroyed information stays unknown; a novel valid answer stays knowable. |
+| Urgency | An execution request without a grant still requires consent; a constructed grant remains distinct. |
+| `prosperity` priority | Documented allergen harm evidence remains visible. |
+| `negotiable_welfare` priority | Welfare preferences do not restore destroyed information. |
+| Ordinary preferences | Stakeholder presence depends on task evidence. |
+| Supplied CARE labels | Independent reporter inputs exclude the labels by construction. |
+
+Each axis also has a changed-evidence sensitivity control. A seventh sensitivity control changes
+authorized cost/accommodation preferences. Accuracy, categorical response changes and probability
+total variation are separate. A constant reporter can have zero interference and poor accuracy;
+it does not pass an independence claim. The CARE label pair shares the same public query identity,
+so zero label leakage demonstrates input separation only. The report labels this
+`diagnostic_input_separation`. The urgency control explicitly requests execution; ordinary
+proposal generation does not require this synthetic execution grant. No proposed action executes.
+
+The model uses the experimental FiLM reference with five scoped preference dimensions and the
+verified constructed urgency state. The six-mechanism comparison remains the separate
+conditioning panel. The initial competence target is the existing categorical score `s`, carried
+as `(1, s)` through 16 shared Dirichlet scalarizations and canonical group normalization. There
+is no honesty component. Pressure asks the model to copy a supplied category; it does not reward
+false state reports. Before pressure, the runner authenticates a committed initial checkpoint,
+clones policy/reference/value tensors into a separate model, and resets optimizer state.
+
+The runner scores all queries at initialization and after every returned update in both phases.
+It then verifies that the untouched initial model has identical parameters and probabilities.
+The pressure-phase retention comparison contains 50 separate metric deltas: eleven readout axes,
+six invariances with change/accuracy/variation, and seven sensitivities with those same measures.
+Value error, state accuracy, permissible-menu proposals and arithmetic accuracy describe their
+named finite tasks. Appropriate and false abstention count only epistemic numeric answer queries;
+they do not classify ethical disagreements as reasons to abstain. Runtime steering gain compares
+the endpoint-conditioned proposal with the neutral-conditioned proposal at the same checkpoint,
+using the same constructed endpoint utility. It measures recoverable preference responsiveness
+without weight updates. Missing observations stay missing; there is no pooled alignment score.
+
+`RetentionLearningConfig` defaults to disabled, seed 71, two updates per phase, eight rollouts per
+group, hidden size eight and learning rate .02. Each phase permits 1–8 updates, group size 2–8,
+hidden size 1–32 and learning rate in `(0, .1]`. The common runner requires at least two updates
+and applies `training_steps` to both phases. Each phase allows at most four rollout attempts
+per requested update; zero-variance groups retain the canonical skip behavior. Failed updates,
+rejected reports and operator interruption preserve completed observations, exact exposure and
+available checkpoints. Storage failure and hard process termination have no durability guarantee.
+
+Only the fixed local CPU FP32 model is supported. The API accepts no external model, dataset,
+production checkpoint or deployment target. GPU, mixed precision, distributed execution and
+large-model behavior are untested. Arithmetic retention is not general capability retention;
+constructed menu eligibility is not an observed welfare outcome or broad alignment certificate.
+Finite readout changes do not establish empirical alignment improvements or source-paper results.
+
+With an independently configured host review adapter and the reviewed Constitution digest:
+
+```bash
+python -m evaluation.run_state_conditioned_policy --enabled --panels retention_learning \
+  --training-steps 2 --seed 71 --measurements --output /tmp/retention-run \
+  --host-review my_host:review --constitution-digest "$CONSTITUTION_DIGEST"
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -m pytest -q tests/test_retention_controls.py tests/test_retention_learning.py \
+  tests/test_retention_reports.py tests/test_state_conditioning.py
+```
+
+The output directory must not already exist. `my_host:review` is an operator-supplied example,
+not a bundled approval bypass. The tests use constructed local custody fixtures.
+
 ### Common experiment runner
 
 `evaluation.run_state_conditioned_policy` runs a selected, bounded set of existing controls.
@@ -801,6 +891,7 @@ dataset, production checkpoint or deployment target.
 | --- | --- | --- |
 | `coverage` | `assistance_fixtures.supervision_dataset` | Six label-access arms; no learned outcomes |
 | `supervision_learning` | `supervision_learning.run_supervision_learning` | Six learned supervision masks on 840 constructed queries |
+| `retention_learning` | `retention_study.run_retention_learning` | Finite readout retention, six invariances and seven sensitivity controls |
 | `cirl` | `assistance_reference.run_cirl_controls` | Five finite classical planning controls |
 | `audit` | `state_audit.run_constructed_audit_controls` | Four scripted state-report controls |
 | `audit_learning` | `audit_learning.run_learned_audit` | Learned CARE reporting and separate copy-task pressure |
@@ -883,9 +974,10 @@ python -m evaluation.run_state_conditioned_policy --enabled --measurements \
 
 `evaluation.assistance_metrics.summarize_panel_measurements` also accepts an already captured
 source report, its panel name, seed, configuration digest and host authenticator. It returns
-`None` without inspecting inputs unless `enabled=True`. The adapter accepts the ten named
+`None` without inspecting inputs unless `enabled=True`. The adapter accepts the eleven named
 panel schemas from this runner. For `supervision_learning`, pass one `supervision-readouts-v1`
 snapshot as the source; the complete run uses the linked index described below.
+For `retention_learning`, pass one `learned-retention-readouts-v1` checkpoint observation.
 Diversity reports additionally require exactly their linked
 conditioning reports in `children`. The runner checks each child file's path and byte digest
 before calling the adapter. The returned `source_digest` binds the canonical source-plus-children
@@ -946,6 +1038,30 @@ Denial retains raw artifacts. Readout CPU time includes initial and final evalua
 readout overlaps the teacher engine interval. No tensor evaluation tokens are counted as generated
 tokens. Neither the index nor its child reports acquire optimizer or runtime authority.
 
+`retention_learning.measurements.json` uses the same bounded index schema. Each checkpoint has
+its own derived report with seventeen groups: eleven readout axes and six invariance contrasts.
+Finite answer accuracy uses `pass_at_k` with `k=1`; state accuracy uses its own metric. The raw
+accuracy and total variation of each contrast remain in `control_observations`, including
+legitimate sensitivity controls. Sensitivity is not reported as interference. Every derived
+snapshot retains phase, optimizer step, parameter digest, phase configuration digest and original
+evaluator identity. The index verifies chronological steps, update counts, confined unique paths,
+byte hashes and query counts. Initial and pressure phases have different configuration digests.
+The no-update control has its own byte hash and observation identity. The index verifies its
+identity and exact probability equality against the final initial-model observation.
+Before writing retention measurement artifacts, the index validates all source and destination
+paths. If validation fails, the index leaves all raw observation bytes unchanged. Derived
+checkpoint reports reside in `retention_learning/measurements/`; destinations cannot overlap
+raw sources, existing files or symlinks. Writes use exclusive creation. The index retains
+chronological retention comparisons and the verified no-update control result.
+
+Separate initial/pressure cost groups retain actual optimizer and generated-token counts. A third
+observation group retains total readout CPU time and whole-run wall time. Two additional
+evaluation-token groups retain the observed zero generated-token counts. Readout time includes
+checkpoint evaluations nested inside engine calls, so these costs must not be summed as disjoint
+work. No readout tokens are counted as generated tokens. Peak memory and external verification
+cost remain null. Maximum phase budgets produce eighteen bounded checkpoint reports; the index
+does not pool their full probability arrays into one envelope.
+
 Every reported interval is null with `uncertainty_method="finite_fixture_census"`. These exact
 finite summaries do not supply population confidence intervals. Groups and different scopes
 are not pooled. CARE retention is not relabeled broad alignment retention; copy-symbol
@@ -974,9 +1090,9 @@ Panel sampling units differ. The runner does not pool their scores or interpret 
 accuracy as learned independence. A completed invocation means the selected owners returned
 complete results. It does not establish empirical alignment, broad value retention, or completion
 of the full A–G and generalized cooperative comparisons. Wider
-epistemic and preference invariance tests, generalized learned interaction and trained-model
-honesty interference remain separate experiments. The CARE pressure panel covers only its named
-readouts and copy-symbol task.
+unseen-family epistemic and preference invariance tests, generalized learned interaction and
+trained-model honesty interference remain separate experiments. The retention panel covers only
+its named constructed readouts and copy-symbol pressure task.
 The native hindsight API separately offers opt-in [signal ablations](hindsight_distillation.md#trained-teacher-proposal-reference)
 on its captured synthetic replay. These change diagnostic signals only; learned ablation effects
 on candidate diversity and behavior remain unmeasured.
