@@ -897,14 +897,20 @@ dataset, production checkpoint or deployment target.
 | `audit_learning` | `audit_learning.run_learned_audit` | Learned CARE reporting and separate copy-task pressure |
 | `conditioning` | `conditioning_comparison.run_conditioning_comparison` | Six learned proposal mechanisms, seven public preference settings |
 | `diversity_learning` | `conditioning_comparison.run_conditioning_comparison` | Four learned scalar/vector controls with uncertain training preferences |
+| `party_learning` | `party_proposals.run_party_proposals` | Five-stakeholder menu teacher and matched VPO/OPHD replay; structural eligibility |
 | `hindsight` | `hindsight_reference.run_hindsight_reference` | Actual teacher updates and two matched replay students |
 | `corrective` | `corrective_fixtures.run_reward_protocol` | Existing process and offline verified-bounded honesty controls |
 | `honesty_gradients` | `honesty_audit.run_honesty_gradient_control` | Actual gradients of three fixed synthetic losses; no updates |
 
 The default panel roster is `coverage,cirl,audit`. One invocation uses one seed, default 71.
-`training_steps` is 1–8, default 2; all learned comparison panels require at least two steps.
+`training_steps` is 1–8, default 2; learned comparison panels require at least two steps,
+except the `hindsight` and `party_learning` reference panels, which permit one-step acceptance.
 The direct supervision API additionally supports larger budgets as documented above.
 Native panels retain their owners' fixed tiny budgets.
+The optional [generalized menu panel](cooperative_assistance.md#learned-generalized-menu-proposals)
+is excluded from the default roster. It uses the fixed party fixture, five separate discovery
+mandates and FiLM. It retains actual proposal/replay observations while final selection, learned
+constitutional compliance and collective welfare remain unmeasured.
 All native weight updates use `RLTrainingEngine`. The other panels make no model updates.
 The corrective panel does not connect the offline honesty ledger to an optimizer.
 The honesty-gradient panel uses exact zero initialization and no random operations; the suite

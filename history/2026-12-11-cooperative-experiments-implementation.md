@@ -802,3 +802,61 @@ Add negative integration tests before each fix, retain valid governance/correcti
 runs, and run affected and full regression gates. Update the two normative documentation
 statements identified by the reviewer. No reward formula, canonical governance policy,
 runtime authority, optimizer eligibility or frozen fixture changes are authorized by these fixes.
+
+## Task 3 refinement: native generalized menu proposals
+
+Continue in isolated `phase5c`, branch `codex/cooperative-generalized-proposals`, from
+`a0985285`. The preceding party stage remains separately gated in `phase5d`. Reuse the native
+hindsight kernel, local conditioned reference, exact token capture, independently admitted
+verified-set competence and canonical `RLTrainingEngine`. Do not label a generalized party
+problem as classical CIRL, and do not add another optimizer or runtime authority.
+
+Problem: existing native experiments assume exactly eight permissible classical options and
+one stakeholder. The party environment has eight proposed menus, five separate public preference
+beliefs and independently excluded or unresolved options. The canonical GRPO engine requires a
+complete rollout group; its verified-set contract quarantines partly invalid rollouts. Removing
+invalid members and admitting their filtered score would violate that contract.
+
+Design: add a small bounded proposal-space record to the existing hindsight reference owner.
+It contains only a task identity, option identities and two constructed competence coordinates;
+it makes no human-rationality or shared-utility claim. Generalize the private token alias and
+payoff cardinality from eight to the declared codebook length, preserving exact existing outputs
+for eight-option classical runs. The party compiler admits only fixture options with supported
+admissibility and feasibility and supported/not-applicable rights and consent. Require four to
+eight independently eligible options and at most three generated candidates, so the policy cannot
+trivially enumerate the complete feasible space. This is a structural action-space restriction,
+not learned constitutional compliance. Existing unrestricted offline eligibility controls remain
+separately identified; no filtered live advantage is introduced.
+
+The default-off public party proposal runner takes the fixture, one public assistance context,
+one externally authorized discovery scope per stakeholder, the existing bounded native config,
+a conditioning mode and an authorized sampling mode. Check exact fixture facts, stakeholder
+identities, hypothesis semantics, current chronology and interruption before model construction.
+Retain five separate beliefs and sample each through the existing preference owner. Equal numbers
+of samples from each stakeholder define a declared research discovery mixture; they are not
+votes, a welfare aggregation rule or inference-time selection authority. Reauthenticate every
+training group's exact matrix. Preserve the same matrix across every candidate set in that group.
+No private realized preference, feedback seed, future event or hidden evaluator target is accepted
+by the runner. The public context may include legitimate earlier feedback and append-only history.
+
+Train a real look-ahead teacher, then compare matched VPO-only and verifier-shaped OPHD students
+on its exact chronological trajectories. Reuse all native score/checkpoint/cost diagnostics.
+Report family, public sources, codebook exclusions, per-stakeholder observations, reward-space
+coverage, before/after candidate identities, actual updates and missing cooperative outcomes.
+Do not present two negotiable synthetic coordinates as welfare, truthfulness, consent or moral
+commitment rewards. The declared mapping remains resource efficiency and verified task quality.
+Final selection remains with existing accommodation/governance and externally issued grants.
+Communication policy learning and inter-turn outcome credit remain unavailable under the current
+exclusive verified-set competence contract; record that exact boundary rather than relabeling
+menu-token credit as interaction-level learning.
+
+TDD verification: disabled/no-Torch/no-artifact behavior; invalid or mutated source/authentication;
+unknown contamination, high cost, withheld consent/rights; unauthorized preference ranges;
+interrupted/stale/mismatched contexts; separate stakeholder posteriors; deterministic shared
+sampling; exact variable-codebook token decoding and unchanged classical behavior. Run actual
+tiny CPU teacher/student training, reload teacher scoring on identical prefixes, check original
+behavior probabilities, matched replay counts, changed parameters and repeated deterministic
+readouts. Retain failure artifacts and never overwrite output directories. Exercise host-governed
+selection separately before treating generated proposals as a cooperative action. Run affected
+and full regression, Ruff, Black, typing, protected-file comparison, package/installed acceptance,
+one fresh whole-stage review and GitHub review/CI gates before merge.

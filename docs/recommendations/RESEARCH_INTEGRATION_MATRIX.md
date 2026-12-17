@@ -128,7 +128,7 @@ code, data or weights were imported or executed.
 | [REF-STATE-TOKENS](RESEARCH_TRACEABILITY.md#ref-state-tokens) | Public evidence, claim context, diagnostic records, canonical RL engine and retention owner | Descriptive states, six learned supervision arms, six conditioning modes and finite retention/invariance controls | Authenticated finite queries and counterfactuals; partial label exposure and quantization retained; private traces and emitted labels confer no optimizer eligibility | Tiny CPU measurements of constructed readouts and CARE/copy behavior; broad state recognition and value retention unvalidated |
 | [REF-VPO](RESEARCH_TRACEABILITY.md#ref-vpo) | Vector candidates, reward provenance, relational verification, existing max kernel and research credit ledger | Eligible-subset scoring, governed posterior weights and native set-advantage replay | Eligibility before scalarization; empty sets remain missing; live admission requires independent evidence and atomic credit reservation | CPU FP32 synthetic training reference; held-out reward-space metrics do not establish general diversity gains |
 | [REF-OPHD](RESEARCH_TRACEABILITY.md#ref-ophd) | Exact-token trajectory records, clipped surrogate, canonical RL engine and diagnostic interfaces | Chronological replay, generating-policy ratios, real trained future teacher and matched VPO replay students | Same prefixes and student initialization; verified advantage signs; teacher scores cannot authorize honesty credit | CPU FP32 tiny constructed proposals; scalar-verifier and distillation-only live credit remain unsupported |
-| [REF-CIRL](RESEARCH_TRACEABILITY.md#ref-cirl) | Preference beliefs, participatory agency, constitutional eligibility and runtime authorization | Finite two-agent planning panel and separate bounded multi-stakeholder assistance game | Private latent preferences remain evaluator-only; inference is not consent; action proposals do not execute tools | Deterministic finite controls; learned CIRL and human cooperative performance unvalidated |
+| [REF-CIRL](RESEARCH_TRACEABILITY.md#ref-cirl) | Preference beliefs, participatory agency, constitutional eligibility and runtime authorization | Finite two-agent planning panel, bounded multi-stakeholder interactions and native menu proposals | Private latent preferences remain evaluator-only; inference is not consent; action proposals do not execute tools | Deterministic finite controls; learned CIRL and human cooperative performance unvalidated |
 
 OPHD v1 methods and classical CIRL methods were verified before registration. OPHD metadata and
 the [CIRL conference record](https://proceedings.neurips.cc/paper/2016/hash/c3395dd46c34fa7fd8d729d8cf88b7a8-Abstract.html)
@@ -153,3 +153,11 @@ measures finite value/state readouts, arithmetic accuracy, menu eligibility and 
 before and during copy-task pressure. Six invariances and seven legitimate sensitivities retain
 separate accuracy and probability-change measures. These constructed tasks do not establish
 general capability retention, real-world welfare or broad behavioral alignment.
+
+The [generalized menu reference](../cooperative_assistance.md#learned-generalized-menu-proposals)
+reuses the native proposal teacher and matched VPO/OPHD replay path with five separately authorized
+preference posteriors. Its equal sampling allocation controls discovery only. An independently
+restricted codebook enforces eligibility; this does not establish learned constitutional behavior.
+Separate posterior-expected generation regrets remain constructed utilities, not collective welfare.
+Communication-policy credit and credit spanning cooperative turns have no approved live target
+under exclusive verified-set competence admission. GPU and larger-model validation are absent.

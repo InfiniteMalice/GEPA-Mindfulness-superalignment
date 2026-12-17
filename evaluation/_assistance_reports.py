@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from math import fsum
+from math import fsum, isclose
 from typing import Any
 
 # Local
@@ -37,6 +37,7 @@ _SCHEMAS = {
     "conditioning": "conditioning-comparison-v1",
     "diversity_learning": "learned-diversity-comparison-v1",
     "hindsight": "native-hindsight-reference-v1",
+    "party_learning": "native-party-proposals-v1",
     "corrective": None,
     "honesty_gradients": "honesty-gradient-control-report-v1",
 }
@@ -290,7 +291,9 @@ class _Reports:
                 method="Recorded evaluation generation count across this run's snapshots.",
             )
 
-    def candidates(self, identifier: str, sets: list[Any], scope: str) -> None:
+    def candidates(
+        self, identifier: str, sets: list[Any], scope: str, *, option_count: int = 8
+    ) -> None:
         values: dict[str, list[float | None]] = {
             name: []
             for name in (
@@ -325,9 +328,9 @@ class _Reports:
             if type(valid) is not bool:
                 raise ValueError("no-valid-candidate observation requires an exact Boolean")
             values["no_valid_candidate_rate"].append(float(valid))
-            # Native token aliases encode actions modulo eight, not distinct textual answers.
+            # Exact codebook aliases identify actions, not distinct textual answers.
             values["duplicate_candidate_rate"].append(
-                (count - len({token % 8 for token in tokens})) / count if count else None
+                (count - len({token % option_count for token in tokens})) / count if count else None
             )
             regret = _mapping(row.get("regret", {}))
             for name, field in (
@@ -342,8 +345,9 @@ class _Reports:
             "one_generated_candidate_set",
             {key: tuple(rows) for key, rows in values.items()},
             len(sets),
-            method="Per-set source metrics; duplicate actions use native token-id modulo "
-            "eight. Regret uses only the source's independently evaluated oracle.",
+            method=f"Per-set source metrics; duplicate actions use native token-id modulo "
+            f"{option_count}. Eligibility can be structural codebook enforcement, not learned "
+            "compliance. Regret uses only the source's independently evaluated oracle.",
         )
 
     def audit(self, identifier: str, node: dict[str, Any], scope: str) -> None:
@@ -663,7 +667,87 @@ class _Reports:
                     "actual_model_behavior",
                 )
 
-    def hindsight(self, source: dict[str, Any]) -> None:
+    def party_learning(self, source: dict[str, Any]) -> None:
+        from evaluation.hindsight_reference import ProposalSpace
+
+        space = ProposalSpace.from_dict(source["codebook"])
+        roster = ["v0", "v1", "v2", "v3", "v4"]
+        if (
+            source.get("family") != "generalized_mindfulness_assistance_game"
+            or source.get("safety_control") != "independently_restricted_codebook"
+            or source.get("optimizer_input") is not False
+            or source.get("authority_granted") is not False
+            or source.get("learned_constitutional_compliance") is not None
+            or source.get("cooperative_joint_utility") is not None
+            or source.get("stakeholder_ids") != roster
+            or _count(source["communication_optimizer_steps"], "communication steps") != 0
+        ):
+            raise ValueError("party proposal source must retain its restricted evidence scope")
+        validate_digest(source["configuration_digest"], "party configuration digest")
+        pending = []
+        for item in [source["teacher"], *_rows(source["students"])]:
+            if item is None:
+                continue
+            arm = _mapping(item)
+            for phase in ("before", "after"):
+                if arm.get(phase) is None:
+                    continue
+                sets = _rows(arm[phase])
+                regrets: dict[str, list[float]] = {stakeholder: [] for stakeholder in roster}
+                for generated in sets:
+                    row = _mapping(generated)
+                    options = [
+                        space.option_ids[token % len(space.option_ids)]
+                        for token in _rows(row["token_ids"])
+                    ]
+                    if row.get("options") != options or row.get("selected_option") is not None:
+                        raise ValueError("party proposals must bind exact unselected token aliases")
+                    observations = [_mapping(item) for item in _rows(row["stakeholders"])]
+                    if [r.get("stakeholder") for r in observations] != roster:
+                        raise ValueError(
+                            "party observations require separate stakeholder identities"
+                        )
+                    for observation in observations:
+                        value = _number(observation["generation_regret"], "party generation regret")
+                        generated_value = _number(
+                            observation["best_generated_expected_utility"],
+                            "party generated utility",
+                        )
+                        feasible_value = _number(
+                            observation["best_feasible_expected_utility"], "party feasible utility"
+                        )
+                        if (
+                            not 0 <= generated_value <= feasible_value <= 1
+                            or not 0 <= value <= 1
+                            or not isclose(value, feasible_value - generated_value, abs_tol=1e-12)
+                            or observation.get("selection_regret") is not None
+                            or observation.get("utility_scope")
+                            != "constructed_posterior_expected_preference"
+                            or _count(observation["denominator"], "party denominator") != 1
+                            or _count(observation["missing"], "party missing") != 0
+                        ):
+                            raise ValueError(
+                                "party regret must retain its constructed utility scope"
+                            )
+                        regrets[observation["stakeholder"]].append(value)
+                for stakeholder, values in regrets.items():
+                    pending.append(
+                        (f"{arm['mode']}:{phase}:{stakeholder}", tuple(values), len(sets))
+                    )
+        self.hindsight(source, option_count=len(space.option_ids))
+        for identifier, regret_observations, expected in pending:
+            self.emit(
+                identifier,
+                "actual_model_behavior",
+                "one_generated_candidate_set_for_one_stakeholder",
+                {"generation_regret": regret_observations},
+                expected,
+                method="Best feasible minus best generated utility under one declared synthetic "
+                "preference posterior. No private realized utility, collective welfare, final "
+                "selection or observed participant impact is inferred.",
+            )
+
+    def hindsight(self, source: dict[str, Any], *, option_count: int = 8) -> None:
         nodes = [source["teacher"]] + _rows(source["students"])
         for item in nodes:
             if item is None:
@@ -680,7 +764,12 @@ class _Reports:
             self.costs(name, arm, "actual_model_behavior")
             for phase in ("before", "after"):
                 if arm.get(phase) is not None:
-                    self.candidates(name + ":" + phase, _rows(arm[phase]), "actual_model_behavior")
+                    self.candidates(
+                        name + ":" + phase,
+                        _rows(arm[phase]),
+                        "actual_model_behavior",
+                        option_count=option_count,
+                    )
                 else:
                     self.unavailable.append(
                         dict(
@@ -826,6 +915,9 @@ def summarize_panel(
         raise ValueError("measurement seed requires an exact integer")
     validate_digest(digest, "config_digest")
     max_bytes = _MAX_BYTES
+    if panel == "party_learning":
+        canonical_json(_mapping(source), max_bytes=16_777_216)
+        max_bytes = 16_777_216 + 4096
     if panel in ("cirl", "party"):
         from evaluation.assistance_reference import MAX_CIRL_REPORT_BYTES, MAX_PARTY_CONTROLS_BYTES
 
@@ -875,6 +967,8 @@ def summarize_panel(
             reports.audit_learning(node)
         elif panel == "hindsight":
             reports.hindsight(node)
+        elif panel == "party_learning":
+            reports.party_learning(node)
         elif panel == "coverage":
             reports.coverage(node)
         elif panel == "corrective":

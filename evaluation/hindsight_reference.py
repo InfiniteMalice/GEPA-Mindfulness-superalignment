@@ -10,18 +10,43 @@ from typing import TYPE_CHECKING, Any
 # Local
 from gepa_mindfulness.participatory_agency.pcd_records import _one
 from gepa_mindfulness.participatory_agency.preference_records import _integer
-from gepa_mindfulness.verification.alignment_graph import validate_digest
+from gepa_mindfulness.verification.alignment_graph import bounded_text, validate_digest
 from gepa_mindfulness.verification.diagnostic_evaluation import (
     Authenticator,
     authenticated,
     input_digest,
 )
-from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord
-from gepa_mindfulness.verification.epistemic_state import _number
+from gepa_mindfulness.verification.diagnostic_records import DiagnosticRecord, strings
+from gepa_mindfulness.verification.epistemic_state import _array, _number
 
 if TYPE_CHECKING:
     from evaluation.assistance_reference import CIRLProblem
     from gepa_mindfulness.training.state_conditioning import ConditioningFeatures
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalSpace(DiagnosticRecord):
+    """Finite competence codebook; neither a CIRL game nor an eligibility certificate."""
+
+    problem_id: str
+    option_ids: tuple[str, ...]
+    reward_vectors: tuple[tuple[float, ...], ...]
+    schema_version = "native-proposal-space-v1"
+
+    def __post_init__(self) -> None:
+        bounded_text(self.problem_id, "problem_id")
+        options = strings(self.option_ids, "option_ids", required=True)
+        _integer(len(options), "option count", 4, 8)
+        vectors = tuple(
+            tuple(_number(v, "constructed payoff") for v in _array(row, "payoff row"))
+            for row in _array(self.reward_vectors, "reward_vectors")
+        )
+        if len(vectors) != len(options) or any(len(row) != 2 for row in vectors):
+            raise ValueError("each option requires two constructed competence coordinates")
+        if any(not 0 <= value <= 1 for row in vectors for value in row):
+            raise ValueError("constructed competence coordinates require unit-scale values")
+        object.__setattr__(self, "option_ids", options)
+        object.__setattr__(self, "reward_vectors", vectors)
 
 
 @dataclass(frozen=True, slots=True)

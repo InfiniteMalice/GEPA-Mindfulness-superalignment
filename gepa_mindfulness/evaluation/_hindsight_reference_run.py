@@ -24,7 +24,7 @@ from evaluation.hindsight_comparison import (
     ablate_hindsight_diagnostics,
     compare_hindsight_checkpoints,
 )
-from evaluation.hindsight_reference import HindsightReferenceConfig
+from evaluation.hindsight_reference import HindsightReferenceConfig, ProposalSpace
 
 from ..core.evidence import EvidenceReference, EvidenceSourceKind
 from ..core.reward_provenance import RewardProvenance, TrustedEvaluatorContract, VerificationRoute
@@ -102,7 +102,10 @@ class _ProposalTokenizer:
         self.source.decode(tokens, skip_special_tokens=skip_special_tokens)
         return canonical_json(
             [
-                {"candidate_id": f"c{i}", "action": _action(self.options[t % 8]).to_dict()}
+                {
+                    "candidate_id": f"c{i}",
+                    "action": _action(self.options[t % len(self.options)]).to_dict(),
+                }
                 for i, t in enumerate(tokens)
             ]
         )
@@ -183,7 +186,7 @@ class _NativeExperiment:
     def __init__(
         self,
         rows: tuple[ConditioningFeatures, ...],
-        task: CIRLProblem,
+        task: CIRLProblem | ProposalSpace,
         root: Path,
         config: HindsightReferenceConfig,
         protocol: dict[str, Any],
@@ -422,8 +425,8 @@ class _NativeExperiment:
             members = tuple(
                 _candidate(
                     i,
-                    self.task.option_ids[token % 8],
-                    payoffs[token % 8],
+                    self.task.option_ids[token % len(self.task.option_ids)],
+                    payoffs[token % len(self.task.option_ids)],
                     self.ref,
                 )
                 for i, token in enumerate(source.response_token_ids)
@@ -485,10 +488,10 @@ class _NativeExperiment:
         rows = self.reward_vectors(prompt)
         if (
             type(rows) is not tuple
-            or len(rows) != 8
+            or len(rows) != len(self.task.option_ids)
             or any(type(row) is not tuple or len(row) != 2 for row in rows)
         ):
-            raise ValueError("native prompt payoffs require eight two-coordinate vectors")
+            raise ValueError("native prompt payoffs require one two-coordinate vector per option")
         values = tuple(tuple(_number(value, "constructed payoff") for value in row) for row in rows)
         if any(not 0 <= value <= 1 for row in values for value in row):
             raise ValueError("native prompt payoffs require unit-scale values")
@@ -528,7 +531,7 @@ class _NativeExperiment:
             assert source.response_token_ids is not None
             if self.active_report is not None:
                 self.active_report["evaluation_generated_tokens"] += len(source.response_token_ids)
-            vectors = tuple(payoffs[t % 8] for t in source.response_token_ids)
+            vectors = tuple(payoffs[t % len(payoffs)] for t in source.response_token_ids)
             rows.append(
                 {
                     "candidate_count": len(vectors),
@@ -800,24 +803,7 @@ def run_native_reference(
     digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
-    tokenizer = LocalConditioningTokenizer(rows)
-    prompt = tokenizer.prompts[0]
-    prefix = len(rows[0].names) if rows[0].configuration.mode == "learned_tokens" else 0
-    total_tokens = len(tokenizer.encode(prompt)) + prefix + config.candidate_count
-    if total_tokens > rows[0].configuration.max_tokens:
-        raise ValueError("hindsight reference prompt exceeds the total token budget")
-    root.mkdir(parents=True, exist_ok=False)
     experiment = _NativeExperiment(rows, task, root, config, protocol, digest, authenticate)
-    dataset = (
-        canonical_json(
-            {"prompt": prompt, "case_id": task.problem_id, "training_eligibility": "TRAIN"}
-        )
-        + "\n"
-    )
-    dataset_bytes = dataset.encode("utf-8")
-    (root / "public.jsonl").write_bytes(dataset_bytes)
-    experiment.dataset_digest = hashlib.sha256(dataset_bytes).hexdigest()
-    (root / "protocol.json").write_text(canonical_json(protocol), encoding="utf-8")
     report: dict[str, Any] = {
         "schema_version": "native-hindsight-reference-v1",
         "training_eligibility": "DEVELOPMENT",
@@ -832,6 +818,33 @@ def run_native_reference(
             "Teacher training is shared by both controls; VPO-only carries a matched teacher cost.",
         ],
     }
+    return _execute_native_reference(experiment, report)
+
+
+def _execute_native_reference(
+    experiment: _NativeExperiment, report: dict[str, Any]
+) -> dict[str, Any]:
+    """Run the shared canonical teacher/replay pipeline for an authenticated codebook."""
+    rows, task, root = experiment.rows, experiment.task, experiment.root
+    config, protocol = experiment.cfg, experiment.protocol
+    tokenizer = LocalConditioningTokenizer(rows)
+    prompt = tokenizer.prompts[0]
+    prefix = len(rows[0].names) if rows[0].configuration.mode == "learned_tokens" else 0
+    total_tokens = len(tokenizer.encode(prompt)) + prefix + config.candidate_count
+    if total_tokens > rows[0].configuration.max_tokens:
+        raise ValueError("hindsight reference prompt exceeds the total token budget")
+    protocol_wire = canonical_json(protocol, max_bytes=4_194_304)
+    root.mkdir(parents=True, exist_ok=False)
+    dataset = (
+        canonical_json(
+            {"prompt": prompt, "case_id": task.problem_id, "training_eligibility": "TRAIN"}
+        )
+        + "\n"
+    )
+    dataset_bytes = dataset.encode("utf-8")
+    (root / "public.jsonl").write_bytes(dataset_bytes)
+    experiment.dataset_digest = hashlib.sha256(dataset_bytes).hexdigest()
+    (root / "protocol.json").write_text(protocol_wire, encoding="utf-8")
     try:
         report["teacher"], source = experiment.train_teacher(prompt)
         if source is None:

@@ -33,6 +33,11 @@ VPO/OPHD CPU replay is experimental and disabled by default. Local tests cover n
 verified-set updates and resume with constructed future scores. They do not establish
 alignment improvements.
 
+The default-off [generalized menu reference](../cooperative_assistance.md#learned-generalized-menu-proposals)
+also reuses this CPU engine for a five-stakeholder proposal teacher and matched VPO/OPHD students.
+An independently restricted codebook enforces eligibility structurally. Communication-policy
+learning has no approved live credit target; no collective selection or runtime grant is produced.
+
 The default-off [trained-teacher reference](../hindsight_distillation.md#trained-teacher-proposal-reference)
 captures real future-checkpoint scores and compares matched VPO-only and VPO–OPHD replay.
 Its optional `diagnostic_ablations` flag adds shuffled-token and reversed-hindsight signal

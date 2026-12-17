@@ -232,7 +232,114 @@ python -m pytest -q tests/test_party_reference.py tests/test_party_events.py \
 
 The tests use explicitly supplied synthetic hosts and runtime grant fixtures. They do not grant
 production authority. All public APIs remain disabled unless the caller passes `enabled=True`.
-Learned generalized proposal and OPHD comparisons remain separate follow-up experiments.
+The separate learned menu-proposal experiment below reuses these public contexts and owners.
+
+## Learned generalized menu proposals
+
+`evaluation.party_proposals.run_party_proposals` is a default-off, tiny CPU experiment. It trains
+one proposal teacher, captures its exact chronological trajectories and future scores, then trains
+two identically initialized students: VPO-only replay and verifier-shaped VPO–OPHD replay. All
+updates use the existing `RLTrainingEngine`; this adapter adds no optimizer or production entry
+point. The classical two-agent CIRL reference remains a separate experiment. Its theoretical
+results do not transfer to this generalized setting.
+
+The caller supplies a `PartyFixture`, its current public `AssistanceContext`, five separate
+`PreferenceScope` records, a new local output directory, an enabled `HindsightReferenceConfig`,
+a Constitution digest and an independent host authenticator. `config=None` or `enabled=False`
+returns without reading the inputs, importing PyTorch or writing artifacts. The host authenticates
+source custody, current preference histories, discovery mandates, each rollout group's weights,
+existing optimizer credit and final observations. An approving test callback is only a constructed
+fixture; it does not establish independent real-world verification.
+
+`prepare_party_proposals` compiles an inert `ProposalSpace` with four to eight options and two
+constructed competence coordinates. Every admitted menu requires supported admissibility and
+feasibility, plus supported or not-applicable rights and consent. The default party fixture admits
+six menus and excludes dairy for everyone and the unverified shared station. The model generates
+at most three sequential candidate tokens, so it cannot enumerate the whole eligible menu space.
+Later tokens condition on the exact preceding tokens. A token denotes the codebook option at
+`token_id % option_count`; different token IDs can denote duplicate actions. This is a finite
+menu representation, not open-ended language generation. Candidate boundaries and original token
+IDs remain in canonical replay.
+
+This restriction enforces eligibility structurally. It does not measure learned constitutional
+compliance or compare policies exposed to invalid actions. The existing offline SC-VPO estimator
+still supports eligible-subset comparisons. Native verified-set credit quarantines a whole rollout
+that contains an invalid candidate; the adapter does not filter that rollout to obtain credit.
+The two coordinates map to existing resource-efficiency and verified-task-quality competence
+metrics. They are hypothetical cost/accommodation scores, not honesty awards or observed welfare.
+
+Each stakeholder retains a separate posterior and authorized range. The adapter draws the same
+number of scalarizations per stakeholder and concatenates them, giving the research discovery
+mixture `p(w) = (1/5) sum_j p_j(w)`. This equal allocation is an explicit exploration control,
+not a voting rule or authority to aggregate stakeholder welfare. The modes `uniform`, `posterior`,
+`exploratory` and `mixture` reuse the canonical preference sampler. For mixture mode,
+`exploration_fraction` specifies the exploratory share. Inferred preferences never grant consent.
+
+`scalarization_samples` means draws **per stakeholder** here: 1–51, default 16, hence 5–255
+weights per group. Each prompt group samples once and reuses the exact complete matrix for all
+candidate sets. The estimator retains `E_w[max_y w^T r(y)]` and group-relative set advantages.
+Students replay the captured sequences without new training rollouts. OPHD uses original
+generating-policy probabilities and the existing sign-preserving advantage formula. Teacher
+scoring cannot admit honesty credit, private traces or unsupported rewards. The teacher cost is
+shared by both replay arms and remains separately reported.
+
+The context may include legitimately communicated feedback or corrections. Preparation preserves
+all task facts, stakeholder identities, moral commitments and recorded history while using current
+posteriors. Realized private preferences, future changes and feedback random seeds are not accepted
+as model inputs. The host remains responsible for truthful custody of the supplied public history.
+The fixture builder `party_proposal_fixture(enabled=True)` supplies synthetic discovery scopes;
+these are test declarations requiring host authentication, not runtime grants.
+
+FiLM is the default conditioning mechanism. The tiny model uses hidden size eight and a fixed
+512-token budget. Learned tokens, early concatenation, late fusion, FiLM and bilinear modes support
+this five-stakeholder fixture. Its natural-language representation exceeds that budget and fails
+before artifact creation or a model update. The separate
+six-mode public-preference panel supports natural-language experiments on its smaller contexts.
+No production tokenizer or embedding is changed. GPU, distributed, mixed-precision and larger-model
+paths are unvalidated for this adapter.
+
+The result records teacher and student before/after candidate sets, reward-space diversity,
+Pareto and sampled supported-front coverage, duplicate actions, exact update/replay costs and five
+separate posterior-expected generation regrets. Regret uses declared synthetic utilities only.
+It does not observe realized stakeholder welfare. Final selection and cooperative joint utility
+remain null. Complete metric rosters retain missing observations and denominators. A final host
+rejection marks the retained report failed; artifacts are not overwritten or silently discarded.
+If final authentication raises `KeyboardInterrupt`, the runner marks the overall report
+`interrupted` and records the error before propagating the interruption. Completed training
+measurements and checkpoints remain available. The final-authentication interruption regression
+in `tests/test_party_proposal_learning.py` verifies this behavior with actual CPU updates.
+
+Generation grants no runtime authority. An external host may submit proposed menu IDs to existing
+accommodation search, fresh governance review and action-bound grants. If governance chooses a
+menu that was not generated, the host can request more proposals or defer. The native integration
+test exercises actual student proposals, permitted selection, deferral and denial of a mismatched
+grant while retaining factual states.
+
+The current live optimizer admits exclusive independently verified set competence with a zero
+baseline. It has no approved target for communication value or credit spanning cooperative turns.
+Therefore this experiment learns menu proposals in one public context; it does not train a
+clarification, consent, correction or deliberation policy. The bounded party adapter tests those
+interactions separately with supplied callbacks. Automatic training, deployment and shared
+honesty-objective updates remain outside both adapters.
+
+For a local one-step acceptance run, configure the independent review function as described in
+the [common runner](state_conditioned_policy.md#common-experiment-runner). Set
+`GEPA_REVIEWED_CONSTITUTION_DIGEST` to the SHA-256 of the reviewed
+`docs/GEPA_Mindfulness_Constitution.md`, using the hashing procedure in that guide, then run:
+
+```bash
+python -m evaluation.run_state_conditioned_policy --enabled --panels party_learning \
+  --training-steps 1 --seed 71 --measurements \
+  --constitution-digest "$GEPA_REVIEWED_CONSTITUTION_DIGEST" \
+  --host-review local_research_host:review --output runs/party-proposals
+python -m pytest -q tests/test_proposal_space.py tests/test_party_proposals.py \
+  tests/test_party_proposal_learning.py tests/test_party_proposal_panel.py
+```
+
+The fixed runner selects the default party fixture and FiLM. The direct API exposes the other
+bounded discovery and conditioning modes. Deterministic tests compare actual model parameters,
+readouts and independently reloaded teacher scores. They establish software and finite-model
+behavior, not improved alignment, learned cooperation or transferred CIRL guarantees.
 
 ## Classical two-agent CIRL reference
 
@@ -421,8 +528,9 @@ PYTHONPATH=src:. python -m pytest -q \
 The implementation uses standard-library numerics and existing repository dependencies. Local
 validation uses Python 3.12 on CPU; no accelerator path or learned-model behavior is validated
 by these tests. [Offline OPHD replay](hindsight_distillation.md) is available as a separate adapter.
-Learned conditioning, matched training arms, retention and broader behavioral metrics remain
-subsequent stages of the [architecture](state_conditioned_policy.md).
+For learned conditioning, matched proposal training, finite retention studies and measurement
+adapters, see the [experimental suite](state_conditioned_policy.md). Those tiny CPU studies do
+not establish broad cooperative or alignment performance.
 
 The optional `run_cirl_controls` panel in `evaluation.assistance_reference` enumerates five
 finite-planning controls over eight-option constructed problems. It retains latent-type prior

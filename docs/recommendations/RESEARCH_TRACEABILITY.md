@@ -2517,7 +2517,7 @@ Harne, S., Pandya, Y., & Nambi, A. (2026). *Off-policy hindsight distillation*. 
 
 **Repository inference:** Exact-token replay, independent evidence admission and canonical native RL updates adapt hindsight shaping to verified VPO set advantages. Teacher probabilities cannot authorize honesty credit. Cooperative state conditioning and VPO diversity retention require separate measurements.
 
-**Maturity:** Default-off offline scoring and CPU FP32 native VPO replay are implemented. A tiny constructed proposal experiment trains a real future teacher and matched replay students. These software and finite-model checks do not establish empirical alignment improvement or reproduce the paper's model-scale results.
+**Maturity:** Default-off offline scoring and CPU FP32 native VPO replay are implemented. A tiny constructed proposal experiment trains a real future teacher and matched replay students. A separate default-off generalized menu adapter retains five stakeholder posteriors and reuses the same teacher/replay engine with independently restricted eligible options. It learns finite menu competence, not communication or constitutional compliance. These software and finite-model checks do not establish empirical alignment improvement or reproduce the paper's model-scale results.
 
 The [v1 methods](https://arxiv.org/html/2612.08251v1) were inspected on 2026-12-10 and
 publication metadata was rechecked on 2026-12-12. The paper's look-ahead window `L=8` and clip
@@ -2546,7 +2546,7 @@ reinforcement learning. *Advances in Neural Information Processing Systems, 29*.
 
 **Repository inference:** A finite two-agent reference keeps evaluator-only preferences hidden and charges for clarification. A separate generalized assistance game uses existing constitutional, stakeholder and runtime authority owners. Classical theoretical results do not establish properties of the multi-stakeholder extension.
 
-**Maturity:** Default-off finite planning controls, bounded belief updates and governed multi-stakeholder interaction contracts are implemented. Planning controls are not learned CIRL policies. Human preference inference, manipulation resistance and generalized cooperative alignment remain empirically unvalidated.
+**Maturity:** Default-off finite planning controls, bounded belief updates and governed multi-stakeholder interaction contracts are implemented. Planning controls are not learned CIRL policies. A separate tiny CPU menu teacher and matched VPO/OPHD replay students use five public preference posteriors and independently restricted eligible options. Communication policies and collective welfare are not learned or validated. Human preference inference, manipulation resistance and generalized cooperative alignment remain empirically unvalidated.
 
 The [arXiv v4 methods](https://arxiv.org/html/1606.03137v4) and official NeurIPS proceedings
 metadata were checked on 2026-12-12. The citation retains the original 2016 publication year.
