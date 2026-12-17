@@ -25,7 +25,7 @@ Start with:
 - [Cooperative experiment runner](docs/state_conditioned_policy.md#common-experiment-runner)
   for explicit local opt-in, host review and reproducible panel artifacts.
 - [Cooperative assistance games](docs/cooperative_assistance.md) for bounded interactions,
-  the finite CIRL reference and multi-stakeholder party controls.
+  the finite CIRL reference, multi-stakeholder party controls and experimental learned menu replay.
 - [Hindsight replay](docs/hindsight_distillation.md) for authenticated public OPHD captures,
   generating-policy correction, offline comparisons and explicitly bound native CPU replay.
 - [Stakeholder preference beliefs](docs/preference_beliefs.md) for revisable preference histories

@@ -3838,6 +3838,9 @@ references:
       require separate measurements.
     maturity: Default-off offline scoring and CPU FP32 native VPO replay are implemented. A tiny
       constructed proposal experiment trains a real future teacher and matched replay students.
+      A separate default-off generalized menu adapter retains five stakeholder posteriors and reuses
+      the same teacher/replay engine with independently restricted eligible options. It learns finite
+      menu competence, not communication or constitutional compliance.
       These software and finite-model checks do not establish empirical alignment improvement
       or reproduce the paper's model-scale results.
     local_repo_notes:
@@ -3870,7 +3873,10 @@ references:
       do not establish properties of the multi-stakeholder extension.
     maturity: Default-off finite planning controls, bounded belief updates and governed
       multi-stakeholder interaction contracts are implemented. Planning controls are not learned
-      CIRL policies. Human preference inference, manipulation resistance and generalized
+      CIRL policies. A separate tiny CPU menu teacher and matched VPO/OPHD replay students use
+      five public preference posteriors and independently restricted eligible options. Communication
+      policies and collective welfare are not learned or validated.
+      Human preference inference, manipulation resistance and generalized
       cooperative alignment remain empirically unvalidated.
     local_repo_notes:
     - docs/cooperative_assistance.md

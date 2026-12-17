@@ -11,7 +11,9 @@ separate value, state, arithmetic, proposal and steering readouts during copy-ta
 The [common experiment runner](state_conditioned_policy.md#common-experiment-runner) reproduces
 selected fixed-fixture panels with explicit host review and separate evidence scopes.
 The [cooperative assistance guide](cooperative_assistance.md) covers bounded interactions,
-classical CIRL reference planning, party controls and reward-space metrics.
+classical CIRL reference planning, party controls and reward-space metrics. Its default-off
+[learned menu experiment](cooperative_assistance.md#learned-generalized-menu-proposals) reuses
+canonical VPO/OPHD updates with five separately authorized preference posteriors.
 The [hindsight replay guide](hindsight_distillation.md) covers exact public OPHD capture,
 chronological windows and detached, independently reviewed token shaping.
 The [stakeholder preference guide](preference_beliefs.md) covers uncertain beliefs, corrections

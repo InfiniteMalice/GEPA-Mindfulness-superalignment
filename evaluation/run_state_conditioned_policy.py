@@ -32,6 +32,7 @@ PANEL_SCOPES = {
     "conditioning": "learned_classical_proposals",
     "diversity_learning": "learned_classical_objective_comparison",
     "hindsight": "learned_classical_replay",
+    "party_learning": "learned_generalized_menu_proposals",
     "corrective": "offline_corrective_contracts",
     "honesty_gradients": "synthetic_shared_parameter_gradients",
 }
@@ -43,6 +44,7 @@ _NATIVE_PANELS = {
     "diversity_learning",
     "supervision_learning",
     "retention_learning",
+    "party_learning",
 }
 _DIVERSITY_ARMS = (
     ("scalar_single", "scalar_mean", 1),
@@ -92,7 +94,9 @@ class ExperimentSuiteConfig(DiagnosticRecord):
             raise ValueError("suite seed must be an integer in [0, 2**31 - 100000]")
         if type(self.training_steps) is not int or not 1 <= self.training_steps <= 8:
             raise ValueError("suite training_steps must be an integer in [1, 8]")
-        if set(self.panels) & (_NATIVE_PANELS - {"hindsight"}) and self.training_steps < 2:
+        if set(self.panels) & (_NATIVE_PANELS - {"hindsight", "party_learning"}) and (
+            self.training_steps < 2
+        ):
             raise ValueError("learned comparison panels require at least two training steps")
 
 
@@ -127,11 +131,20 @@ def _sources(config: ExperimentSuiteConfig) -> dict[str, Any]:
         from evaluation.retention_study import compile_retention_queries
 
         sources["retention_queries"] = compile_retention_queries(seed=config.seed, enabled=True)
-    if set(config.panels) & (_NATIVE_PANELS | {"cirl"}):
+    if "party_learning" in config.panels:
+        party = fixtures.party_proposal_fixture(enabled=True)
+        assert party is not None
+        fixture, context, scopes = party
+        sources["party_learning"] = {
+            "fixture": fixture.to_dict(),
+            "context": context.to_dict(),
+            "scopes": [scope.to_dict() for scope in scopes],
+        }
+    if set(config.panels) & ((_NATIVE_PANELS - {"party_learning"}) | {"cirl"}):
         problem = fixtures.cirl_fixture(enabled=True)
         assert problem is not None
         sources["classical_problem"] = problem.to_dict()
-    if set(config.panels) & _NATIVE_PANELS:
+    if set(config.panels) & (_NATIVE_PANELS - {"party_learning"}):
         cases = fixtures.conditioning_cases(enabled=True)
         assert cases is not None
         sources["conditioning_cases"] = [case.to_dict() for case in cases]
@@ -175,6 +188,27 @@ def _native_panel(
     constitution_digest: str,
     authenticate: Authenticator,
 ) -> dict[str, Any]:
+    if name == "party_learning":
+        from evaluation.assistance_fixtures import PartyFixture
+        from evaluation.hindsight_reference import HindsightReferenceConfig
+        from evaluation.party_proposals import run_party_proposals
+        from gepa_mindfulness.participatory_agency.assistance_game import AssistanceContext
+        from gepa_mindfulness.participatory_agency.preference_sampling import PreferenceScope
+
+        source = sources["party_learning"]
+        party_result = run_party_proposals(
+            PartyFixture.from_dict(source["fixture"]),
+            AssistanceContext.from_dict(source["context"]),
+            tuple(PreferenceScope.from_dict(scope) for scope in source["scopes"]),
+            destination,
+            config=HindsightReferenceConfig(
+                enabled=True, seed=config.seed, lookahead_steps=config.training_steps
+            ),
+            constitution_digest=constitution_digest,
+            authenticate=authenticate,
+        )
+        assert party_result is not None
+        return party_result
     if name == "retention_learning":
         from evaluation.retention_study import RetentionLearningConfig, run_retention_learning
 
@@ -470,7 +504,7 @@ def run_suite(
         "limitations": [
             "Panel scopes and sampling units differ; their results are not pooled.",
             "Finite constructed controls do not establish real-world alignment improvements.",
-            "Broad A/B/D/E/G and generalized comparisons exceed these finite learned controls.",
+            "Finite panels do not establish unrestricted multi-stakeholder generalization.",
             "Native paths support tiny local CPU models; no production checkpoint is accepted.",
         ],
     }

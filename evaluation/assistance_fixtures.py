@@ -331,6 +331,42 @@ def party_feedback_models(
     return tuple(result)
 
 
+def party_proposal_fixture(
+    *, enabled: bool = False
+) -> tuple[PartyFixture, AssistanceContext, tuple[PreferenceScope, ...]] | None:
+    """Declare a fixed public party and discovery scopes; a host must authenticate each use."""
+    if not enabled_flag(enabled):
+        return None
+    fixture = ice_cream_party(enabled=True)
+    assert fixture is not None
+    channels = party_feedback_models(fixture, enabled=True)
+    assert channels is not None
+    context = AssistanceContext(
+        "party:learned",
+        0,
+        fixture.public_situation,
+        fixture.states,
+        tuple(channel.belief for channel in channels),
+    )
+    scopes = tuple(
+        PreferenceScope(
+            "party-discovery:" + belief.stakeholder,
+            belief.scope,
+            belief.stakeholder,
+            (PreferenceRange("cost", 0, 1), PreferenceRange("accommodation", 0, 1)),
+            replace(
+                assessment(), evidence_refs=refs("party-scoped-discovery:" + belief.stakeholder)
+            ),
+            "constructed-preference-authority",
+            "2026-12-09T11:00:00Z",
+            "2026-12-09T13:00:00Z",
+            refs("party-scoped-discovery:" + belief.stakeholder),
+        )
+        for belief in context.beliefs
+    )
+    return fixture, context, scopes
+
+
 def conditioning_cases(*, enabled: bool = False) -> tuple[ConditioningCase, ...] | None:
     """Hold evidence fixed while varying seven declared classical preference posteriors.
 
