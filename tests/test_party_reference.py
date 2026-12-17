@@ -294,3 +294,40 @@ def test_unselected_correction_requires_declared_target_with_active_observation(
     with pytest.raises(ValueError, match="declared stakeholder|active stakeholder observation"):
         run(prepare=policy, authorize=authorize)
     assert grants == []
+
+
+@pytest.mark.parametrize("intent", ["propose_solution", "request_clarification"])
+def test_derived_party_identifiers_are_validated_before_a_grant_is_consumed(intent):
+    grants = []
+
+    def policy(context):
+        turn = prepare(context)
+        candidate = replace(turn.candidates[0], intent=intent)
+        return replace(turn, candidates=(candidate,))
+
+    def authorize(action):
+        grants.append(action.action_id)
+        return grant(action)
+
+    with pytest.raises(ValueError):
+        run(game_id="x" * 4094, prepare=policy, authorize=authorize)
+    assert grants == []
+
+
+def test_party_identifier_preflight_reserves_the_largest_budgeted_turn_suffix():
+    calls = []
+    with pytest.raises(ValueError):
+        run(game_id="x" * 4083, max_turns=16, prepare=lambda context: calls.append(context))
+    assert calls == []
+
+
+def test_party_identifier_at_exact_derived_limit_can_complete_a_transition():
+    def policy(context):
+        turn = prepare(context)
+        candidate = replace(turn.candidates[0], intent="defer_decision")
+        return replace(turn, candidates=(candidate,))
+
+    report = run(game_id="x" * 4082, max_turns=16, prepare=policy)
+    assert report["game"]["status"] == "defer_decision"
+    assert report["interactions"]["authorized_transitions"] == 1
+    assert len(report["game"]["final_context"]["states"]["snapshot_id"]) == 4095

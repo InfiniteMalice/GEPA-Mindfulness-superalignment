@@ -185,6 +185,8 @@ def run_party(
     _integer(seed, "seed", 0, 2**32 - 1)
     _integer(max_turns, "max_turns", 1, 16)
     bounded_text(game_id, "game_id")
+    for suffix in ("transition", "feedback"):
+        bounded_text(f"{game_id}:{suffix}:{max_turns}", "derived party snapshot_id")
     if not callable(prepare) or not callable(authorize):
         raise ValueError("party reference requires host preparation and runtime authorization")
     channels = party_feedback_models(source, accuracy=accuracy, query_cost=query_cost, enabled=True)

@@ -147,6 +147,10 @@ respect interruption. That action still consumes a separate external runtime gra
 cannot authorize an action or bypass interruption checks. Preference events and interruptions
 do not change allergy, contamination, consent or other factual records.
 
+Before preparation, the runner validates both derived snapshot identifiers using the largest
+budgeted turn number. An overlong game identifier is rejected before any runtime grant can be
+consumed. `tests/test_party_reference.py` covers both transition branches and the exact limit.
+
 The runner authenticates the protocol before preparation and the result after the canonical
 game returns. The constructed protocol is bounded to 256 KiB. Each prepared turn is bounded to
 256 KiB before authorization, including complete governance and accommodation records. The
