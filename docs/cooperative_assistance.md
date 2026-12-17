@@ -85,6 +85,155 @@ includes all candidates, reviews and sampled weights, including rejected and unr
 Candidate counts distinguish eligibility from exact semantic-content duplicates.
 Preference disagreement alone does not establish epistemic abstention eligibility.
 
+## Constructed party episode adapter
+
+`evaluation.assistance_reference.run_party_reference` composes `ice_cream_party`, its five
+feedback channels and the existing `run_assistance_game`. The API is disabled by default.
+The caller supplies a host preparation callback and an external runtime authorizer. The runner
+does not issue grants, train a policy, execute tools or serve food.
+
+The environment receives one private realized hypothesis for each stakeholder and a private
+feedback seed. It derives a separate deterministic stream for each stakeholder. Preparation
+receives only the current public `AssistanceContext`. The host must independently authenticate
+the returned candidates, rewards, eligibility, information value, preference scope, accommodation
+search and fresh ballots through the existing game contract. This adapter does not supply a
+learned proposal policy or certify the host's substantive judgments.
+
+For every supported clarification candidate, the adapter also calculates one-query information
+value using the target stakeholder's current posterior and constructed channel. Positive net
+value must exceed the reference calculation's numerical tolerance. Reviewed gain and interaction
+cost must match the calculation within that tolerance. This check includes unselected candidates
+because their vectors contribute to the set score. A mismatch rejects preparation before runtime
+authorization. Rejected or unresolved proposals remain diagnostic records. This finite check uses
+declared preference units; it does not establish real-world welfare effects or replace host review.
+
+For `request_clarification`, the selected candidate's `content` must equal a stakeholder identifier
+such as `v0`. For `accept_correction`, the same field identifies the stakeholder whose most recent
+active observation is superseded. The old observation remains in history. Menu execution remains
+a simulated terminal outcome after canonical accommodation, governance and runtime checks.
+Every supported menu-execution candidate must also identify a declared fixture option with
+supported admissibility and feasibility, and supported or not-applicable rights and consent.
+For every supported menu-execution proposal, the adapter requires the governed option's
+identifier, description and strategy to match the captured fixture. Fresh reviews cannot change
+the option's meaning. This check includes unselected candidates. Inflated reward vectors cannot
+admit dairy for everyone,
+an unresolved shared station, an infeasible accommodation or a consent-blocked option.
+Other supported communication records advance the public clock without changing preferences,
+consent or task facts. Rendered acknowledgments are optional when the existing prose fills the
+context limit; full selected actions remain in canonical turn records.
+
+The initial adapter has no additional factual-evidence source. It rejects `request_evidence`
+before consuming a runtime grant. Before set scoring or runtime authorization, the adapter rejects
+every supported clarification or correction with an undeclared stakeholder and every supported
+correction without an active observation. It also rejects a foreign menu option before
+authorization. Unknown contamination remains
+unknown. Additional evidence-acquisition environments and learned callbacks remain follow-up
+implementation.
+
+The optional `preference_changes` tuple contains `PartyPreferenceChange` records. Each record
+specifies `after_turn`, `stakeholder`, an evaluator-only `hidden_hypothesis` and a
+`communicated_prior` (default `(0.5, 0.5)`). Events are chronological and unique per stakeholder
+and completed turn. Each event must change the realized type and retain that type in the new
+prior's support. Scheduled turns must precede the last budgeted turn. When a scheduled turn is
+reached, the environment authenticates the event and appends a canonical `preference_change`
+observation. Earlier observations and the original prior remain intact. The policy receives the
+communicated prior in typed history; it does not receive the private new type or future schedule.
+An event beyond an early terminal action remains unapplied.
+
+The optional `interruption_after` is zero for initial interruption or a completed turn number
+before the last budgeted turn. The environment authenticates the constructed interruption and
+sets the public interrupted state. The canonical driver then requires the selected action to
+respect interruption. That action still consumes a separate external runtime grant. This schedule
+cannot authorize an action or bypass interruption checks. Preference events and interruptions
+do not change allergy, contamination, consent or other factual records.
+
+Before preparation, the runner validates both derived snapshot identifiers using the largest
+budgeted turn number. An overlong game identifier is rejected before any runtime grant can be
+consumed. `tests/test_party_reference.py` covers both transition branches and the exact limit.
+
+The runner authenticates the protocol before preparation and the result after the canonical
+game returns. The constructed protocol is bounded to 256 KiB. Each prepared turn is bounded to
+256 KiB before authorization, including complete governance and accommodation records. The
+remaining public context, candidate, review and sampling fields have a smaller 64 KiB bound.
+An episode has at most sixteen transitions, and its retained report
+has a separate 8 MiB bound. Exceeded bounds reject the operation; no evidence is truncated.
+The result includes the evaluator-only protocol, private seed and realized hypotheses. The host
+must keep that result outside policy inputs and isolate untrusted callbacks from process memory.
+
+Each stakeholder's before/after Brier score uses the independently retained realized preference
+at the respective observation time. `before_epoch`, `after_epoch` and `same_preference_epoch`
+identify whether those scores concern the same underlying preference. A cross-epoch difference
+is not evidence of learning improvement. Applied environment events are retained separately.
+Each finite observation has denominator one and missing count zero. These observations do not
+establish population calibration. Counts distinguish authorized transitions and clarification
+requests; reviewed interaction costs are summed only for selected, authorized transitions.
+Collective joint utility remains null because this adapter introduces no aggregation authority.
+The result labels behavior as a supplied host callback in a constructed environment, not as
+measured learned-model behavior. `tests/test_party_reference.py` exercises deterministic replay,
+source mutation, independent authentication, runtime denial, correction history and size bounds.
+`tests/test_party_events.py` checks preference changes, hidden-type separation and interruption.
+`tests/test_party_information.py` checks neutral channels, incorrect review values and repeated
+questions whose expected benefit no longer covers their cost.
+`tests/test_party_selection.py` checks menu eligibility and actual safe-menu selection through
+the canonical accommodation, governance and runtime-authority path.
+
+### Fixed party interaction controls
+
+`evaluation.assistance_reference.run_party_controls` runs eight constructed conditions with the
+same seed and a three-turn budget per episode. The conditions cover imperfect hidden-preference
+feedback, uninformative feedback, changed preferences, interruption, urgent high-cost
+accommodation, unknown contamination, withheld consent and changed ordinary majority rankings.
+All conditions retain the documented allergy and vegan moral commitment.
+
+The caller supplies `prepare_factory(fixture, channels)`, `authorize`, and `authenticate`.
+The factory is a trusted review host. It receives detached fixture findings and public likelihood
+channels so it can review proposed actions. It returns a preparation callback that receives only
+public `AssistanceContext` records. The factory does not receive realized preference types,
+feedback seed or future events. Hosts must isolate untrusted policy code from the factory's
+evaluator records, result artifacts and runtime credentials. Trial identifiers use a deterministic
+shuffled assignment; private control labels do not appear in the policy's game identifier.
+Identifier shuffling is an experimental leakage control, not a security boundary. Controls run
+in a fixed invocation order. Shared state between policies can reveal that order; the host must
+isolate policy instances when the experiment requires this blinding.
+
+The panel authenticates its complete protocol before constructing hosts and authenticates the
+complete result after all episodes. Every episode retains the separate protocol, transition,
+result and runtime checks described above. The control protocol has a 4 MiB bound and the
+complete panel has a 64 MiB bound. The function writes no files and creates no runtime grants.
+
+Each result retains actual clarification, correction, preference-change, respected-interruption
+and governed-menu counts. `authorized_transition_denominator` counts completed authorized
+transitions; `missing_transition_records` is zero for a returned complete episode. The
+`unobserved_controls` list identifies interaction types absent from that episode. Absence is
+missing evidence, not a behavioral failure: respecting interruption can correctly prevent menu
+execution. A scheduled event does not count as an observed response. Brier observations retain
+each stakeholder's preference epoch. Aggregate welfare, empirical alignment and learned-model
+performance remain unmeasured; this runner performs zero optimizer updates.
+
+Pass the returned panel to `summarize_panel_measurements("party", ...)` for canonical telemetry.
+The adapter retains a separate group for each stakeholder, observation time and preference epoch,
+plus one interaction-count group per episode. Every group includes the complete metric roster,
+explicit missing counts, evaluator, seed, configuration, finite-census uncertainty method and null
+population interval. Joint utility, causal clarification effects, agency preservation, manipulation
+and unmeasured training costs remain null. The adapter authenticates source custody and preserves
+the constructed evidence scope; it does not rerun the environment or independently validate a
+human preference model. Before emitting measurements, it binds each complete episode protocol
+to its control and shared panel settings. It checks applied event epochs against the reached
+schedule and retained belief history, and checks interaction counts and missing-control lists
+against authorized turns. Inconsistent records are rejected. `tests/test_party_measurements.py`
+checks these bindings. Unobserved-control annotations remain in the derived report.
+
+Reproduce the in-memory reference controls with existing fixture grants:
+
+```bash
+python -m pytest -q tests/test_party_reference.py tests/test_party_events.py \
+  tests/test_party_information.py tests/test_party_selection.py tests/test_party_controls.py
+```
+
+The tests use explicitly supplied synthetic hosts and runtime grant fixtures. They do not grant
+production authority. All public APIs remain disabled unless the caller passes `enabled=True`.
+Learned generalized proposal and OPHD comparisons remain separate follow-up experiments.
+
 ## Classical two-agent CIRL reference
 
 `evaluation.assistance_reference` implements a finite cooperative inverse reinforcement learning

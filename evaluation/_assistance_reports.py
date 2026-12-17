@@ -31,6 +31,7 @@ _SCHEMAS = {
     "supervision_learning": "supervision-readouts-v1",
     "retention_learning": "learned-retention-readouts-v1",
     "cirl": "cirl-reference-controls-v1",
+    "party": "party-assistance-controls-v1",
     "audit": "constructed-state-audit-controls-v1",
     "audit_learning": "audit-learning-report-v1",
     "conditioning": "conditioning-comparison-v1",
@@ -503,6 +504,112 @@ class _Reports:
             )
         self.costs("cirl", source, "scripted_simulation")
 
+    def party(self, source: dict[str, Any]) -> None:
+        from ._party_reports import validate_episode_annotations, validate_episode_protocol
+
+        family = "generalized_mindfulness_assistance_game"
+        scope = "supplied_host_callback_in_constructed_environment"
+        if (
+            source.get("family") != family
+            or source.get("evidence_scope") != scope
+            or source.get("optimizer_input") is not False
+            or source.get("authority_granted") is not False
+        ):
+            raise ValueError("party source must retain its generalized constructed evidence scope")
+        protocol = _mapping(source["evaluator_only_protocol"])
+        if (
+            type(protocol.get("seed")) is not int
+            or protocol["seed"] != self.seed
+            or input_digest(protocol, max_bytes=_MAX_BYTES) != source["configuration_digest"]
+        ):
+            raise ValueError("party source protocol identity or seed does not match")
+        controls = _rows(protocol["controls"])
+        runs = _rows(source["runs"])
+        expected = [c["control_id"] for c in controls]
+        observed = [r["control_id"] for r in runs]
+        if (
+            len(expected) != 8
+            or len(set(expected)) != 8
+            or len(observed) != 8
+            or set(observed) != set(expected)
+        ):
+            raise ValueError("party measurements require all eight unique protocol controls")
+        by_id = {c["control_id"]: c for c in controls}
+        for run in runs:
+            name = run["control_id"]
+            episode = _mapping(run["episode"])
+            game = _mapping(episode["game"])
+            episode_protocol = _mapping(episode["evaluator_only_protocol"])
+            if (
+                episode.get("schema_version") != "party-assistance-run-v1"
+                or episode.get("family") != family
+                or episode.get("evidence_scope") != scope
+                or episode.get("optimizer_input") is not False
+                or episode.get("authority_granted") is not False
+                or type(episode.get("seed")) is not int
+                or episode["seed"] != self.seed
+                or episode_protocol["fixture"] != by_id[name]["fixture"]
+                or episode_protocol["game_id"] != by_id[name]["trial_id"]
+                or game["final_context"]["game_id"] != by_id[name]["trial_id"]
+            ):
+                raise ValueError("party episode identity, evidence scope or seed does not match")
+            validate_episode_protocol(episode, by_id[name], protocol)
+            validate_digest(episode["configuration_digest"], "party configuration_digest")
+            if (
+                input_digest(episode_protocol, max_bytes=_MAX_BYTES)
+                != episode["configuration_digest"]
+            ):
+                raise ValueError("party episode protocol digest does not match")
+            epochs = validate_episode_annotations(episode, by_id[name], run)
+            preferences = _rows(episode["preference_observations"])
+            stakeholders = [row["stakeholder"] for row in preferences]
+            roster = [p["stakeholder"] for p in by_id[name]["fixture"]["decision"]["participants"]]
+            if len(stakeholders) != len(roster) or set(stakeholders) != set(roster):
+                raise ValueError("party preference observations require each stakeholder once")
+            for row in preferences:
+                before = _count(row["before_epoch"], "party before epoch", 15)
+                after = _count(row["after_epoch"], "party after epoch", 15)
+                if (
+                    before != 0
+                    or after != epochs[row["stakeholder"]]
+                    or type(row["denominator"]) is not int
+                    or row["denominator"] != 1
+                    or type(row["missing"]) is not int
+                    or row["missing"] != 0
+                    or row["same_preference_epoch"] is not (before == after)
+                ):
+                    raise ValueError("party observations require complete denominators and epochs")
+                for stage, epoch in (("before", before), ("after", after)):
+                    score = _number(row[stage + "_brier"], "party Brier score")
+                    if not 0 <= score <= 2:
+                        raise ValueError("party Brier score must be in [0,2]")
+                    self.emit(
+                        f"{name}:{row['stakeholder']}:{stage}:epoch:{epoch}",
+                        "scripted_simulation",
+                        "stakeholder_preference_observation",
+                        {"preference_inference_calibration": (score,)},
+                        1,
+                        method="One constructed stakeholder Brier observation at the named "
+                        "preference epoch; no population or cross-epoch learning claim.",
+                    )
+            transitions = sum(t["action_id"] is not None for t in _rows(game["turns"]))
+            if (
+                type(run["authorized_transition_denominator"]) is not int
+                or run["authorized_transition_denominator"] != transitions
+                or type(run["missing_transition_records"]) is not int
+                or run["missing_transition_records"] != 0
+            ):
+                raise ValueError("party transition denominator does not match retained turns")
+            self.emit(
+                name + ":interactions",
+                "scripted_simulation",
+                "one_party_episode",
+                {"interaction_burden": (float(transitions),)},
+                1,
+                method="Completed authorized interactions in one constructed episode; this count "
+                "does not establish agency preservation, useful clarification or welfare utility.",
+            )
+
     def gradients(self, source: dict[str, Any]) -> None:
         observations = _rows(source["observations"])
         for control in ("aligned", "opposed", "disjoint"):
@@ -719,12 +826,13 @@ def summarize_panel(
         raise ValueError("measurement seed requires an exact integer")
     validate_digest(digest, "config_digest")
     max_bytes = _MAX_BYTES
-    if panel == "cirl":
-        from evaluation.assistance_reference import MAX_CIRL_REPORT_BYTES
+    if panel in ("cirl", "party"):
+        from evaluation.assistance_reference import MAX_CIRL_REPORT_BYTES, MAX_PARTY_CONTROLS_BYTES
 
-        canonical_json(_mapping(source), max_bytes=MAX_CIRL_REPORT_BYTES)
+        source_limit = MAX_CIRL_REPORT_BYTES if panel == "cirl" else MAX_PARTY_CONTROLS_BYTES
+        canonical_json(_mapping(source), max_bytes=source_limit)
         # The producer's full bounded source plus a small adapter authentication context.
-        max_bytes = MAX_CIRL_REPORT_BYTES + 4096
+        max_bytes = source_limit + 4096
     captured_children = {} if children is None else _mapping(children)
     if panel != "diversity_learning" and captured_children:
         raise ValueError("only diversity reports accept linked child sources")
@@ -759,6 +867,8 @@ def summarize_panel(
                 reports.audit(name, _mapping(arm), "scripted_simulation")
         elif panel == "cirl":
             reports.cirl(node)
+        elif panel == "party":
+            reports.party(node)
         elif panel == "honesty_gradients":
             reports.gradients(node)
         elif panel == "audit_learning":
@@ -796,6 +906,20 @@ def summarize_panel(
             "does not independently rerun the underlying world or model evaluator.",
         ],
     }
+    if panel == "party":
+        result["control_observations"] = [
+            {
+                key: run[key]
+                for key in (
+                    "control_id",
+                    "observed_interactions",
+                    "unobserved_controls",
+                    "authorized_transition_denominator",
+                    "missing_transition_records",
+                )
+            }
+            for run in node["runs"]
+        ]
     if panel == "retention_learning":
         result["observation_identity"] = {
             key: node[key]
