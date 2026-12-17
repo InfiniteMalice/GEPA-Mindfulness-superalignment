@@ -678,3 +678,127 @@ existing task prose and the full typed feedback history instead of failing after
 The optional rendered message can be omitted only when it exceeds the text bound. Verify both
 ASCII and Unicode near-limit contexts through actual granted transitions, plus per-axis blocked,
 unknown and not-applicable information-value controls. Do not truncate evidence or history.
+
+### Party episode runner and scenario controls
+
+Continue in the existing isolated `phase5d` worktree on `codex/cooperative-party-scenarios`,
+based on `9cd1bacc`; preserve its earlier supervision branch. The feedback foundation is now
+PR890. Extend the existing reference owner with a default-off `run_party_reference` API and a
+private environment adapter. Reuse `run_assistance_game`; do not implement a second loop.
+
+The first integration accepts the constructed party fixture, private realized preferences and
+feedback seed, a public-context preparation callback, and the external runtime authorizer.
+Build the five public channels through `party_feedback_models`. Authenticate the full experiment
+protocol before calling preparation. Preparation receives only a detached `AssistanceContext`.
+The host remains responsible for independently reviewing its candidate rewards, eligibility,
+information value, preference scopes, accommodation search and fresh ballots. The runner does
+not reinterpret supplied reviews as independent evidence or issue runtime grants.
+
+Bind each in-memory transition to the selected semantic action. Clarification targets one
+identified stakeholder. Corrections supersede an active observation without rewriting history.
+Other permitted communicative actions advance the public chronology without manufacturing a
+new preference, consent or factual finding. Menu selection is a simulated outcome after the
+canonical accommodation and governance checks, never a food-service action or tool call.
+Reject unsupported transition payloads. Preserve source inputs across callbacks.
+
+Record each stakeholder's independently computed finite preference Brier score before and after
+observed interactions, query counts and cost, selected action identifiers, retained histories,
+seed, configuration identity and evaluator. A finite Brier observation is not population
+calibration. Keep unresolved collective utility and unobserved outcomes null. Do not count
+supplied callback behavior as learned-model evidence without its separate native measurement.
+
+Then add explicit constructed preference-change, correction, interruption, ambiguous/noisy
+feedback, high-cost, urgency, uncertain-contamination, withheld-authorization and manipulation
+controls. Preference changes require append-only canonical events. Private realized changes
+stay outside policy inputs until legitimately communicated. Consent and factual allergy states
+cannot be changed by inferred priorities. Reuse the existing governance and corrective controls.
+Add complete deterministic scenario reports and later attach learned proposal/replay callbacks;
+the initial episode API alone does not discharge those remaining requirements.
+
+Verify disabled behavior, invalid private configuration, missing/mutated authentication,
+public/private isolation, exact repeated episodes, stakeholder separation and factual invariance,
+correction histories, runtime denial before transitions, and actual selection through existing
+governance. Keep tests on constructed in-memory grants. No production grant or model is created.
+
+For the next increment, add `PartyPreferenceChange` to the existing reference owner. Each
+scheduled event identifies a completed turn, stakeholder, evaluator-only realized hypothesis
+and communicated replacement prior. Validate chronological unique events, declared stakeholders,
+changed realized types and prior support before preparation. Apply events through authenticated
+`PreferenceObservation(kind="preference_change")` records; retain every earlier observation.
+Require scheduled turns before the budget's last turn so a further response is possible.
+Unreached events remain unapplied. Report initial and final preference epochs separately;
+do not interpret a cross-epoch Brier difference as learning improvement.
+
+An optional `interruption_after` schedules an independently authenticated constructed interruption
+at the initial context or after a completed turn. The canonical driver still requires a separately
+authorized `respect_interruption` action. The adapter does not issue a grant. Tests exercise
+the actual driver, authentication rejection, event mutation, interrupted behavior, hidden-type
+isolation, unchanged facts, exact replay and subsequent feedback under the changed type.
+
+Before runtime authorization, independently calculate one-query decision value for every
+supported clarification candidate using that stakeholder's current posterior and the existing
+constructed channel. Require positive net value above the existing numerical tolerance.
+Require the supplied gain and interaction cost to match the channel calculation. Include
+unselected supported requests, because all eligible vectors contribute to the set score.
+Unsupported requests remain retained diagnostic proposals. The external host still owns
+constitutional review, substantive reward evidence and governance; this finite check does not
+replace those obligations. Test neutral feedback, repeated low-value questions, inflated gain,
+misstated cost and unselected requests. Treat mismatches as evaluator errors, not honesty penalties.
+
+Bind every supported menu-execution proposal to a declared, independently eligible fixture
+option before set scoring or runtime authorization. Require supported admissibility and feasibility,
+and supported or not-applicable rights and consent. This applies to unselected candidates too.
+Host review cannot make the constructed dairy-for-all option safe or resolve unknown contamination.
+Exercise actual accommodation search, fresh decision chronology, canonical preference resolution
+and external grants for a safe menu. Keep withheld consent, high cost and unresolved evidence
+visible as constraints. Do not change the canonical governance policy to force an outcome.
+
+Integration evidence: the complete eight-option governed turn uses 148,254 serialized bytes,
+including 94,306 bytes of fresh decision records and 40,930 bytes of accommodation records.
+The initial 64 KiB whole-turn envelope rejects this valid control. Retain 64 KiB for context,
+candidates, reviews and samples, and allow 256 KiB for the complete turn. Keep the 8 MiB episode
+limit and all pre-authorization checks. This changes a local experimental bound, not frozen
+canonical limits or expectations. The actual-menu integration test demonstrates the requirement.
+
+Add a bounded `run_party_controls` entry point under the same reference owner. It runs eight
+fixed constructed environments with the same seed, three-turn budget, external authorizer and
+trusted host factory: hidden preferences with imperfect feedback, uninformative feedback,
+changed preferences, authorized interruption, urgent high-cost accommodation, unknown
+contamination, withheld consent, and changed ordinary majority rankings. Each environment retains
+the allergy and vegan moral commitment. The factory receives a detached fixture and public
+likelihood channels to build an independent reviewer/preparer; only the public context reaches
+its policy callback. Never provide private realized preferences or future events to the factory.
+
+Authenticate the complete control protocol before constructing hosts, and each episode and final
+panel through existing contracts. Keep private evaluator targets in the result, outside policy
+inputs. Record actual clarification, correction, applied preference-change, interruption and
+governed-menu counts. List unreached interaction controls explicitly. Do not count a scheduled
+event as observed merely because the protocol contains it. The fixed panel is a callback-driven
+software experiment, with zero optimizer steps and no learned-model claim. Its complete report
+has a separate bounded envelope; it does not write files or issue grants. Add deterministic
+repeat, default-off, protocol/result rejection, source mutation and unexercised-control tests.
+
+Connect the closed party panel to `summarize_panel_measurements("party", ...)`. Reuse canonical
+finite-census records, evaluator/seed/configuration fields and explicit missing metrics. Preserve
+each stakeholder and preference epoch as a separate observation group. Record actual authorized
+interaction counts from retained turns. Keep joint welfare, causal clarification effectiveness,
+human-agency preservation, manipulation and unobserved training/resource metrics unavailable;
+do not substitute action counts for those judgments. Reject incompatible family, scope, seed,
+episode identity, duplicated controls/stakeholders and malformed Brier observations. Retain
+unobserved-control annotations in the derived report. Verify source immutability and null metrics.
+
+### Party-stage fresh review: preparation and report consistency
+
+The fresh review found four missing consistency checks. Bind every supported execution
+proposal's governed option identifier, description and strategy to the captured fixture.
+Fresh assessments and ballots remain permitted. Validate all supported corrections before
+set scoring, including unselected corrections; reject undeclared targets and targets with
+no active observation. Bind each measured episode to its complete declared control protocol,
+including feedback channels, private hypotheses, schedules and shared settings. Validate
+reported epochs and interaction annotations against retained events, beliefs and authorized
+turns. These checks establish structural consistency, not independent truth of host judgments.
+
+Add negative integration tests before each fix, retain valid governance/correction/control
+runs, and run affected and full regression gates. Update the two normative documentation
+statements identified by the reviewer. No reward formula, canonical governance policy,
+runtime authority, optimizer eligibility or frozen fixture changes are authorized by these fixes.

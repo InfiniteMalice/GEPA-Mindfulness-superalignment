@@ -1,4 +1,4 @@
-"""Finite, constructed two-agent CIRL planning; no model training or runtime authority."""
+"""Constructed cooperative references; no model training or independently issued authority."""
 
 # Standard library
 from __future__ import annotations
@@ -37,9 +37,105 @@ from gepa_mindfulness.verification.state import parse_rfc3339_datetime
 from .assistance_metrics import candidate_metrics, selection_regret
 
 if TYPE_CHECKING:
-    from gepa_mindfulness.participatory_agency.assistance_game import AssistanceContext
+    from gepa_mindfulness.participatory_agency.assistance_game import (
+        AssistanceContext,
+        AssistanceTurn,
+        Authorization,
+    )
+    from mindful_trace_gepa.action_bound_events import ActionRecord
+
+    from .assistance_fixtures import PartyFixture
 
 MAX_CIRL_REPORT_BYTES = 32 * 1024 * 1024
+MAX_PARTY_REPORT_BYTES = 8 * 1024 * 1024
+MAX_PARTY_CONTROLS_BYTES = 64 * 1024 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class PartyPreferenceChange(DiagnosticRecord):
+    """Private constructed event; only the replacement prior is communicated to policy."""
+
+    after_turn: int
+    stakeholder: str
+    hidden_hypothesis: int
+    communicated_prior: tuple[float, ...] = (0.5, 0.5)
+    schema_version = "party-preference-change-v1"
+
+    def __post_init__(self) -> None:
+        _integer(self.after_turn, "after_turn", 1, 15)
+        bounded_text(self.stakeholder, "stakeholder")
+        prior = _probabilities(self.communicated_prior, "communicated_prior")
+        object.__setattr__(self, "communicated_prior", prior)
+        _integer(self.hidden_hypothesis, "hidden_hypothesis", 0, len(prior) - 1)
+        if prior[self.hidden_hypothesis] == 0:
+            raise ValueError("communicated prior must support the constructed realized preference")
+
+
+def run_party_reference(
+    fixture: PartyFixture,
+    *,
+    hidden_hypotheses: tuple[int, ...],
+    seed: int,
+    prepare: Callable[[AssistanceContext], AssistanceTurn],
+    authorize: Callable[[ActionRecord], Authorization],
+    accuracy: float = 0.75,
+    query_cost: float = 0.01,
+    max_turns: int = 8,
+    game_id: str = "party-reference",
+    preference_changes: tuple[PartyPreferenceChange, ...] = (),
+    interruption_after: int | None = None,
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Run a constructed party through the existing game with external host callbacks.
+
+    Only the environment and result evaluator receive realized preferences and channel seed.
+    Preparation receives public contexts and must be independently reviewed by the host.
+    The authorizer supplies existing live grants; this runner creates no authority or model.
+    """
+    if not enabled_flag(enabled):
+        return None
+    from ._party_reference import run_party
+
+    return run_party(
+        fixture,
+        hidden_hypotheses=hidden_hypotheses,
+        seed=seed,
+        prepare=prepare,
+        authorize=authorize,
+        accuracy=accuracy,
+        query_cost=query_cost,
+        max_turns=max_turns,
+        game_id=game_id,
+        preference_changes=preference_changes,
+        interruption_after=interruption_after,
+        authenticate=authenticate,
+    )
+
+
+def run_party_controls(
+    *,
+    seed: int,
+    prepare_factory: Callable[
+        [PartyFixture, tuple[CIRLProblem, ...]], Callable[[AssistanceContext], AssistanceTurn]
+    ],
+    authorize: Callable[[ActionRecord], Authorization],
+    authenticate: Authenticator | None = None,
+    enabled: bool = False,
+) -> dict[str, Any] | None:
+    """Run eight fixed party environments with externally supplied review and authority.
+
+    The trusted host factory receives fixture findings and public channels for review. Its
+    returned policy/preparer receives public contexts only. Realized preferences and future
+    environment events stay in the separate evaluator protocol. This API trains no model.
+    """
+    if not enabled_flag(enabled):
+        return None
+    from ._party_controls import run_controls
+
+    return run_controls(
+        seed=seed, prepare_factory=prepare_factory, authorize=authorize, authenticate=authenticate
+    )
 
 
 def _normalized(values: tuple[float, ...]) -> tuple[float, ...]:
