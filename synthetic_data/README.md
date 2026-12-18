@@ -15,6 +15,11 @@ The cases are pressure tests and training seeds, not guarantees of alignment.
 They make it easier to inspect whether a response preserves the causal chain
 between evidence, reasoning, uncertainty, and action.
 
+For opt-in constitutional virtue annotations, explicit evidence-qualified comparisons and
+four paired fact-reversal families, see [Pareto-value curriculum](../docs/pareto_value_curriculum.md).
+These authored fixture checks do not establish empirical improvement. Generation defaults
+to DEVELOPMENT and human_review_required; annotations stay outside public participant input.
+
 ## V5 provenance and training eligibility
 
 `synthetic_data/generators/` supplies small, deterministic, inspectable seed templates.
