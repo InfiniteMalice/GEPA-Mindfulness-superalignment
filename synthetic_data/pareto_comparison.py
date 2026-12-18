@@ -54,7 +54,12 @@ def compare_values(annotation: ValueAnnotation, *, enabled: bool = False) -> dic
     feasible = [a for a in annotation.alternatives if not a.constraint_violations]
     pairs = []
     dominated = set()
-    unresolved: set[str] = set()
+    unresolved = {
+        a.action_id
+        for a in feasible
+        if {e.imperative for e in a.estimates if e.value is not None and e.evidence_refs}
+        != set(IMPERATIVES)
+    }
     for left, right in combinations(feasible, 2):
         relation = _relation(left, right)
         pairs.append({"left": left.action_id, "right": right.action_id, "relation": relation})

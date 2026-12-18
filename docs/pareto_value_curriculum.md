@@ -51,9 +51,11 @@ For each remaining pair, it checks all three co-equal imperatives:
 needs evidence. Missing evidence prevents a dominance claim even when other known dimensions
 favor one alternative. The report retains all pair relations, excluded and feasible choices,
 residual costs with affected parties, and confirmed nondominated choices. A choice is
-confirmed only if no feasible competitor dominates it and every comparison with it is
-resolved. `undetermined_choices` retains choices that are not proven dominated but have
-at least one unresolved comparison. These remain candidates for further evidence review.
+confirmed only if it has an estimate and citation for every imperative, no feasible competitor
+dominates it, and every comparison with it is resolved. The evidence requirement also applies
+when it is the sole feasible choice. `undetermined_choices` retains choices that are not proven
+dominated but lack their own evidence or have at least one unresolved comparison. These remain
+candidates for further evidence review.
 
 `defensible_nondominated_choices` additionally requires the host's separate `defensible`
 acceptability annotation with cited evidence. `unacceptable` and `independent_review_required`

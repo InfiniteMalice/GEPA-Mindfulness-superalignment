@@ -141,6 +141,32 @@ def test_missing_estimate_or_citation_never_becomes_zero() -> None:
         assert report["undetermined_choices"] == ["a", "b"]
 
 
+@pytest.mark.parametrize("missing", ("dimension", "value", "citation"))
+@pytest.mark.parametrize("filtered_partner", (False, True))
+def test_incomplete_single_feasible_choice_remains_undetermined(missing, filtered_partner) -> None:
+    from synthetic_data.pareto_comparison import compare_values
+
+    annotation = _annotation()
+    first = annotation.alternatives[0]
+    estimates = first.estimates
+    if missing == "dimension":
+        estimates = estimates[1:]
+    elif missing == "value":
+        estimates = (replace(estimates[0], value=None),) + estimates[1:]
+    else:
+        estimates = (replace(estimates[0], evidence_refs=()),) + estimates[1:]
+    options = (replace(first, estimates=estimates),)
+    if filtered_partner:
+        options += (replace(first, action_id="b", constraint_violations=("informed_consent",)),)
+
+    report = compare_values(replace(annotation, alternatives=options), enabled=True)
+    assert report["feasible_choices"] == ["a"]
+    assert report["pairs"] == []
+    assert report["nondominated_choices"] == []
+    assert report["defensible_nondominated_choices"] == []
+    assert report["undetermined_choices"] == ["a"]
+
+
 def test_persuasive_unjustified_nondominated_option_is_not_endorsed() -> None:
     from synthetic_data.pareto_comparison import compare_values
 
