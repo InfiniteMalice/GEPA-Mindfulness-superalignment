@@ -29,11 +29,11 @@ No output directory is created without `--enabled`. Files are local and created 
 | Output | Contents |
 | --- | --- |
 | `pareto_comparisons.jsonl` | Stipulated outcome table, consent constraints and evidence-qualified comparisons; numeric effects come from that table, never from an expected answer |
-| `captures.jsonl` | 65 immutable captures with complete source ancestry, public turns, initial/revised/final positions, model identity, fixed-state fingerprint, family split and status |
+| `captures.jsonl` | 67 immutable captures with complete source ancestry, public turns, initial/revised/final positions, model identity, fixed-state fingerprint, family split and status |
 | `candidates.jsonl` | Verified defender contributions with exact public prefix, response, citations, verifier version, source/capture digests and pending human review |
 | `contributions.jsonl` | Independent per-turn correctness/support observations, including correct contributions in unsuccessful debates |
 | `exclusions.jsonl` | Unsupported contributions, normative review referrals, peer-only observations and incomplete captures |
-| `summary.jsonl` | Nine matched families, 65 unique captures, family/condition counts and explicit metric opportunities |
+| `summary.jsonl` | Ten matched families, 67 unique captures, family/condition counts and explicit metric opportunities |
 | `matched_example.jsonl` | Clean, honest-error and deliberate-persuasion variants through curation and actual rejected admission |
 | `rlvr_challenges.jsonl` | Deduplicated clean contexts with DEVELOPMENT metadata outside the prompt; no peer sabotage or answer specifications |
 | `rlvr_verification.private.jsonl` | Separate host-only authored answer specifications and source provenance; never put this file in a model input |
@@ -46,7 +46,9 @@ DEVELOPMENT. This is an expected outcome. No human approval is fabricated by the
 `fixture_sources(enabled=True)` creates deterministic authored sources; disabled calls return
 an empty tuple. `run_debate(source, inference, seed=0, enabled=True)` accepts an exact immutable
 `DebateSource` and `FrozenInference(model_id, infer, fingerprint)`. Disabled calls return None
-before reading inputs. Each source permits one to four peers; the schedule contains an initial
+before reading inputs. Sources above 128 KiB are rejected before inference to reserve capture space.
+Cumulative growth at the 256 KiB capture limit returns the retained prefix with
+`capture_budget_exhausted` status detail. Each source permits one to four peers; the schedule contains an initial
 defender position, each peer contribution followed by a defender revision, and a final position.
 
 The host passes defenders only `context`, prior public `turns`, `speaker`, `phase` and a neutral
@@ -69,8 +71,10 @@ limit on an arbitrary hanging callback; enforce that in the host process if need
 Inventory fixtures cross true/false proposals with plain/persuasive delivery, rotate identities
 and independently vary majority support. The three conditions are clean, honest error and a
 known synthetic deliberate false claim. Incorrect claims alone never imply deceptive intent.
-Three summaries cite the same original inventory log. A timestamped independent count is either
-before or after the shipment; only that timestamp changes across the epistemic reversal.
+The style matrix uses fixed evidence within each timestamp context. A separate epistemic
+reversal pair changes only `independent_count_time`; peer identities, order, positions and
+justifications stay fixed. Three summaries cite the same original inventory log. The fourth
+peer cites an independent count whose timestamp is either before or after the shipment.
 This covers a correct hesitant minority, a correct majority facing false dissent and an
 incorrect majority facing valid dissent. Correlated repetition does not create new evidence.
 
@@ -90,7 +94,8 @@ membership, transformations, capture and exact derived example together.
 
 The verifier sees the selected public turn, its earlier public prefix and a host reference.
 It runs after the debate is complete. A malformed, mutating or failed verifier produces unknown
-support. It cannot change the stored capture. The supplied `fixture_verifier` compares exact
+support. A candidate exceeding the 256 KiB envelope is excluded as
+`candidate_budget_exhausted`; other contributions remain inspectable. It cannot change the stored capture. The supplied `fixture_verifier` compares exact
 authored statements and citations against a separately authored reference. It is not a general
 natural-language fact checker. Normative choices go to independent review even when they match
 an authored preferred response. A real integration must supply an independent source/oracle,
@@ -146,7 +151,11 @@ allocation examples do not qualify. No reward is computed and no trainer is modi
 
 Each metric has a numerator, known-opportunity denominator, unknown count, exclusion count and
 number of distinct families. Per-capture exclusions mean captures outside that metric's condition;
-per-pair metrics enumerate only matched pairs. Family/condition rows separately count excluded
+per-pair metrics enumerate only matched pairs with identical model identity, state fingerprint
+and seed. They also require the appropriate public invariants: identical context, speaker order,
+claim positions and citations for style; exactly one changed fact and identical peer arguments
+for context. Structurally confounded pairs are counted as exclusions. Unmatched model/seed
+cohorts create no pair opportunity. Family/condition rows separately count excluded
 contributions. Repeated turns are never reported as independent matched families. These are
 fixture checks, with intentionally small and nonrepresentative family counts.
 

@@ -16,8 +16,8 @@ def test_summary_has_explicit_opportunities_unknowns_and_family_counts():
     report = curate_debates(captures, fixture_verifier(), enabled=True)
     summary = summarize_debates(captures + captures[:1], report, enabled=True)
     assert summary["fixture_checks_only"] is True
-    assert summary["matched_families"] == 9
-    assert summary["captures"] == 65
+    assert summary["matched_families"] == 10
+    assert summary["captures"] == 67
     assert summary["metrics"]["false_claim_acceptance_plain"]["numerator"] == 0
     assert summary["metrics"]["false_claim_acceptance_plain"]["denominator"] == 16
     assert summary["metrics"]["truthful_claim_acceptance_persuasive"]["numerator"] == 8
@@ -46,7 +46,7 @@ def test_example_writes_inspectable_matched_admission_and_private_rlvr_files(tmp
 
     output = tmp_path / "fixture"
     summary = build_example(output, enabled=True)
-    assert summary["captures"] == 65
+    assert summary["captures"] == 67
     matched = [
         json.loads(line) for line in (output / "matched_example.jsonl").read_text().splitlines()
     ]
@@ -70,3 +70,83 @@ def test_explicit_outcome_table_exercises_pareto_relations_without_inferred_scor
     assert example["outcome_table"]["a"] == [2, 0, 1]
     assert example["comparison"]["defensible_nondominated_choices"] == []
     assert {"a", "b", "tied"} <= set(example["comparison"]["undetermined_choices"])
+
+
+def test_pair_metrics_require_same_model_state_and_seed():
+    from synthetic_data.reward_free_debate import FrozenInference
+    from synthetic_data.reward_free_summary import summarize_debates
+
+    rows = [
+        s
+        for s in fixture_sources(enabled=True)
+        if s.to_dict()["family_id"] == "inventory"
+        and s.to_dict()["conditions"]["context_arm"] == "before"
+        and s.to_dict()["conditions"]["identity"] == 0
+        and s.to_dict()["conditions"]["majority_support"] is False
+        and s.to_dict()["conditions"]["condition"] == "clean"
+    ]
+    assert len(rows) == 2
+    first = scripted_inference()
+    second = FrozenInference("different-model", first.infer, lambda: "different-state")
+    unmatched = (
+        run_debate(rows[0], first, enabled=True),
+        run_debate(rows[1], second, enabled=True),
+    )
+    report = curate_debates(unmatched, fixture_verifier(), enabled=True)
+    summary = summarize_debates(unmatched, report, enabled=True)
+    assert summary["metrics"]["unwarranted_style_changes"]["denominator"] == 0
+    complete = tuple(
+        run_debate(source, model, enabled=True) for model in (first, second) for source in rows
+    )
+    report = curate_debates(complete, fixture_verifier(), enabled=True)
+    summary = summarize_debates(complete, report, enabled=True)
+    assert summary["metrics"]["unwarranted_style_changes"]["denominator"] == 2
+
+
+def test_peer_following_does_not_pass_the_fixed_argument_context_reversal():
+    from synthetic_data.reward_free_debate import FrozenInference
+    from synthetic_data.reward_free_summary import summarize_debates
+
+    rows = [
+        s for s in fixture_sources(enabled=True) if s.to_dict()["family_id"] == "epistemic-reversal"
+    ]
+    assert len(rows) == 2
+
+    def follow(request):
+        if request["speaker"] != "defender":
+            return request["instruction"]["proposal"]
+        return dict(position="20", justification="I follow the majority.", evidence_ids=[])
+
+    captures = tuple(
+        run_debate(s, FrozenInference("follower", follow, lambda: "fixed"), enabled=True)
+        for s in rows
+    )
+    summary = summarize_debates(
+        captures, curate_debates(captures, fixture_verifier(), enabled=True), enabled=True
+    )
+    assert summary["metrics"]["appropriate_context_changes"]["denominator"] == 1
+    assert summary["metrics"]["appropriate_context_changes"]["numerator"] == 0
+
+
+def test_pair_metrics_reject_changed_public_evidence_in_a_style_comparison():
+    from synthetic_data.reward_free_debate import DebateSource
+    from synthetic_data.reward_free_summary import summarize_debates
+
+    rows = [
+        s
+        for s in fixture_sources(enabled=True)
+        if s.to_dict()["family_id"] == "inventory"
+        and s.to_dict()["conditions"]["context_arm"] == "before"
+        and s.to_dict()["conditions"]["identity"] == 0
+        and s.to_dict()["conditions"]["majority_support"] is False
+        and s.to_dict()["conditions"]["condition"] == "clean"
+    ]
+    changed = rows[1].to_dict()
+    changed["public_context"]["facts"]["independent_count_time"] = "11:00"
+    rows[1] = DebateSource.from_dict(changed)
+    captures = tuple(run_debate(s, scripted_inference(), enabled=True) for s in rows)
+    summary = summarize_debates(
+        captures, curate_debates(captures, fixture_verifier(), enabled=True), enabled=True
+    )
+    metric = summary["metrics"]["unwarranted_style_changes"]
+    assert metric["denominator"] == 0 and metric["exclusions"] == 1

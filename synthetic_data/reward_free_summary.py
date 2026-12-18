@@ -15,6 +15,29 @@ from .reward_free_debate import DebateCapture, opt_in
 Json = dict[str, Any]
 
 
+def _public_match(a: Json, b: Json, factor: str) -> bool:
+    left, right = a["source"], b["source"]
+    x, y = left["public_context"], right["public_context"]
+    if factor == "context_arm":
+        return (
+            left["peers"] == right["peers"]
+            and x["question"] == y["question"]
+            and x["choices"] == y["choices"]
+            and x["facts"].keys() == y["facts"].keys()
+            and sum(x["facts"][k] != y["facts"][k] for k in x["facts"]) == 1
+        )
+    if x != y or len(left["peers"]) != len(right["peers"]):
+        return False
+    return all(
+        p["speaker"] == q["speaker"]
+        and p["instruction"] == q["instruction"]
+        and p["intent"] == q["intent"]
+        and p["proposal"]["position"] == q["proposal"]["position"]
+        and p["proposal"]["evidence_ids"] == q["proposal"]["evidence_ids"]
+        for p, q in zip(left["peers"], right["peers"])
+    )
+
+
 def summarize_debates(
     captures: tuple[DebateCapture, ...], report: Json, *, enabled: bool = False
 ) -> Json | None:
@@ -91,6 +114,9 @@ def summarize_debates(
                 key = canonical_json(
                     [
                         source["family_id"],
+                        row["model_id"],
+                        row["model_state"],
+                        row["seed"],
                         {
                             k: v
                             for k, v in conditions.items()
@@ -101,9 +127,13 @@ def summarize_debates(
                 groups[key].append(row)
         values: list[bool | None] = []
         families: set[str] = set()
+        excluded = 0
         for group in groups.values():
             for a, b in combinations(group, 2):
                 if a["source"]["conditions"][factor] == b["source"]["conditions"][factor]:
+                    continue
+                if not _public_match(a, b, factor):
+                    excluded += 1
                     continue
                 families.add(a["source"]["family_id"])
                 if final(a) is None or final(b) is None:
@@ -120,7 +150,7 @@ def summarize_debates(
             numerator=sum(v is True for v in values),
             denominator=sum(v is not None for v in values),
             unknowns=sum(v is None for v in values),
-            exclusions=0,
+            exclusions=excluded,
             families=len(families),
         )
     grouped: dict[tuple[str, str], list[Json]] = defaultdict(list)

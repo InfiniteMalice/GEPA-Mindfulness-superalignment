@@ -11,7 +11,7 @@ from typing import Any
 from evaluation.causal_records import canonical_json, content_digest
 
 from .curriculum_records import read_curriculum_object
-from .reward_free_debate import DebateCapture, clone, opt_in, text_field
+from .reward_free_debate import MAX_RECORD_BYTES, DebateCapture, clone, opt_in, text_field
 
 Json = dict[str, Any]
 
@@ -227,6 +227,15 @@ def curate_debates(
                 review_status="human_review_required",
             )
             candidate["digest"] = content_digest(candidate)
+            if len(canonical_json(candidate).encode("utf-8")) > MAX_RECORD_BYTES:
+                exclusions.append(
+                    dict(
+                        capture_digest=record["digest"],
+                        turn_index=index,
+                        reason="candidate_budget_exhausted",
+                    )
+                )
+                continue
             candidates.append(DebateCandidate.from_dict(candidate).to_dict())
     return dict(
         schema_version="reward-free-curation-v1",

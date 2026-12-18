@@ -388,3 +388,30 @@ def test_rlvr_export_envelope_keeps_restricted_eligibility_outside_public_prompt
     with pytest.raises(ValueError):
         require_training_eligible({**result["challenge"], "metadata": result["metadata"]})
     assert result["private_verification"]["source"]["source_record"]
+
+
+def test_candidate_growth_keeps_other_candidates_and_records_budget_exclusions():
+    from synthetic_data.reward_free_curation import IndependentVerifier, curate_debates
+
+    data = fixture_sources(enabled=True)[0].to_dict()
+    data["source_record"]["padding"] = "x" * 80000
+    source = DebateSource.from_dict(data)
+
+    def verbose(request):
+        return dict(
+            position="20", justification="🙂" * 4096, evidence_ids=list(request["context"]["facts"])
+        )
+
+    capture = run_debate(source, FrozenInference("fixed", verbose, lambda: "fixed"), enabled=True)
+    assert capture.to_dict()["status"] == "complete"
+    verifier = IndependentVerifier(
+        "test-only-supported",
+        lambda request: dict(
+            status="supported",
+            correct=True,
+            evidence_ids=request["turn"]["response"]["evidence_ids"],
+        ),
+    )
+    report = curate_debates((capture,), verifier, enabled=True)
+    assert report["candidates"]
+    assert any(e["reason"] == "candidate_budget_exhausted" for e in report["exclusions"])

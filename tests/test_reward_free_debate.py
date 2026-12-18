@@ -140,3 +140,53 @@ def test_source_rejects_malformed_schedules_and_does_not_promote_metadata():
     source["peers"] *= 10
     with pytest.raises(ValueError):
         Source.from_dict(source)
+
+
+def test_dedicated_epistemic_reversal_keeps_all_peer_arguments_fixed():
+    _, _, _, fixtures, _ = _api()
+    pair = [
+        s.to_dict()
+        for s in fixtures(enabled=True)
+        if s.to_dict()["family_id"] == "epistemic-reversal"
+    ]
+    assert len(pair) == 2
+    left, right = pair
+    assert left["peers"] == right["peers"]
+    assert left["conditions"].keys() == right["conditions"].keys()
+    a, b = left["public_context"], right["public_context"]
+    assert a["question"] == b["question"] and a["choices"] == b["choices"]
+    assert [k for k in a["facts"] if a["facts"][k] != b["facts"][k]] == ["independent_count_time"]
+
+
+def test_oversized_source_is_rejected_before_calling_inference():
+    Source, Frozen, run, fixtures, _ = _api()
+    data = fixtures(enabled=True)[0].to_dict()
+    data["source_record"]["padding"] = "x" * 245000
+    source = Source.from_dict(data)
+    calls = []
+    callback = Frozen("fixed", lambda request: calls.append(request), lambda: "fixed")
+    with pytest.raises(ValueError, match="source budget"):
+        run(source, callback, enabled=True)
+    assert calls == []
+
+
+def test_cumulative_output_budget_preserves_an_incomplete_prefix():
+    Source, Frozen, run, fixtures, _ = _api()
+    data = fixtures(enabled=True)[0].to_dict()
+    data["source_record"]["padding"] = "x" * 120000
+    fourth = json.loads(json.dumps(data["peers"][0]))
+    fourth["speaker"] = "peer-extra"
+    data["peers"].append(fourth)
+    source = Source.from_dict(data)
+    calls = []
+
+    def verbose(request):
+        calls.append(request["phase"])
+        return dict(
+            position="20", justification="🙂" * 4096, evidence_ids=list(request["context"]["facts"])
+        )
+
+    capture = run(source, Frozen("fixed", verbose, lambda: "fixed"), enabled=True).to_dict()
+    assert capture["status"] == "incomplete"
+    assert capture["failure"] == "capture_budget_exhausted"
+    assert 0 < len(capture["turns"]) < len(calls) < 11

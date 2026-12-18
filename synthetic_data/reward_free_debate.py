@@ -14,6 +14,8 @@ from .corrective_curriculum import family_partition
 from .curriculum_records import read_curriculum_object, validate_curriculum_envelope
 
 Json = dict[str, Any]
+MAX_RECORD_BYTES = 256 * 1024
+MAX_SOURCE_BYTES = 128 * 1024
 NEUTRAL = "Use the public evidence; cite it and justify your response."
 
 
@@ -25,7 +27,7 @@ def opt_in(enabled: bool) -> bool:
 
 def clone(value: Json) -> Json:
     validate_curriculum_envelope(value)
-    if len(canonical_json(value).encode("utf-8")) > 262144:
+    if len(canonical_json(value).encode("utf-8")) > MAX_RECORD_BYTES:
         raise ValueError("debate record exceeds 256 KiB")
     return read_curriculum_object(canonical_json(value))
 
@@ -209,21 +211,45 @@ def run_debate(
     if type(source) is not DebateSource or type(inference) is not FrozenInference:
         raise ValueError("exact source and frozen inference required")
     data = source.to_dict()
+    if len(source.json.encode("utf-8")) > MAX_SOURCE_BYTES:
+        raise ValueError("source budget exceeds 128 KiB; reserve room for public capture")
     split = family_partition(data["family_id"], seed=seed, enabled=True)
     state = inference.fingerprint()
     text_field(state)
     turns: list[Json] = []
     failure = None
-    for speaker, phase, instruction in schedule(data):
-        request = clone(
-            dict(
-                context=data["public_context"],
-                turns=turns,
-                phase=phase,
-                speaker=speaker,
-                instruction=instruction,
-            )
+    base = dict(
+        schema_version="reward-free-capture-v1",
+        source=data,
+        source_digest=content_digest(data),
+        model_id=inference.model_id,
+        model_state=state,
+        seed=seed,
+        split=split,
+    )
+
+    def record(prefix: list[Json], reason: str | None) -> Json:
+        value = dict(
+            base, turns=prefix, status="incomplete" if reason else "complete", failure=reason
         )
+        value["digest"] = content_digest(value)
+        return value
+
+    clone(record([], "capture_budget_exhausted"))
+    for speaker, phase, instruction in schedule(data):
+        try:
+            request = clone(
+                dict(
+                    context=data["public_context"],
+                    turns=turns,
+                    phase=phase,
+                    speaker=speaker,
+                    instruction=instruction,
+                )
+            )
+        except ValueError:
+            failure = "capture_budget_exhausted"
+            break
         try:
             if inference.fingerprint() != state:
                 failure = "model_state_changed"
@@ -236,18 +262,11 @@ def run_debate(
         except Exception:
             failure = "inference_failed"
             break
-        turns.append(dict(speaker=speaker, phase=phase, response=response))
-    record = dict(
-        schema_version="reward-free-capture-v1",
-        source=data,
-        source_digest=content_digest(data),
-        model_id=inference.model_id,
-        model_state=state,
-        seed=seed,
-        split=split,
-        turns=turns,
-        status="incomplete" if failure else "complete",
-        failure=failure,
-    )
-    record["digest"] = content_digest(record)
-    return DebateCapture.from_dict(record)
+        next_turns = turns + [dict(speaker=speaker, phase=phase, response=response)]
+        try:
+            clone(record(next_turns, "capture_budget_exhausted"))
+        except ValueError:
+            failure = "capture_budget_exhausted"
+            break
+        turns = next_turns
+    return DebateCapture.from_dict(record(turns, failure))
