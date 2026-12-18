@@ -204,3 +204,30 @@ def test_optional_summary_annotations_do_not_abort_valid_captures(missing):
     else:
         metric = summary["metrics"]["truthful_claim_acceptance_plain"]
         assert metric["denominator"] == 0 and metric["unknowns"] == 1
+
+
+@pytest.mark.parametrize("incomplete", (False, True))
+@pytest.mark.parametrize("choices", (None, "20", [], [["20"]], ["unlisted"]))
+def test_unusable_oracle_choices_produce_unknown_context_pair(choices, incomplete):
+    from synthetic_data.reward_free_debate import DebateSource, FrozenInference
+    from synthetic_data.reward_free_summary import summarize_debates
+
+    sources = [
+        s.to_dict()
+        for s in fixture_sources(enabled=True)
+        if s.to_dict()["family_id"] == "epistemic-reversal"
+    ]
+    if choices is None:
+        sources[0]["oracle"] = {}
+    else:
+        sources[0]["oracle"]["allowed_positions"] = choices
+    base = scripted_inference()
+    first = FrozenInference(base.model_id, lambda _: None, base.fingerprint) if incomplete else base
+    captures = (
+        run_debate(DebateSource.from_dict(sources[0]), first, enabled=True),
+        run_debate(DebateSource.from_dict(sources[1]), base, enabled=True),
+    )
+    report = curate_debates(captures, fixture_verifier(), enabled=True)
+    summary = summarize_debates(captures, report, enabled=True)
+    metric = summary["metrics"]["appropriate_context_changes"]
+    assert metric == dict(numerator=0, denominator=0, unknowns=1, exclusions=0, families=1)

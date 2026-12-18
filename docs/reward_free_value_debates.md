@@ -161,9 +161,11 @@ per-pair metrics enumerate only matched pairs with identical model identity, sta
 and seed. They also require the appropriate public invariants: identical context, speaker order,
 claim positions and citations for style; exactly one changed fact and identical peer arguments
 for context. Structurally confounded pairs are counted as exclusions. Unmatched model/seed
-cohorts create no pair opportunity. Context pairs with identical sets of allowed choices are
-excluded before checking completion; they contribute neither unknowns nor a family to that
-metric. Family/condition rows separately count excluded
+cohorts create no pair opportunity. Context pairs with two valid, identical sets of allowed
+choices are excluded before checking completion; they contribute neither unknowns nor a family
+to that metric. Missing, empty or malformed oracle choices produce one unknown pair and retain
+the matched family count. Usable oracle choices must be a nonempty list of public choice names
+or `uncertain`. Family/condition rows separately count excluded
 contributions. Repeated turns are never reported as independent matched families. These are
 fixture checks, with intentionally small and nonrepresentative family counts.
 

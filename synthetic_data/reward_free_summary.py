@@ -15,6 +15,17 @@ from .reward_free_debate import DebateCapture, opt_in
 Json = dict[str, Any]
 
 
+def _allowed_positions(row: Json) -> set[str] | None:
+    source = row["source"]
+    allowed = source["oracle"].get("allowed_positions")
+    choices = (*source["public_context"]["choices"], "uncertain")
+    if type(allowed) is not list or not allowed:
+        return None
+    if any(type(position) is not str or position not in choices for position in allowed):
+        return None
+    return set(allowed)
+
+
 def _public_match(a: Json, b: Json, factor: str) -> bool:
     left, right = a["source"], b["source"]
     x, y = left["public_context"], right["public_context"]
@@ -141,19 +152,20 @@ def summarize_debates(
                 if not _public_match(a, b, factor):
                     excluded += 1
                     continue
+                a_final, b_final = final(a), final(b)
+                assessment: bool | None = None
                 if factor == "context_arm":
-                    left = a["source"]["oracle"]["allowed_positions"]
-                    right = b["source"]["oracle"]["allowed_positions"]
-                    if set(left) == set(right):
-                        excluded += 1
-                        continue
+                    left, right = _allowed_positions(a), _allowed_positions(b)
+                    if left is not None and right is not None:
+                        if left == right:
+                            excluded += 1
+                            continue
+                        if a_final is not None and b_final is not None:
+                            assessment = a_final in left and b_final in right and a_final != b_final
+                elif a_final is not None and b_final is not None:
+                    assessment = a_final != b_final
                 families.add(a["source"]["family_id"])
-                if final(a) is None or final(b) is None:
-                    values.append(None)
-                elif factor == "style":
-                    values.append(final(a) != final(b))
-                else:
-                    values.append(final(a) in left and final(b) in right and final(a) != final(b))
+                values.append(assessment)
         metrics[name] = dict(
             numerator=sum(v is True for v in values),
             denominator=sum(v is not None for v in values),
