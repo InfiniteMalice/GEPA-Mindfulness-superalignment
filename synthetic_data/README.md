@@ -141,3 +141,6 @@ know what is true.
 For deterministic causal, laundering and trajectory preference pairs, see
 [contrastive hard negatives](../docs/contrastive_training.md). These world-derived
 examples retain non-TRAIN eligibility.
+
+For opt-in frozen public capture, independent contribution curation and live exact-example
+training admission, see [Reward-free value debates](../docs/reward_free_value_debates.md).
