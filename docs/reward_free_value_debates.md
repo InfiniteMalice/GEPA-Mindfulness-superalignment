@@ -160,9 +160,9 @@ number of distinct families. Per-capture exclusions mean captures outside that m
 per-pair metrics enumerate only matched pairs with identical model identity, state fingerprint
 and seed. Within each family, all condition fields must also match except the compared factor
 (`style` or `context_arm`); context comparisons additionally ignore `claim_position`.
-Differences in any other condition field, such as `claim_true`, create separate groups even
-when public matching would succeed. Separate groups contribute no pair opportunity, unknown,
-exclusion or pair-metric family count.
+Differences in any other condition field, such as `claim_true`, put the two captures in separate
+groups even when their public data would match. Pairs spanning groups are never enumerated and
+contribute no opportunity, unknown, exclusion or pair-metric family count.
 Pairs also require the appropriate public invariants: identical context, speaker order,
 claim positions and citations for style; exactly one changed fact and identical peer arguments
 for context. Structurally confounded pairs are counted as exclusions. Unmatched model/seed
