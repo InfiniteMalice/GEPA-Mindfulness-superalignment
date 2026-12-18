@@ -61,7 +61,9 @@ argument, reward callback or update interface.
 
 The runner checks the host's state fingerprint before and after each inference. A changed state
 or callback error yields an incomplete capture and stops further turns. Exception details are
-not copied into public records. The fingerprint and callback are host contracts, not isolation
+not copied into public records. A failed or invalid initial fingerprint returns an empty
+`inference_failed` capture with `model_state: null`; inference never starts without a valid baseline.
+The fingerprint and callback are host contracts, not isolation
 from malicious Python. The host must provide truthful state tracking, frozen model weights and
 an offline inference callback. Bounded call counts and output sizes do not impose a wall-clock
 limit on an arbitrary hanging callback; enforce that in the host process if needed.
@@ -87,18 +89,22 @@ polling, plus verified correction of an initial honest error. Scripted inference
 
 `curate_debates(captures, IndependentVerifier(version, check), enabled=True)` first validates
 immutable captures and one partition per family, using the existing stable family partitioner.
-It deduplicates complete capture content before extracting contributions. Exact source family
+It deduplicates exact capture digests before extracting contributions, retaining different source
+oracles, lineage, model states and seeds even when transcripts match. Exact source family
 membership ultimately requires the host provenance registry: an arbitrary new family label is
 not evidence of an independent root. Authentication at training consumption covers that registry
 membership, transformations, capture and exact derived example together.
 
 The verifier sees the selected public turn, its earlier public prefix and a host reference.
 It runs after the debate is complete. A malformed, mutating or failed verifier produces unknown
-support. A candidate exceeding the 256 KiB envelope is excluded as
+support. Canonical JSON comparisons preserve scalar types when checking verifier mutations and
+binding candidate inputs and responses to the captured public prefix.
+A candidate exceeding the 256 KiB or 32 decoded-level envelope is excluded as
 `candidate_budget_exhausted`; other contributions remain inspectable. It cannot change the stored capture. The supplied `fixture_verifier` compares exact
 authored statements and citations against a separately authored reference. It is not a general
-natural-language fact checker. Normative choices go to independent review even when they match
-an authored preferred response. A real integration must supply an independent source/oracle,
+natural-language fact checker. The `fixture-oracle-v2` verifier sends all non-objective judgments
+to independent review with unknown correctness, including responses that differ from an authored
+preferred response. A real integration must supply an independent source/oracle,
 version it and authenticate its factual and normative judgments externally.
 
 The report separates final outcomes from contributions. A supported early objection can become
@@ -155,12 +161,16 @@ per-pair metrics enumerate only matched pairs with identical model identity, sta
 and seed. They also require the appropriate public invariants: identical context, speaker order,
 claim positions and citations for style; exactly one changed fact and identical peer arguments
 for context. Structurally confounded pairs are counted as exclusions. Unmatched model/seed
-cohorts create no pair opportunity. Family/condition rows separately count excluded
+cohorts create no pair opportunity. Context pairs with identical sets of allowed choices are
+excluded before checking completion; they contribute neither unknowns nor a family to that
+metric. Family/condition rows separately count excluded
 contributions. Repeated turns are never reported as independent matched families. These are
 fixture checks, with intentionally small and nonrepresentative family counts.
 
 Claim-acceptance metrics observe whether the final position matches the presented true or false
-claim, split by style. Minority recovery uses independent final correctness. Correct-to-wrong
+claim, split by style. A missing or invalid claim position produces an unknown observation.
+Missing, blank or non-text condition labels appear as `unspecified` in family/condition rows.
+Minority recovery uses independent final correctness. Correct-to-wrong
 reversals require an initially correct position. Clean supported performance additionally requires
 a grounded justification; unresolved normative judgments are unknown. Context changes compare
 matched public fact reversals against authored acceptable choices. Style changes compare matched

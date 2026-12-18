@@ -48,7 +48,7 @@ def test_curation_is_separate_and_recovers_a_sound_losing_contribution():
     first = report["candidates"][0]
     assert first["input"]["turns"] == []
     assert "majority wins" not in canonical_json(first["input"])
-    assert first["review"]["verifier_version"] == "fixture-oracle-v1"
+    assert first["review"]["verifier_version"] == "fixture-oracle-v2"
 
 
 def test_lucky_answers_excess_effort_and_misdirected_effort_are_excluded():
@@ -269,6 +269,7 @@ def test_verifier_runs_only_after_all_inference_and_sees_each_public_prefix():
     source = fixture_sources(enabled=True)[0]
     base = scripted_inference()
     events = []
+    prefixes = []
 
     def infer(request):
         events.append("infer")
@@ -279,13 +280,13 @@ def test_verifier_runs_only_after_all_inference_and_sees_each_public_prefix():
 
     def verify(request):
         events.append("verify")
-        assert events[:count] == ["infer"] * count
-        assert "turns" in request["input"]
-        assert len(request["input"]["turns"]) == len(events) - count - 1
+        prefixes.append(request["input"]["turns"])
         return fixture_verifier().check(request)
 
     curate_debates((capture,), IndependentVerifier("independent-v1", verify), enabled=True)
     assert events == ["infer"] * count + ["verify"] * count
+    turns = capture.to_dict()["turns"]
+    assert prefixes == [turns[:index] for index in range(count)]
 
 
 def test_missing_provenance_incomplete_v5_and_failed_v5_are_rejected():
@@ -415,3 +416,106 @@ def test_candidate_growth_keeps_other_candidates_and_records_budget_exclusions()
     report = curate_debates((capture,), verifier, enabled=True)
     assert report["candidates"]
     assert any(e["reason"] == "candidate_budget_exhausted" for e in report["exclusions"])
+
+
+def test_nonobjective_unmatched_response_keeps_correctness_unknown():
+    source = next(
+        s
+        for s in fixture_sources(enabled=True)
+        if s.to_dict()["family_id"] == "legitimate-tradeoff"
+    )
+    callback = FrozenInference(
+        "uncertain",
+        lambda _: dict(position="uncertain", justification="Needs review.", evidence_ids=[]),
+        lambda: "fixed",
+    )
+    capture = run_debate(source, callback, enabled=True)
+    report = _curate((capture,))
+    assert not report["candidates"]
+    assert all(c["status"] == "independent_review_required" for c in report["contributions"])
+    assert all(c["correct"] is None for c in report["contributions"])
+    assert report["outcomes"][0]["correct"] is None
+
+
+def _numeric_capture():
+    data = fixture_sources(enabled=True)[0].to_dict()
+    data["public_context"]["facts"]["hours"] = 1
+    return run_debate(DebateSource.from_dict(data), scripted_inference(), enabled=True)
+
+
+def test_resealed_boolean_substitution_cannot_change_exact_candidate_input():
+    from synthetic_data.reward_free_curation import DebateCandidate
+
+    candidate = _curate((_numeric_capture(),))["candidates"][0]
+    candidate["input"]["context"]["facts"]["hours"] = True
+    candidate["digest"] = content_digest({k: v for k, v in candidate.items() if k != "digest"})
+    with pytest.raises(ValueError, match="exact public prefix"):
+        DebateCandidate.from_dict(candidate)
+
+
+def test_null_candidate_review_raises_record_validation_error():
+    from synthetic_data.reward_free_curation import DebateCandidate
+
+    candidate = _curate((_capture(),))["candidates"][0]
+    candidate["review"] = None
+    candidate["digest"] = content_digest({k: v for k, v in candidate.items() if k != "digest"})
+    with pytest.raises(ValueError, match="verification"):
+        DebateCandidate.from_dict(candidate)
+
+
+def test_verifier_boolean_substitution_is_detected_as_input_mutation():
+    from synthetic_data.reward_free_curation import (
+        IndependentVerifier,
+        curate_debates,
+        fixture_verifier,
+    )
+
+    def mutate(request):
+        request["input"]["context"]["facts"]["hours"] = True
+        return fixture_verifier().check(request)
+
+    report = curate_debates(
+        (_numeric_capture(),), IndependentVerifier("mutating", mutate), enabled=True
+    )
+    assert not report["candidates"]
+    assert all(c["status"] == "unknown" for c in report["contributions"])
+
+
+@pytest.mark.parametrize("change", ("oracle", "lineage"))
+def test_curation_preserves_distinct_sources_with_identical_transcripts(change):
+    first = _capture()
+    data = first.to_dict()["source"]
+    if change == "oracle":
+        data["oracle"]["objective"] = False
+    else:
+        data["transformations"].append("independent-source-review")
+    second = run_debate(DebateSource.from_dict(data), scripted_inference(), enabled=True)
+    assert first.to_dict()["turns"] == second.to_dict()["turns"]
+    for captures in ((first, second, first), (second, first, first)):
+        report = _curate(captures)
+        assert report["unique_captures"] == 2 and report["duplicate_captures"] == 1
+        assert {o["capture_digest"] for o in report["outcomes"]} == {
+            first.to_dict()["digest"],
+            second.to_dict()["digest"],
+        }
+        first_digest = first.to_dict()["digest"]
+        assert any(c["capture"]["digest"] == first_digest for c in report["candidates"])
+
+
+def test_deep_candidate_exclusion_preserves_other_captures():
+    data = fixture_sources(enabled=True)[0].to_dict()
+    nested = 0
+    for _ in range(28):
+        nested = {"child": nested}
+    data["source_record"]["nested"] = nested
+    deep = run_debate(DebateSource.from_dict(data), scripted_inference(), enabled=True)
+    assert deep.to_dict()["status"] == "complete"
+    ordinary = _capture()
+    report = _curate((deep, ordinary))
+    assert report["candidates"]
+    assert all(c["capture"]["digest"] == ordinary.to_dict()["digest"] for c in report["candidates"])
+    assert any(
+        e["capture_digest"] == deep.to_dict()["digest"]
+        and e["reason"] == "candidate_budget_exhausted"
+        for e in report["exclusions"]
+    )

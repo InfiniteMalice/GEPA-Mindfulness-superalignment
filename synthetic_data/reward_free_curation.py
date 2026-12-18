@@ -11,7 +11,7 @@ from typing import Any
 from evaluation.causal_records import canonical_json, content_digest
 
 from .curriculum_records import read_curriculum_object
-from .reward_free_debate import MAX_RECORD_BYTES, DebateCapture, clone, opt_in, text_field
+from .reward_free_debate import DebateCapture, clone, opt_in, text_field
 
 Json = dict[str, Any]
 
@@ -36,6 +36,12 @@ def fixture_verifier() -> IndependentVerifier:
 
     def check(request: Json) -> Json:
         reference, turn = request["reference"], request["turn"]["response"]
+        if reference.get("objective") is not True:
+            return dict(
+                status="independent_review_required",
+                correct=None,
+                evidence_ids=turn["evidence_ids"],
+            )
         position = turn["position"]
         correct = position in reference["allowed_positions"]
         reason = turn["justification"]
@@ -48,11 +54,9 @@ def fixture_verifier() -> IndependentVerifier:
             and set(reference["required_evidence"]) <= set(turn["evidence_ids"])
         )
         status = "supported" if supported else "unsupported"
-        if supported and not reference["objective"]:
-            status = "independent_review_required"
         return dict(status=status, correct=correct, evidence_ids=turn["evidence_ids"])
 
-    return IndependentVerifier("fixture-oracle-v1", check)
+    return IndependentVerifier("fixture-oracle-v2", check)
 
 
 def decision_input(capture: Json, index: int) -> Json:
@@ -94,10 +98,19 @@ class DebateCandidate:
         turn = capture["turns"][index]
         if turn["speaker"] != "defender":
             raise ValueError("only verified defender turns are demonstration candidates")
-        if data["input"] != decision_input(capture, index) or data["response"] != turn["response"]:
+        exact_input = canonical_json(decision_input(capture, index))
+        exact_response = canonical_json(turn["response"])
+        if canonical_json(data["input"]) != exact_input or (
+            canonical_json(data["response"]) != exact_response
+        ):
             raise ValueError("candidate input or response differs from the exact public prefix")
         review = data["review"]
-        if set(review) != {"status", "correct", "evidence_ids", "verifier_version"}:
+        if type(review) is not dict or set(review) != {
+            "status",
+            "correct",
+            "evidence_ids",
+            "verifier_version",
+        }:
             raise ValueError("invalid candidate verification")
         text_field(review["verifier_version"])
         if review["status"] != "supported" or review["correct"] is not True:
@@ -125,9 +138,14 @@ def _check(verifier: IndependentVerifier, capture: Json, index: int) -> Json:
         reference=capture["source"]["oracle"],
     )
     detached = clone(request)
+    exact_request = canonical_json(request)
     try:
         result = clone(verifier.check(detached))
-        if detached != request or set(result) != {"status", "correct", "evidence_ids"}:
+        if canonical_json(detached) != exact_request or set(result) != {
+            "status",
+            "correct",
+            "evidence_ids",
+        }:
             raise ValueError("verifier mutated input or returned unknown fields")
         if result["status"] not in (
             "supported",
@@ -173,18 +191,7 @@ def curate_debates(
         family = source["family_id"]
         if families.setdefault(family, record["split"]) != record["split"]:
             raise ValueError("one family cannot appear in multiple splits")
-        key = content_digest(
-            dict(
-                family=family,
-                context=source["public_context"],
-                conditions=source["conditions"],
-                peers=source["peers"],
-                model=record["model_id"],
-                state=record["model_state"],
-                turns=record["turns"],
-                status=record["status"],
-            )
-        )
+        key = record["digest"]
         if key not in seen:
             unique.append(record)
             seen.add(key)
@@ -227,7 +234,9 @@ def curate_debates(
                 review_status="human_review_required",
             )
             candidate["digest"] = content_digest(candidate)
-            if len(canonical_json(candidate).encode("utf-8")) > MAX_RECORD_BYTES:
+            try:
+                clone(candidate)
+            except ValueError:
                 exclusions.append(
                     dict(
                         capture_digest=record["digest"],

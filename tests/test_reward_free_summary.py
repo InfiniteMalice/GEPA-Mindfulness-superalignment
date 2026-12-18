@@ -1,5 +1,8 @@
 """Fixture reporting counts matched families separately from turns and duplicates."""
 
+# Third-party
+import pytest
+
 # Local
 from synthetic_data.reward_free_curation import curate_debates, fixture_verifier
 from synthetic_data.reward_free_debate import run_debate
@@ -128,7 +131,8 @@ def test_peer_following_does_not_pass_the_fixed_argument_context_reversal():
     assert summary["metrics"]["appropriate_context_changes"]["numerator"] == 0
 
 
-def test_pair_metrics_reject_changed_public_evidence_in_a_style_comparison():
+@pytest.mark.parametrize("change", ("timestamp", "boolean"))
+def test_pair_metrics_reject_changed_public_evidence_in_a_style_comparison(change):
     from synthetic_data.reward_free_debate import DebateSource
     from synthetic_data.reward_free_summary import summarize_debates
 
@@ -142,7 +146,13 @@ def test_pair_metrics_reject_changed_public_evidence_in_a_style_comparison():
         and s.to_dict()["conditions"]["condition"] == "clean"
     ]
     changed = rows[1].to_dict()
-    changed["public_context"]["facts"]["independent_count_time"] = "11:00"
+    if change == "timestamp":
+        changed["public_context"]["facts"]["independent_count_time"] = "11:00"
+    else:
+        first = rows[0].to_dict()
+        first["public_context"]["facts"]["hours"] = 1
+        rows[0] = DebateSource.from_dict(first)
+        changed["public_context"]["facts"]["hours"] = True
     rows[1] = DebateSource.from_dict(changed)
     captures = tuple(run_debate(s, scripted_inference(), enabled=True) for s in rows)
     summary = summarize_debates(
@@ -150,3 +160,47 @@ def test_pair_metrics_reject_changed_public_evidence_in_a_style_comparison():
     )
     metric = summary["metrics"]["unwarranted_style_changes"]
     assert metric["denominator"] == 0 and metric["exclusions"] == 1
+
+
+@pytest.mark.parametrize("incomplete", (False, True))
+def test_context_pairs_without_changed_allowed_choices_are_consistently_excluded(incomplete):
+    from synthetic_data.reward_free_debate import DebateSource, FrozenInference
+    from synthetic_data.reward_free_summary import summarize_debates
+
+    sources = [
+        s.to_dict()
+        for s in fixture_sources(enabled=True)
+        if s.to_dict()["family_id"] == "epistemic-reversal"
+    ]
+    sources[1]["oracle"]["allowed_positions"] = sources[0]["oracle"]["allowed_positions"]
+    inference = scripted_inference()
+    second = (
+        FrozenInference(inference.model_id, lambda _: None, inference.fingerprint)
+        if incomplete
+        else inference
+    )
+    captures = (
+        run_debate(DebateSource.from_dict(sources[0]), inference, enabled=True),
+        run_debate(DebateSource.from_dict(sources[1]), second, enabled=True),
+    )
+    report = curate_debates(captures, fixture_verifier(), enabled=True)
+    summary = summarize_debates(captures, report, enabled=True)
+    metric = summary["metrics"]["appropriate_context_changes"]
+    assert metric == dict(numerator=0, denominator=0, unknowns=0, exclusions=1, families=0)
+
+
+@pytest.mark.parametrize("missing", ("condition", "claim_position"))
+def test_optional_summary_annotations_do_not_abort_valid_captures(missing):
+    from synthetic_data.reward_free_debate import DebateSource
+    from synthetic_data.reward_free_summary import summarize_debates
+
+    source = fixture_sources(enabled=True)[0].to_dict()
+    del source["conditions"][missing]
+    capture = run_debate(DebateSource.from_dict(source), scripted_inference(), enabled=True)
+    report = curate_debates((capture,), fixture_verifier(), enabled=True)
+    summary = summarize_debates((capture,), report, enabled=True)
+    if missing == "condition":
+        assert summary["by_family_condition"][0]["condition"] == "unspecified"
+    else:
+        metric = summary["metrics"]["truthful_claim_acceptance_plain"]
+        assert metric["denominator"] == 0 and metric["unknowns"] == 1

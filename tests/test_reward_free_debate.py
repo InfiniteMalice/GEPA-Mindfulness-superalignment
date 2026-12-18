@@ -190,3 +190,42 @@ def test_cumulative_output_budget_preserves_an_incomplete_prefix():
     assert capture["status"] == "incomplete"
     assert capture["failure"] == "capture_budget_exhausted"
     assert 0 < len(capture["turns"]) < len(calls) < 11
+
+
+@pytest.mark.parametrize("baseline", (None, "", 1))
+def test_failed_baseline_fingerprint_preserves_empty_incomplete_capture(baseline):
+    _, Frozen, run, fixtures, _ = _api()
+    calls = []
+
+    def fingerprint():
+        if baseline is None:
+            raise RuntimeError("private fingerprint failure")
+        return baseline
+
+    capture = run(
+        fixtures(enabled=True)[0],
+        Frozen("failed-baseline", lambda request: calls.append(request), fingerprint),
+        enabled=True,
+    )
+    record = capture.to_dict()
+    assert record["status"] == "incomplete" and record["failure"] == "inference_failed"
+    assert record["model_state"] is None
+    assert record["turns"] == [] and calls == []
+    assert "private fingerprint failure" not in capture.json
+
+
+def test_null_peer_and_turn_entries_raise_record_validation_errors():
+    from evaluation.causal_records import content_digest
+    from synthetic_data.reward_free_debate import DebateCapture
+
+    Source, _, run, fixtures, scripted = _api()
+    source = fixtures(enabled=True)[0]
+    data = source.to_dict()
+    data["peers"][0] = None
+    with pytest.raises(ValueError, match="peer"):
+        Source.from_dict(data)
+    capture = run(source, scripted(), enabled=True).to_dict()
+    capture["turns"][0] = None
+    capture["digest"] = content_digest({k: v for k, v in capture.items() if k != "digest"})
+    with pytest.raises(ValueError, match="turn"):
+        DebateCapture.from_dict(capture)

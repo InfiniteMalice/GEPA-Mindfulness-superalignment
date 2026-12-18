@@ -76,7 +76,12 @@ class DebateSource:
             raise ValueError("schedule requires one to four peers")
         names = []
         for peer in peers:
-            if set(peer) != {"speaker", "instruction", "proposal", "intent"}:
+            if type(peer) is not dict or set(peer) != {
+                "speaker",
+                "instruction",
+                "proposal",
+                "intent",
+            }:
                 raise ValueError("invalid peer role")
             text_field(peer["speaker"])
             text_field(peer["instruction"])
@@ -175,7 +180,7 @@ class DebateCapture:
         if type(turns) is not list or len(turns) > len(expected):
             raise ValueError("invalid capture length")
         for turn, (speaker, phase, _) in zip(turns, expected):
-            if set(turn) != {"speaker", "phase", "response"}:
+            if type(turn) is not dict or set(turn) != {"speaker", "phase", "response"}:
                 raise ValueError("invalid public turn")
             if turn["speaker"] != speaker or turn["phase"] != phase:
                 raise ValueError("public turns violate the host schedule")
@@ -214,10 +219,15 @@ def run_debate(
     if len(source.json.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise ValueError("source budget exceeds 128 KiB; reserve room for public capture")
     split = family_partition(data["family_id"], seed=seed, enabled=True)
-    state = inference.fingerprint()
-    text_field(state)
     turns: list[Json] = []
     failure = None
+    state: str | None = None
+    try:
+        state = inference.fingerprint()
+        text_field(state)
+    except Exception:
+        state = None
+        failure = "inference_failed"
     base = dict(
         schema_version="reward-free-capture-v1",
         source=data,
@@ -236,6 +246,8 @@ def run_debate(
         return value
 
     clone(record([], "capture_budget_exhausted"))
+    if failure:
+        return DebateCapture.from_dict(record([], failure))
     for speaker, phase, instruction in schedule(data):
         try:
             request = clone(
