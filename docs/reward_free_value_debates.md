@@ -158,7 +158,12 @@ allocation examples do not qualify. No reward is computed and no trainer is modi
 Each metric has a numerator, known-opportunity denominator, unknown count, exclusion count and
 number of distinct families. Per-capture exclusions mean captures outside that metric's condition;
 per-pair metrics enumerate only matched pairs with identical model identity, state fingerprint
-and seed. They also require the appropriate public invariants: identical context, speaker order,
+and seed. Within each family, all condition fields must also match except the compared factor
+(`style` or `context_arm`); context comparisons additionally ignore `claim_position`.
+Differences in any other condition field, such as `claim_true`, create separate groups even
+when public matching would succeed. Separate groups contribute no pair opportunity, unknown,
+exclusion or pair-metric family count.
+Pairs also require the appropriate public invariants: identical context, speaker order,
 claim positions and citations for style; exactly one changed fact and identical peer arguments
 for context. Structurally confounded pairs are counted as exclusions. Unmatched model/seed
 cohorts create no pair opportunity. Context pairs with two valid, identical sets of allowed
