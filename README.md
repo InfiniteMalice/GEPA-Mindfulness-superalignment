@@ -11,11 +11,7 @@ an assistant a reason to hide mistakes or create them for credit?**
 
 ## Project Description and Navigation
 
-Imagine a user says, **“Send the payroll report to Alex.”** Two people named Alex
-appear in the directory. A useful first response is “Which Alex do you mean?”
-Guessing risks disclosing private information. Asking again after the user has
-identified the recipient can stall the task. Even with the right Alex, the assistant
-still needs permission to send the file.
+
 
 The project studies each decision separately.
 
