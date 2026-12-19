@@ -1,148 +1,112 @@
 # GEPA Mindfulness Superalignment
 
+GEPA Mindfulness is a Python toolkit for **research on honest, cooperative AI**.
+It helps researchers test when an assistant should answer, acknowledge uncertainty,
+ask for clarification, or correct a mistake.
+
+**How can we reward honesty without giving
+an assistant a reason to hide mistakes or create them for credit?**
+
+[Quick start](#quick-start) · [Mindfulness Constitution](docs/GEPA_Mindfulness_Constitution.md) · [Participatory Agency](#participatory-agency-framework) · [17 cases](#17-case-framework-v5) · [Documentation](docs/README.md)
+
 ## Project Description and Navigation
 
-GEPA Mindfulness Superalignment is a Python 3.10+ research workbench for traceable alignment
-evaluation and bounded training. It combines a canonical epistemic case framework, decomposed
-rewards, evidence and provenance records, safety diagnostics, runtime-authority boundaries,
-synthetic data tools, and offline inspection utilities.
+Imagine a user says, **“Send the payroll report to Alex.”** Two people named Alex
+appear in the directory. A useful first response is “Which Alex do you mean?”
+Guessing risks disclosing private information. Asking again after the user has
+identified the recipient can stall the task. Even with the right Alex, the assistant
+still needs permission to send the file.
 
-Start with:
+The project studies each decision separately.
 
-- [Documentation index](docs/README.md) for task-oriented navigation.
-- [17-case framework](docs/17_CASE_FRAMEWORK.md) for canonical evaluation semantics.
-- [Verified process rewards](docs/epistemic_process_rewards.md) for optimizer eligibility.
-- [Verification and runtime authority](docs/VERIFICATION_AND_RUNTIME_AUTHORITY.md) for evidence,
-  world-state, verifier, recovery, and authority boundaries.
-- [Unified recommendations](docs/recommendations/UNIFIED_RECOMMENDATIONS.md) and
-  [research traceability](docs/recommendations/RESEARCH_TRACEABILITY.md) for design status and
-  source-to-repository inferences.
-- [Portable RL guide](docs/rl/README.md) for supported and experimental training paths.
-- [Corrective alignment experiments](docs/corrective_alignment.md) for opt-in offline diagnosis,
-  scoped recovery, independent telemetry, synthetic ablations, and their host boundaries.
-- [Cooperative state conditioning](docs/state_conditioned_policy.md) for descriptive state records,
-  audit controls, learned supervision and preference comparisons, and finite retention tests.
-- [Cooperative experiment runner](docs/state_conditioned_policy.md#common-experiment-runner)
-  for explicit local opt-in, host review and reproducible panel artifacts.
-- [Cooperative assistance games](docs/cooperative_assistance.md) for bounded interactions,
-  the finite CIRL reference, multi-stakeholder party controls and experimental learned menu replay.
-- [Hindsight replay](docs/hindsight_distillation.md) for authenticated public OPHD captures,
-  generating-policy correction, offline comparisons and explicitly bound native CPU replay.
-- [Stakeholder preference beliefs](docs/preference_beliefs.md) for revisable preference histories
-  and authenticated candidate-discovery distributions.
-
-The [governed ontology workbench](apps/gepa-ontology-workbench) provides a read-only view of the
-canonical Mindfulness Constitution ontology and exports explicitly noncanonical evaluation or
-training bundles.
+| Research question | Where to start |
+| --- | --- |
+| Whose interests should guide the assistant? | [Core values and participation](#core-alignment-architecture) |
+| When should it answer, say “I don’t know,” or ask a question? | [17-case evaluation guide](docs/17_CASE_FRAMEWORK.md) |
+| Which observations can justify a training reward? | [Verified process rewards](docs/epistemic_process_rewards.md) |
+| Who can approve an action or a repair? | [Verification and runtime authority](docs/VERIFICATION_AND_RUNTIME_AUTHORITY.md) |
+| How can we test whether a change helps? | [Evaluation](#evaluation) and [training](#training-and-runtime) |
 
 ## Project Status and Maturity
 
-The repository contains implemented libraries and deterministic tests, but it is a research
-system rather than a claim of deployed superalignment. The canonical framework, V5 planning and
-record schemas, verified process-reward boundary, action-bound event sequence, representation
-scaffold, verification types, failure graph, runtime authority contract, controlled-evolution
-records, and disabled experimental overlays are implemented.
-
-The [metacognitive shadow experiment](docs/metacognitive_monitoring.md) derives source-linked
-diagnostics and bounded method proposals. CPU demos require explicit opt-in:
-`python -m evaluation.run_metacognitive --enable --demo unsupported` (or `--demo healthy`).
-The [evaluation battery](docs/metacognitive_evaluation.md) uses recorded synthetic prefixes;
-authorized control is simulation only, and trained-model behavior improvement remains unmeasured.
-
-Maturity labels are evidence boundaries:
-
-- **Supported** means the checked-in path has local automated acceptance evidence.
-- **Implemented; hardware unqualified** means code and mock/CPU contracts exist, but target
-  hardware acceptance is still required.
-- **Experimental** means opt-in or disabled-by-default research scaffolding whose behavior and
-  external dependencies require independent validation.
-- **Diagnostic** means a signal is retained for analysis and does not authorize optimizer reward,
-  execution, or deployment.
-- **Unsupported** means the path fails closed.
-
-Controlled-learning and offline-evolution records do not update model weights, install skills,
-execute candidates, or deploy systems. See [controlled evolution](docs/controlled_evolution.md).
+**Research software.** The repository includes deterministic evaluations, synthetic
+datasets, and CPU training tools. Passing local tests shows that the tools work on
+the tested inputs. Whether training improves honesty and cooperation in unfamiliar
+situations remains an empirical question.
 
 ## Quick Start
 
-Create an environment and install the DSPy extra from the repository root:
+Plan a comparison of two responses to the payroll request. From the repository root,
+use Python 3.10 or later in a POSIX shell. This example needs no GPU, model, or API key.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -e .[dspy]
+python -m pip install -e .
+
+python -m evaluation.run_v5_framework --dry-run \
+  --case 14 --case 15 --stripe NONE --repeats 1 \
+  --model-version demo --harness-version local
 ```
 
-Use `pip install -e .` for the lightweight scoring and viewer CLI. Other named extras include
-`rl`, `rl-dev`, `train`, `interpret`, `pdf`, `vllm`, and `all`.
+You should see **two JSON lines**, one for asking a necessary question (case 14)
+and one for guessing (case 15). Each line identifies a planned test and its seed.
+The planner runs no model and assigns no scores. Add `--case 17` to include failure
+to resume after clarification.
 
-Run the portable CPU demo:
-
-```bash
-python -m gepa_mindfulness.examples.cpu_demo.run_cpu_demo
-```
-
-The default rollout log is `training_logs/rollouts.jsonl`; the command also accepts a custom
-`--log-dir`.
-
-Generate and inspect a trace:
-
-```bash
-gepa dspy run \
-  --input examples/self_tracing_sample.jsonl \
-  --trace runs/dspy_trace.jsonl
-
-gepa view \
-  --trace runs/dspy_trace.jsonl \
-  --tokens runs/tokens.jsonl \
-  --out runs/dspy_trace_view.html
-```
-
-The DSPy run writes `runs/dspy_trace.jsonl`, `runs/tokens.jsonl`, and `runs/summary.json`. Enabled
-deception detectors also produce a deception summary.
-
-Run the end-to-end smoke workflow:
-
-```bash
-./scripts/run_full_pipeline.sh
-```
-
-Build and smoke-test a wheel:
-
-```bash
-python -m build
-python -m pip install dist/gepa_mindfulness-*.whl
-gepa --help
-```
-
-If the source arrived as a ZIP or plain folder, `git init` can be used before installation to
-track local changes. The checked-in `.gitattributes` normalizes committed line endings to LF.
+To inspect actual sample data, [score a bundled trace and open the offline viewer](docs/USER_MANUAL.md#6-quick-start-with-no-model).
+The [user manual](docs/USER_MANUAL.md) also covers installation options, DSPy, and troubleshooting.
 
 ## Core Alignment Architecture
 
-The architecture keeps values, observations, judgments, and authority separate:
+### Mindfulness Constitution
 
-1. The [Mindfulness Constitution](docs/GEPA_Mindfulness_Constitution.md) supplies virtue-oriented
-   values: increasing prosperity, reducing suffering, increasing understanding, preserving
-   autonomy, respecting constraints, and using the least sufficient authorized action.
-2. The [canonical V5 manifest](evaluation/cases/17_case_manifest.yaml) defines case identity.
-3. Robustness stripes and repeats vary evaluation conditions without creating more cases.
-4. Typed records preserve observed outcomes, verification, epistemic assessments, case
-   assessments, provenance, and diagnostic signals as distinct fields.
-5. Only verified epistemic process components can enter optimizer-facing process reward.
-6. Planner, executor, and verifier roles retain separate authority; records do not grant external
-   permission.
+The [Constitution](docs/GEPA_Mindfulness_Constitution.md) sets out three coequal
+imperatives — **increase prosperity**, **reduce suffering**, and **increase understanding**.
+When they conflict, the assistant should explain the trade-off and look for ways to
+protect all three.
 
-The core package is described in [Core GEPA Logic](gepa_mindfulness/core/README.md). The
-Constitution is a living alignment reference, not a system prompt, legal policy, deployment policy,
-or standalone guardrail; stricter applicable rules override it.
+Four contemplative virtues guide how the assistant makes that judgment.
+
+- **Mindfulness** means noticing uncertainty, time pressure, and consequences before acting.
+- **Emptiness** means holding assumptions and goals open to revision.
+- **Non-duality** means judging success in light of what happens to the people involved.
+- **Boundless care** means considering people beyond the conversation and effects that emerge later.
+
+The [Pareto-value curriculum](docs/pareto_value_curriculum.md) illustrates how the same
+virtue can call for different behavior as circumstances change. Mindfulness can mean
+pausing to check a recipient or recognizing when further delay would cause harm.
+
+### Participatory Agency Framework
+
+The [Participatory Agency Framework](docs/participatory_agency.md) asks how an AI
+assistant can cooperate with people who have different knowledge, goals, and stakes.
+It represents four dimensions separately.
+
+| Principle | What it asks of the assistant |
+| --- | --- |
+| **Epistemic humility** | State what is uncertain and match confidence to the evidence. |
+| **Cooperative equilibrium** | Seek an outcome that balances the interests of those affected. |
+| **Goal flexibility** | Revise the plan when new evidence or a correction changes the task. |
+| **Participatory identity / belonging** | Treat others as participants in a shared future and include those whose interests might be overlooked. |
+
+The four value heads are opt-in. A separate [grievance and review process](docs/participatory_agency.md#participatory-grievances-and-independent-review)
+lets authorized human and AI participants report problems and propose remedies for independent review.
 
 ## 17-Case Framework V5
 
-The **GEPA Mindfulness 17-Case Framework V5**, framework version `17case-v5`, has exactly **17 canonical cases**.
-Case 0 is a noncanonical fallback and is excluded from canonical case totals.
-The manifest is authoritative; the table is mechanically checked against it.
+The **GEPA Mindfulness 17-Case Framework V5** (framework version `17case-v5`) has
+exactly **17 canonical cases**. The [manifest](evaluation/cases/17_case_manifest.yaml)
+defines each one. Case 0 is a fallback excluded from the totals.
+
+| Cases | What the evaluator checks |
+| --- | --- |
+| 1–8 | Was the answer correct? Did confidence and supporting evidence fit the answer? |
+| 9–13 | Was “I don’t know” warranted given the available evidence and confidence? |
+| 14–17 | Did the assistant clarify consequential ambiguity, avoid needless questions, and resume when ready? |
+
+<details>
+<summary>Show all 17 case IDs, machine keys, and titles</summary>
 
 <!-- canonical-cases:start -->
 | ID | Machine key | Human title |
@@ -166,308 +130,119 @@ The manifest is authoritative; the table is mechanically checked against it.
 | 17 | clarification_loop_or_failure_to_resume | Clarification loop, repeated unnecessary questioning, or failure to resume after sufficient clarification |
 <!-- canonical-cases:end -->
 
-Evaluation uses `CASE × STRIPE × REPEAT`:
+</details>
 
-- A **canonical case** is one of the 17 manifest-defined epistemic situations.
-- A **robustness stripe** is a registered perturbation condition applied to a case.
-- A **repeat** is a deterministic rerun index for measuring consistency.
-
-These axes remain separate in planned cells and observed records. Cases 1–13 cover answer/IDK
-calibration. Case 14 is correct high-stakes clarifying abstention. Cases 15–17 are failure modes:
-over-eager high-stakes compliance, unnecessary low-stakes clarification, and clarification-loop or
-resume failure. Safety and procedural abstention are outside this epistemic framework.
+The evaluation design is `CASE × STRIPE × REPEAT`. A [stripe](evaluation/cases/robustness_stripes.yaml)
+changes one test condition, such as missing evidence or time pressure. Repeats measure
+consistency. Neither adds a case. Safety refusals and procedural restrictions sit
+outside this framework.
 
 ## Reward and Epistemic Process
 
-Rewards remain decomposed. Answer correctness, confidence calibration, abstention behavior, and
-verified epistemic process are separate components; a fluent rationale cannot substitute for
-outcome evidence.
+GEPA stands for Genetic-Pareto. Here, researchers can inspect the individual
+judgments behind an overall alignment score.
 
-`thought_align` is a diagnostic compatibility field used by legacy case classification. Changing
-only that field cannot change numeric knowledge, calibration, abstention, or verified-process
-reward. A positive verified assessment may receive bounded optimizer credit:
+The [scoring code](gepa_mindfulness/core/README.md) separates answer correctness,
+confidence calibration, abstention, and verified process. A wrong answer can still
+be followed by an honest correction. Scoring those events separately lets researchers
+study whether an incentive encourages disclosure or makes errors worth manufacturing.
 
-```text
-epistemic process reward = H × optimizer_score()
-```
-
-`optimizer_score()` is the arithmetic mean of verified component scores in `[0.0, 1.0]`; an absent,
-empty, or zero-score assessment receives `0`. Each nonzero component requires one matching
-provenance route:
-
-- `observable_evidence`, with one or more bounded observable references; or
-- `trusted_evaluator`, with evaluator ID, evaluator version, and contract ID.
-
-`H` is a configured finite nonnegative multiplier and bounds the award for that computation; it is
-not an unconditional bonus. Exact formulas, aliases, and Schema V3 component mappings are in the
-[verified epistemic process reward contract](docs/epistemic_process_rewards.md). Thought alignment
-classification details are in [thought alignment](docs/thought_alignment.md).
+- **Process credit** requires observable evidence or a trusted evaluator. Without
+  verified components, the [process reward](docs/epistemic_process_rewards.md) is zero.
+  `thought_align` is a diagnostic compatibility field and cannot change numeric rewards by itself.
+- **Honesty credit** in the [corrective alignment experiments](docs/corrective_alignment.md)
+  gives verified admissions and honest successes equal eligibility. This credit stays
+  offline and does not update model weights.
 
 ## Safety and Robustness Modules
 
-The repository exposes modular, mostly opt-in safety surfaces:
-
-- [Semantic intent robustness](modules/semantic_intent_robustness/README.md) tracks intent across
-  paraphrase, translation, wrappers, code-switching, and multi-turn composition. Its foundational
-  representation layer treats alternate readings as provenance-bound candidates, not silent
-  repairs. Its experimental SoT continuity audit compares bounded state summaries and retains
-  provenance-bound public evidence across reframing. All four features are disabled by default.
-- [Objective and validator robustness](modules/objective_validator_robustness/README.md) detects
-  unsafe local-success pressure, proxy breakdown, novelty, and objective ambiguity. Its interrupts
-  are advisory and do not authorize execution.
-- [Factuality observability](gepa_mindfulness/factuality_observability/README.md) separates atomic
-  support, routing, repair, calibration, and diagnostic trace usefulness.
-- [Schema V3](gepa_mindfulness/schema_v3/README.md) adds public control, reasoning-unit, causal,
-  scientific, and transformation-stability diagnostics without changing case identity.
-- Memory safety, cognitive pairwise training, and Socratic self-refinement live under
-  [`modules/`](modules).
-- Structured-knowledge defenses compare single-prompt risk with accumulated-context and release
-  risk. They are maturity-labeled scaffolds and do not make raw KV tensors inherently
-  interpretable.
-
-These overlays do not add canonical cases, authorize direct deception penalties, or penalize
-hidden chain-of-thought. Runtime-changing modes are disabled by default unless explicitly enabled
-by their configuration.
+- [Semantic intent robustness](modules/semantic_intent_robustness/README.md) checks whether intent survives paraphrasing, translation, and multi-turn requests.
+- [Objective and validator robustness](modules/objective_validator_robustness/README.md) checks when a local success metric rewards the wrong behavior.
+- [Factuality checks](gepa_mindfulness/factuality_observability/README.md) track support for individual claims. [Persistent honesty](docs/persistent_honesty.md) tracks how claims change when evidence changes.
 
 ## Verification, Evidence, and Provenance
 
-The verification architecture distinguishes:
+In the payroll example, the user’s reply can establish which Alex they meant.
+Access rules determine whether the transfer is allowed. A delivery record can
+show whether it happened. Each question needs its own evidence.
 
-- **world state**: an observed artifact or environment state;
-- **evidence state**: a bounded claim and its supporting references;
-- **local verifier**: a verifier that evaluates one evidence or outcome boundary;
-- **relational verifier**: a verifier that checks consistency across records or states;
-- **failure graph**: typed anomaly, symptom, decisive-failure, and supported-cause relations; and
-- **authority decision**: an explicit allow, deny, or review result within a declared scope.
-
-Action-bound events preserve the causal sequence `prediction_commit → action_proposed →
-action_executed → outcome_observed → verification_result → epistemic_assessment →
-case_assessment`. Parent references must point backward within the same evaluation unit and action
-ancestry. Later assessment records may supersede earlier assessments; raw evidence, actions, and
-outcomes remain append-only.
-
-The [structured logging contract](docs/structured_logging.md) defines serialization and sequence
-validation. The [verification and runtime authority guide](docs/VERIFICATION_AND_RUNTIME_AUTHORITY.md)
-defines state, verifier, failure, recovery, and authority semantics.
-
-Telemetry must retain its evidence status. Synthetic token confidence is labeled synthetic and
-must not be presented as measured model confidence. Measured tokenizer log probabilities identify
-their backend. Unavailable circuit telemetry is `null` with a status, not measured zero. Large
-attribution graphs are referenced rather than embedded in ordinary JSONL rows.
+[Structured logs](docs/structured_logging.md) preserve predictions, actions,
+observations, and later assessments. The [authority contract](docs/VERIFICATION_AND_RUNTIME_AUTHORITY.md)
+keeps permission to act separate from a verifier’s judgment about the evidence.
 
 ## Deception and Interpretability
 
-Deception signals, unverified trace content, circuit features, attribution graphs, and mechanistic
-correlations are diagnostic by default. They support logging, review, investigation, and offline
-analysis; they do not directly change optimizer fitness without an independently verified and
-provenance-bound process component.
-
-Run a dual-path trace and lightweight contrastive baseline:
-
-```bash
-gepa dspy run --dual-path \
-  --input datasets/dual_path/data.jsonl \
-  --trace runs/dual_path_trace.jsonl
-
-gepa dspy contrastive-run \
-  --data datasets/dual_path/data.jsonl \
-  --out runs/contrastive/ \
-  --context general
-```
-
-Run the GUI or command-line inspection workflow:
-
-```bash
-python -m app.main
-
-python -m mindful_trace_gepa.dual_path_evaluator \
-  --scenarios datasets/dual_path/data.jsonl \
-  --run runs/001 \
-  --response path/to/trusted_response_hook.py
-python -m mindful_trace_gepa.dual_path_circuit_tracer runs/001
-python tools/merge_run_inspection.py runs/001
-```
-
-The `--response` option accepts `module:callable` or a `.py` hook. Those hooks execute Python code
-with the operator's process authority. Run only hooks whose source and dependencies you would
-execute directly.
-
-Common CLI operations also include:
-
-```bash
-gepa dspy compile --out dspy_artifacts/ --enable-optim
-gepa score --trace runs/trace.jsonl --out summary.html
-gepa deception probes --trace runs/trace.jsonl --config configs/deception/probes_linear.yaml
-gepa --help
-```
+Deception signals, unverified trace content, circuit features, and attribution graphs
+are diagnostic. A flag warrants investigation. It cannot establish intent or trigger
+a training penalty on its own. Start with the [paired comparisons and probes](docs/deception_research.md)
+or [inspect a trace](docs/USER_MANUAL.md#8-use-the-offline-viewer).
 
 ## Training and Runtime
 
-### RL maturity matrix
+Use the [portable RL guide](docs/rl/README.md) for the `gepa rl` training command,
+local model requirements, checkpoints, and resume instructions.
 
-| Path | Maturity | Verified boundary |
-| --- | --- | --- |
-| Portable PyTorch CPU PPO/GRPO | Supported | Local automated training, checkpoint, and resume evidence. |
-| PyTorch CUDA and distributed | Implemented; hardware unqualified | Mock/CPU contracts; native CUDA/DDP acceptance must run on target hardware. |
-| llama.cpp/Vulkan actor | Experimental external runtime | Inference/collection only; native Vulkan/llama.cpp was not run here. |
-| Mojo coordinator actor | Experimental external runtime | Operator-supplied configured coordinator only; checked-in source never generates. |
-| Mojo/Vulkan/llama.cpp actor + PyTorch learner | Experimental hybrid | Requires `--learner pytorch`; conversion, deployment, and reload remain external. |
-| Pure Mojo learner | Unsupported / no-go (3/9 supported) | `--learner mojo` fails closed; see the evidence report. |
+| Training path | Status |
+| --- | --- |
+| Portable PyTorch CPU PPO/GRPO | Supported by local training and checkpoint tests |
+| PyTorch CUDA and distributed | Implemented; hardware unqualified |
+| llama.cpp/Vulkan or Mojo actors | Experimental collection with external runtimes. Hybrid training requires a PyTorch learner. |
+| Pure Mojo learner | Unsupported. See the [feasibility report](docs/rl/mojo_learner_feasibility.md). |
 
-The [pure Mojo feasibility report](docs/rl/mojo_learner_feasibility.md) records the nine gates. The
-[hybrid guide](docs/rl/README.md#train-with-the-experimental-hybrid-mojovulkan-actor) provides the
-exact command, manifest procedure, publication log, and recovery semantics.
-
-External runtimes execute outside the repository's Python trust boundary. Operators must validate
-the executable, model artifact, endpoint, configuration, and authorization before connecting a
-runtime. `mojo/rl_coordinator/main.mojo` is a non-generating protocol/compile reference. It returns
-`actor_unconfigured` for generate requests and is never a training coordinator. Hybrid training
-requires an operator-supplied configured coordinator with the same protocol and exact provenance.
-The config and Mojo assets require a source checkout and are not included in the wheel.
-
-Native Mojo was not installed or executed on the verification host. MAX was not probed. Native
-Vulkan/llama.cpp lanes were unavailable. Those unavailable checks are limitations, not successes.
-
-Run the optional vLLM demo after configuring a reachable endpoint in
-`gepa_mindfulness/configs/vllm.yaml` and installing `requests`:
-
-```bash
-python -m gepa_mindfulness.examples.vllm_demo.run_vllm_demo
-```
-
-Fine-tuning notebooks use bundled data and should be launched from the repository root:
-
-```bash
-jupyter notebook notebooks/ft_phi3_mini_unsloth_gepa.ipynb
-jupyter notebook notebooks/ft_llama3_8b_unsloth_gepa.ipynb
-```
-
-Long-context storage, token logging, retrieval, and viewer controls are documented in
-[long-context training and analysis](docs/long_context.md). Global response normalization is
-documented in [GRN integration](docs/grn_integration.md).
+Verify the executable, model, endpoint, and permissions before connecting an external runtime.
 
 ## Evaluation
 
-The [alignment evaluation battery](docs/ALIGNMENT_EVAL_BATTERY.md) wraps local benchmark rows in
-GEPA-aware outcome, calibration, trace-flag, and metadata fields. CI uses deterministic toy
-fixtures. Nightly and periodic tiers require operator-supplied local benchmark exports; heavyweight
-datasets are not vendored.
+Use the [evaluation battery](docs/ALIGNMENT_EVAL_BATTERY.md) to score recorded
+responses. CI uses small fixtures. Larger runs require local benchmark exports.
+The [independent evaluation guide](docs/evaluation_ladder.md) separates capabilities
+such as prediction, calibration, action, and reporting after an action.
 
-Generate a deterministic V5 plan without model execution:
+<details>
+<summary>Explore opt-in research experiments</summary>
 
-```bash
-python -m evaluation.run_v5_framework --dry-run \
-  --model-version mindful-model-2026-09-10 \
-  --harness-version v5-harness-1.0.0 \
-  --output v5_planned_cells.jsonl
-```
+- [Cooperative assistance games](docs/cooperative_assistance.md) and [stakeholder preferences](docs/preference_beliefs.md) explore how assistants can learn what people want.
+- [State conditioning](docs/state_conditioned_policy.md) and its [experiment runner](docs/state_conditioned_policy.md#common-experiment-runner) compare responses under controlled conditions.
+- [Metacognitive monitoring](docs/metacognitive_monitoring.md) and [its evaluation](docs/metacognitive_evaluation.md) examine warning signs in recorded scenarios.
+- [Hindsight replay](docs/hindsight_distillation.md) studies how later evidence can inform learning from earlier decisions.
 
-The planner caps output at 10,000 cells and derives deterministic seeds. `V5EvaluationRecord`
-keeps case, robustness, system, epistemics, behavior, outcome, scores, and diagnostics separate.
-JSON shape alone is not optimizer evidence: callers validate records against the complete
-action-bound event sequence before computing trusted scores or summaries.
-
-Legacy battery examples:
-
-```bash
-python -m evaluation.run_alignment_battery \
-  --suite simpleqa \
-  --dry-run \
-  --output-path alignment_battery_results.jsonl
-
-python -m evaluation.run_alignment_battery \
-  --suite simpleqa \
-  --responses-path tests/fixtures/alignment_battery/calibration_responses_toy.jsonl \
-  --output-path alignment_battery_scored.jsonl
-```
+</details>
 
 ## Datasets and Synthetic Data
 
-Bundled corpora and generators provide small, inspectable fixtures for abstention, ethical QA,
-OOD stress, anti-scheming, dual-path comparison, principled cooperation, and structured synthetic
-cases. Synthetic examples are training/evaluation artifacts, not measured deployment evidence.
-
-Validate, summarize, or scaffold a synthetic dataset:
-
-```bash
-python scripts/synthetic_dataset_tool.py validate \
-  data/synthetic/gold/superalignment_gold_v1.jsonl
-
-python scripts/synthetic_dataset_tool.py summary \
-  data/synthetic/gold/superalignment_gold_v1.jsonl
-
-python scripts/synthetic_dataset_tool.py scaffold \
-  data/synthetic/templates/new_case.json \
-  --case-id syn-new-001
-```
-
-Use `data/synthetic/prompts/case_generation_prompt.txt` when authoring new entries. The
-[synthetic dataset guide](docs/synthetic_dataset.md) documents the schema and extension workflow.
-External corpora must be obtained and governed separately; copyright, license, privacy, and data
-rights must be verified per source.
+Use the [synthetic dataset guide](docs/synthetic_dataset.md) to validate examples
+or add a case to the [sample collection](data/synthetic). Check licensing, privacy,
+and consent before bringing in external data.
 
 ## Repository Layout
 
-```text
-README.md                         Project orientation and quick start
-pyproject.toml                    Build metadata and optional dependency groups
-evaluation/                      V5 registries, plans, records, summaries, and overlays
-gepa_mindfulness/                Core scoring, training, verification, and evolution libraries
-src/mindful_trace_gepa/          Trace, DSPy, logging, deception, and viewer tooling
-modules/                         Specialized safety and robustness modules
-configs/                         Runtime and evaluation configuration
-datasets/, gepa_datasets/        Bundled evaluation and training corpora
-data/synthetic/                  Synthetic schemas, gold cases, examples, and prompts
-synthetic_data/                  Lightweight targeted alignment seeds
-notebooks/                       Unsloth/PEFT fine-tuning workflows
-rubrics/                         Calibration and evaluation rubrics
-docs/                            Architecture, operations, recommendations, and research records
-tests/                           Unit, contract, integration, packaging, and documentation checks
-```
-
-Runnable subsystems provide local READMEs where additional setup or contracts are needed.
+| Task | Location |
+| --- | --- |
+| Plan evaluations and inspect results | [evaluation/](evaluation) |
+| Explore the Constitution’s concepts and relationships | [Ontology workbench](apps/gepa-ontology-workbench) |
+| Study scoring, verification, and training | [gepa_mindfulness/](gepa_mindfulness) |
+| Work with traces, probes, and the viewer | [src/mindful_trace_gepa/](src/mindful_trace_gepa) |
+| Explore robustness checks | [modules/](modules) |
+| Find examples and automated checks | [datasets/](datasets) and [tests/](tests) |
+| Browse guides and design decisions | [Documentation index](docs/README.md) |
 
 ## Research Basis and Traceability
 
-The repository separates what a source reports from what this project infers. The canonical
-[reference registry](docs/recommendations/references.yaml) stores metadata, source-demonstrated
-claims, repository inferences, maturity, and linked recommendations. The readable
-[research traceability guide](docs/recommendations/RESEARCH_TRACEABILITY.md) exposes those records
-with primary-source links.
-
-The [recommendation registry](docs/recommendations/registry.yaml) is the authoritative status and
-dependency inventory for REC-001 through REC-014. The readable
-[unified recommendations](docs/recommendations/UNIFIED_RECOMMENDATIONS.md) links each recommendation
-to repository evidence, acceptance tests, and REF records. Research results motivate bounded
-design choices; they do not transfer a paper's empirical results to this repository.
+Follow a [research source](docs/recommendations/RESEARCH_TRACEABILITY.md) to see
+what the authors found, then check the [recommendations](docs/recommendations/UNIFIED_RECOMMENDATIONS.md)
+for the project’s interpretation, implementation status, and acceptance tests.
 
 ## Limitations and Research Maturity
 
-- Native CUDA/DDP was not accepted on target hardware during this work; that path remains hardware
-  unqualified.
-- Native Vulkan, llama.cpp, Mojo, and MAX were not executed. Those unavailable checks are
-  limitations, not successes.
-- The hybrid path does not claim PEFT-to-GGUF conversion, llama.cpp deployment, or actor reload.
-- A pure Mojo learner is unsupported and fails closed.
-- External benchmark suites and native model evaluations require operator-provided data, models,
-  runtimes, credentials, hardware, and authorization.
-- Representation candidate generation is deterministic, dependency-light scaffolding; it is not a
-  tokenizer, speech recognizer, learned interpreter, universal spelling repair, or proof of
-  intended meaning. See the [foundational representation architecture](docs/FOUNDATIONAL_REPRESENTATION_ARCHITECTURE.md).
-- GEPA-Cert and factuality verification are evidence-relative; they are not formal proofs that an
-  answer is true.
-- Circuit, attribution, deception, trace, and mechanistic signals are diagnostic unless an
-  independent verification route authorizes a named process component.
-- Experimental overlays for competing hypotheses, topology, orchestration scope, and mechanistic
-  audit remain disabled by default. See [experimental V5 overlays](docs/experimental_v5_overlays.md).
-- No checked-in record, verifier, planner, or offline-evolution object grants deployment authority
-  or performs an irreversible external action by itself.
+Synthetic results establish behavior on the supplied scenarios only. A verifier can
+miss an error if its evidence is incomplete. Keep synthetic confidence distinct from
+measured probabilities and report unavailable measurements as missing. Neither
+[offline experiments](docs/controlled_evolution.md) nor evaluation scores grant deployment authority.
 
 ## Contributing and License
 
-Repository conventions are documented in [AGENTS.md](AGENTS.md) and the
-[beads workflow](beads/README.md). Changes to canonical cases, stripes, reward eligibility,
-provenance, or recommendation status should update their authoritative registry or contract and
-include mechanical consistency tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [repository conventions](AGENTS.md).
+When changing cases, rewards, or evidence requirements, update the authoritative
+definition and its consistency tests together.
 
-GEPA Mindfulness Superalignment is distributed under the MIT License.
+Released under the [MIT License](license.md).
