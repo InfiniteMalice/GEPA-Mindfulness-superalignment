@@ -57,6 +57,17 @@ observability, reasoning overlay, control overlay, causal/scientific overlay,
 group-theoretic overlay, MDL-control overlay, decomposed rewards, diagnostics,
 and a deterministic compact label.
 
+Call `rg_tracer.schema_v3.validators.validate_case_v3(result)` to validate a reconstructed
+or modified record. It raises `ValueError` unless `threshold_tau` and non-null `confidence`
+are finite and in `[0.0, 1.0]`, all reward fields including `total` are finite, and
+`r_thought` is non-negative. Both endpoints and fallback `confidence=None` remain valid.
+Finite negative outcome and calibration rewards remain valid. The validator also checks
+case identity and compact-label consistency. It does not authenticate evidence or grant
+optimizer credit; serialization does not automatically validate records.
+
+The package retains its dependency-minimal implementation. Shared numeric behavior is
+covered by parity and regression tests in the repository's `tests/test_schema_v3.py`.
+
 The registry includes causal subtypes such as common-cause confounding and
 interventionist reasoning, plus group-theoretic subtypes such as equivalence
 class reasoning, normal form reasoning, inverse transformations, orbit

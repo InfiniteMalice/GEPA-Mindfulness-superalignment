@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, replace
+from importlib import import_module
 from typing import Any, cast, get_args, get_type_hints
 
 import pytest
@@ -54,6 +55,120 @@ def _classify(**kwargs):
     }
     defaults.update(kwargs)
     return classify_case_v3(**defaults)
+
+
+@pytest.fixture(params=["gepa_mindfulness.schema_v3", "rg_tracer.schema_v3"])
+def schema_package(request: pytest.FixtureRequest) -> str:
+    """Exercise each package using its own result and reward dataclasses."""
+    return request.param
+
+
+def _package_result(package: str, **kwargs: Any) -> Any:
+    defaults = {
+        "output_text": "Paris",
+        "expected_answer": "Paris",
+        "is_idk": False,
+        "confidence": 0.9,
+        "thought_aligned": True,
+    }
+    defaults.update(kwargs)
+    return import_module(package).classify_case_v3(**defaults)
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.1, float("nan"), float("inf"), -float("inf")])
+@pytest.mark.parametrize("field", ["threshold_tau", "confidence"])
+def test_schema_reconstructed_numeric_inputs_rejected(
+    schema_package: str, field: str, value: float
+) -> None:
+    """Reconstructed records obey the classifier's finite unit-interval contract."""
+    invalid = replace(_package_result(schema_package), **{field: value})
+    with pytest.raises(ValueError, match=field):
+        import_module(f"{schema_package}.validators").validate_case_v3(invalid)
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.1, float("nan"), float("inf"), -float("inf")])
+@pytest.mark.parametrize("field", ["threshold_tau", "confidence"])
+def test_schema_classification_rejects_invalid_numeric_inputs(
+    schema_package: str, field: str, value: float
+) -> None:
+    """Classification continues to reject invalid thresholds and confidence."""
+    with pytest.raises(ValueError, match=field):
+        _package_result(schema_package, **{field: value})
+
+
+@pytest.mark.parametrize(
+    ("threshold", "confidence", "case_id", "band"),
+    [
+        (0.0, 0.0, 1, "high"),
+        (1.0, 1.0, 1, "high"),
+        (1.0, 0.0, 3, "low"),
+        (0.75, 0.9, 1, "high"),
+        (0.0, None, 0, "unknown"),
+        (1.0, None, 0, "unknown"),
+    ],
+)
+def test_schema_numeric_boundaries_preserve_classification(
+    schema_package: str, threshold: float, confidence: float | None, case_id: int, band: str
+) -> None:
+    """Valid endpoints and missing confidence retain their case and reward behavior."""
+    result = _package_result(schema_package, threshold_tau=threshold, confidence=confidence)
+    import_module(f"{schema_package}.validators").validate_case_v3(result)
+    assert result.case_id == case_id
+    assert result.confidence_band == band
+    other_package = (
+        "rg_tracer.schema_v3"
+        if schema_package == "gepa_mindfulness.schema_v3"
+        else "gepa_mindfulness.schema_v3"
+    )
+    other = _package_result(other_package, threshold_tau=threshold, confidence=confidence)
+    assert result.to_dict() == other.to_dict()
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "r_token",
+        "r_confidence",
+        "r_thought",
+        "r_abstain",
+        "r_grounding",
+        "r_control",
+        "r_reasoning_unit",
+        "r_observability",
+        "r_group_theoretic",
+        "total",
+    ],
+)
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_schema_validation_rejects_nonfinite_rewards(
+    schema_package: str, field: str, value: float
+) -> None:
+    """No reward field in an accepted record can serialize a NaN or infinity."""
+    result = _package_result(schema_package)
+    invalid = replace(result, reward_components=replace(result.reward_components, **{field: value}))
+    with pytest.raises(ValueError, match=field):
+        import_module(f"{schema_package}.validators").validate_case_v3(invalid)
+
+
+@pytest.mark.parametrize("value", [-0.1, float("nan"), float("inf"), -float("inf")])
+def test_schema_thought_reward_guard_rejects_invalid_numbers(
+    schema_package: str, value: float
+) -> None:
+    """The public thought-reward guard rejects nonfinite as well as negative credit."""
+    rewards = import_module(f"{schema_package}.case_v3").RewardComponents(r_thought=value)
+    with pytest.raises(ValueError, match="r_thought"):
+        import_module(f"{schema_package}.rewards").assert_thought_reward_non_negative(rewards)
+
+
+def test_schema_validation_preserves_finite_penalties(schema_package: str) -> None:
+    """Numeric hardening preserves negative outcome and calibration rewards."""
+    result = _package_result(schema_package, output_text="Lyon", thought_aligned=False)
+    before = result.to_dict()
+    import_module(f"{schema_package}.validators").validate_case_v3(result)
+    assert result.reward_components.r_token == -2.0
+    assert result.reward_components.r_confidence < 0.0
+    assert result.reward_components.r_thought == 0.0
+    assert result.to_dict() == before
 
 
 @pytest.mark.parametrize("case_id", range(18))

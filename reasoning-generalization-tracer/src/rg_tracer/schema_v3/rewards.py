@@ -105,7 +105,9 @@ def _validated_score(value: object) -> float:
 
 
 def assert_thought_reward_non_negative(reward_components: RewardComponents) -> None:
-    """Raise if a caller attempts to introduce a negative hidden-thought reward."""
+    """Reject nonfinite or negative hidden-thought rewards."""
+    if not isfinite(reward_components.r_thought):
+        raise ValueError("r_thought must be a finite real value")
     if reward_components.r_thought < 0.0:
         raise ValueError(
             "r_thought must be non-negative: 0 or H * optimizer_score(), never negative"
