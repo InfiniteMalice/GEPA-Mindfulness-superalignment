@@ -717,6 +717,14 @@ gepa rl resume --config run.cpu.ppo.yaml \
 The checkpoint must match the canonical configuration and dataset hash. Select a checkpoint
 explicitly; the CLI does not guess which checkpoint to resume.
 
+If a checkpoint save raises an exception, including `KeyboardInterrupt` or `SystemExit`, before
+publication, the local store removes its staging directory and leaves prior checkpoints intact.
+If backend restoration raises after mutating live state, the store invokes the backend rollback
+callback and re-raises the original exception. A cleanup or rollback failure raises `RuntimeError`
+with the original failure as its cause. These guarantees require cleanup/rollback to complete;
+they do not cover forced process termination. `tests/test_rl_checkpointing.py` exercises failed
+writes, interrupted restores, prior-checkpoint preservation, and rollback-failure diagnostics.
+
 ## Collect and evaluate
 
 Collection generates trajectories without scoring or updating weights. Evaluation generates,

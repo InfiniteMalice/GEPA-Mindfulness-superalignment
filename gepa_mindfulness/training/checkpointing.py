@@ -418,10 +418,11 @@ class LocalCheckpointStore:
             )
             temporary.replace(destination)
             return CheckpointManifest.from_dict(destination, manifest.to_dict())
-        except Exception as error:
+        except BaseException as error:
+            # Cancellation must clean staged artifacts before propagating to the caller.
             try:
                 self._remove_temporary(temporary)
-            except Exception:
+            except BaseException:
                 raise RuntimeError(
                     "checkpoint save failed and temporary cleanup also failed"
                 ) from error
@@ -466,10 +467,11 @@ class LocalCheckpointStore:
                 expected_format=restored.manifest.backend_format_version,
                 field_name="backend restore",
             )
-        except Exception as error:
+        except BaseException as error:
+            # A cancellation can arrive after backend mutation, just like an ordinary error.
             try:
                 self.backend_rollback(transaction_snapshot)
-            except Exception as rollback_error:
+            except BaseException as rollback_error:
                 details = f"{type(rollback_error).__name__}: {rollback_error}"
                 raise RuntimeError(
                     f"backend restore failed and rollback also failed: {details}"

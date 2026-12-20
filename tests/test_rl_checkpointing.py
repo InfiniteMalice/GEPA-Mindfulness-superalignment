@@ -491,16 +491,18 @@ def test_checkpoint_rejects_unrecognized_backend_artifacts_without_publication(
     assert list(tmp_path.glob(".chosen.tmp-*")) == []
 
 
+@pytest.mark.parametrize("cleanup_error_type", [OSError, SystemExit])
 def test_checkpoint_cleanup_failure_preserves_the_primary_save_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    cleanup_error_type: type[BaseException],
 ) -> None:
     def fail_backend(path: Path) -> None:
         path.write_bytes(b"partial")
         raise RuntimeError("primary backend save failure")
 
     def fail_cleanup(path: Path) -> None:
-        raise OSError("secondary cleanup failure")
+        raise cleanup_error_type("secondary cleanup failure")
 
     monkeypatch.setattr(checkpointing.shutil, "rmtree", fail_cleanup)
     store = LocalCheckpointStore(tmp_path, backend_save=fail_backend)
@@ -941,13 +943,16 @@ def test_checkpoint_rolls_back_backend_mutation_when_restore_evidence_mismatches
     assert backend_state == {"value": "before"}
 
 
+@pytest.mark.parametrize("error_type", [RuntimeError, KeyboardInterrupt, SystemExit])
 def test_checkpoint_rolls_back_backend_mutation_and_preserves_loader_exception(
     tmp_path: Path,
     backend_callbacks: tuple[list[bytes], object, _BackendBytesCallbacks],
+    error_type: type[BaseException],
 ) -> None:
+    """Any interrupted restore rolls back live state and re-raises its original failure."""
     _, save_backend, backend_bytes = backend_callbacks
     backend_state = {"value": "before"}
-    primary = RuntimeError("loader exploded after mutation")
+    primary = error_type("loader exploded after mutation")
 
     def load(payload: bytes) -> BackendCheckpointResult:
         backend_state["value"] = "mutated"
@@ -964,16 +969,52 @@ def test_checkpoint_rolls_back_backend_mutation_and_preserves_loader_exception(
     )
     manifest = store.save(_snapshot())
 
-    with pytest.raises(RuntimeError, match="loader exploded") as caught:
+    with pytest.raises(error_type, match="loader exploded") as caught:
         store.load(manifest.path)
 
     assert caught.value is primary
     assert backend_state == {"value": "before"}
 
 
+@pytest.mark.parametrize("error_type", [OSError, KeyboardInterrupt, SystemExit])
+def test_checkpoint_failed_save_removes_staging_and_preserves_previous_checkpoint(
+    tmp_path: Path,
+    backend_callbacks: tuple[list[bytes], object, _BackendBytesCallbacks],
+    error_type: type[BaseException],
+) -> None:
+    """An interrupted write cannot publish a partial checkpoint or damage an older one."""
+    _, save_backend, backend_bytes = backend_callbacks
+    store = LocalCheckpointStore(
+        tmp_path,
+        backend_save=save_backend,
+        backend_preflight=backend_bytes.preflight,
+        backend_load_bytes=backend_bytes.load,
+        backend_snapshot=backend_bytes.snapshot,
+        backend_rollback=backend_bytes.rollback,
+    )
+    previous = store.save(_snapshot())
+    original = {path.name: path.read_bytes() for path in previous.path.iterdir()}
+    primary = error_type("interrupted checkpoint write")
+
+    def fail_save(path: Path) -> BackendCheckpointResult:
+        path.write_bytes(b"partial backend payload")
+        raise primary
+
+    store.backend_save = fail_save
+    with pytest.raises(error_type, match="interrupted checkpoint write") as caught:
+        store.save(_snapshot(global_step=4))
+
+    assert caught.value is primary
+    assert list(tmp_path.iterdir()) == [previous.path]
+    assert {path.name: path.read_bytes() for path in previous.path.iterdir()} == original
+    assert store.load(previous.path).manifest.global_step == 3
+
+
+@pytest.mark.parametrize("rollback_error_type", [OSError, KeyboardInterrupt])
 def test_checkpoint_preserves_primary_and_rollback_failure_diagnostics(
     tmp_path: Path,
     backend_callbacks: tuple[list[bytes], object, _BackendBytesCallbacks],
+    rollback_error_type: type[BaseException],
 ) -> None:
     _, save_backend, backend_bytes = backend_callbacks
     primary = RuntimeError("primary loader failure")
@@ -982,7 +1023,7 @@ def test_checkpoint_preserves_primary_and_rollback_failure_diagnostics(
         raise primary
 
     def rollback(snapshot: object) -> None:
-        raise OSError("rollback diagnostics")
+        raise rollback_error_type("rollback diagnostics")
 
     store = LocalCheckpointStore(
         tmp_path,
@@ -994,7 +1035,8 @@ def test_checkpoint_preserves_primary_and_rollback_failure_diagnostics(
     )
     manifest = store.save(_snapshot())
 
-    with pytest.raises(RuntimeError, match="rollback.*OSError.*rollback diagnostics") as caught:
+    message = f"rollback.*{rollback_error_type.__name__}.*rollback diagnostics"
+    with pytest.raises(RuntimeError, match=message) as caught:
         store.load(manifest.path)
 
     assert caught.value.__cause__ is primary
