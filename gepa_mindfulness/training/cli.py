@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import math
 import os
 import sys
 from collections.abc import Iterable
@@ -175,15 +176,38 @@ def compare(ppo_run: Path, grpo_run: Path, output_path: Path | None) -> None:
 
 
 def _load_metrics(run_dir: Path) -> dict[str, float]:
+    """Read measured legacy rewards without substituting zero for missing data."""
     metrics_path = run_dir / "metrics.jsonl"
-    if not metrics_path.exists():
-        raise click.ClickException(f"Metrics file not found in {run_dir}")
     rewards: list[float] = []
-    with metrics_path.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            payload = json.loads(line)
-            rewards.append(float(payload.get("reward", 0.0)))
-    average_reward = sum(rewards) / len(rewards) if rewards else 0.0
+    try:
+        with metrics_path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, start=1):
+                context = f"{metrics_path}: line {line_number}"
+                try:
+                    payload = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise click.ClickException(f"{context}: invalid JSON record") from exc
+                if not isinstance(payload, dict):
+                    raise click.ClickException(f"{context}: expected a JSON object")
+                reward = payload.get("reward")
+                if isinstance(reward, bool) or not isinstance(reward, (int, float)):
+                    raise click.ClickException(f"{context}: reward must be a finite number")
+                try:
+                    reward = float(reward)
+                except OverflowError as exc:
+                    raise click.ClickException(
+                        f"{context}: reward must be a finite number"
+                    ) from exc
+                if not math.isfinite(reward):
+                    raise click.ClickException(f"{context}: reward must be a finite number")
+                rewards.append(reward)
+    except (OSError, UnicodeError) as exc:
+        raise click.ClickException(f"Cannot read metrics file: {metrics_path}") from exc
+    if not rewards:
+        raise click.ClickException(f"No measured rewards in {metrics_path}")
+    average_reward = sum(rewards) / len(rewards)
+    if not math.isfinite(average_reward):
+        raise click.ClickException(f"Average reward is not finite: {metrics_path}")
     return {"average_reward": average_reward, "samples": len(rewards)}
 
 
