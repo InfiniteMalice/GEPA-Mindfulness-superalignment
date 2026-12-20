@@ -22,6 +22,7 @@ from gepa_mindfulness.training.cli import cli
         '{"reward": true}\n',
         '{"reward": null}\n',
         '{"reward": "bad"}\n',
+        pytest.param('{"reward": ' + "1" * 5000 + "}\n", id="oversized-integer"),
         "[]\n",
         '{"reward": 0.5}\n{"reward":',
         '{"reward": 1e308}\n{"reward": 1e308}\n',

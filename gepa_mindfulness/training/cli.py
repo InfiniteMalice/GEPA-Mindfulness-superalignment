@@ -185,7 +185,7 @@ def _load_metrics(run_dir: Path) -> dict[str, float]:
                 context = f"{metrics_path}: line {line_number}"
                 try:
                     payload = json.loads(line)
-                except json.JSONDecodeError as exc:
+                except ValueError as exc:
                     raise click.ClickException(f"{context}: invalid JSON record") from exc
                 if not isinstance(payload, dict):
                     raise click.ClickException(f"{context}: expected a JSON object")
