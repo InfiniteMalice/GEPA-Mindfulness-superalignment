@@ -7,6 +7,14 @@ The training package contains the canonical portable PyTorch RL engine and compa
 surfaces retained for older workflows. Start with the [portable RL guide](../../docs/rl/README.md)
 for offline CPU PPO, GRPO, checkpoint resume, collection, evaluation, and capability diagnosis.
 
+The legacy comparison command remains available as
+`python -m gepa_mindfulness.training.cli compare --ppo-run PATH --grpo-run PATH`.
+Each run's `metrics.jsonl` must contain at least one JSON object with a finite numeric `reward`.
+Missing rewards, booleans, strings, nonfinite numbers, malformed records, and nonfinite averages
+cause a nonzero exit with the affected file and, for record errors, line number. These errors
+produce no winner and leave an existing `--output` report unchanged. Measured zero and negative
+rewards remain valid. `tests/test_training_compare.py` verifies these contracts.
+
 ## Optimizer input eligibility
 
 The optional [research credit accounting guide](../../docs/research_credit_accounting.md)

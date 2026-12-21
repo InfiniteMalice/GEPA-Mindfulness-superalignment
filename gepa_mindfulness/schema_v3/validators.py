@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import fields
 
 from .case_v3 import _CASE_NAMES_BY_ID, CaseV3Result, build_compact_label
 
@@ -24,7 +25,13 @@ def validate_case_v3(result: CaseV3Result) -> None:
         raise ValueError(
             f"compact_label must be {expected_label!r} for the supplied structured fields"
         )
+    for field in fields(result.reward_components):
+        if not math.isfinite(getattr(result.reward_components, field.name)):
+            raise ValueError(f"{field.name} must be a finite real value")
     if result.reward_components.r_thought < 0.0:
         raise ValueError("r_thought must never be negative")
-    if not math.isfinite(result.threshold_tau):
-        raise ValueError("threshold_tau must be a real value")
+    if not math.isfinite(result.threshold_tau) or not 0.0 <= result.threshold_tau <= 1.0:
+        raise ValueError("threshold_tau must be a finite real value in [0.0, 1.0]")
+    if result.confidence is not None:
+        if not math.isfinite(result.confidence) or not 0.0 <= result.confidence <= 1.0:
+            raise ValueError("confidence must be a finite real value in [0.0, 1.0]")

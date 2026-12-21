@@ -40,6 +40,17 @@ The package exposes dataclasses for:
 an object with the unchanged `case_id`, decomposed rewards, diagnostics,
 `compact_label`, and a JSON-serializable `to_dict()` method.
 
+For reconstructed or modified records, callers can use
+`gepa_mindfulness.schema_v3.validators.validate_case_v3(result)`. The validator raises
+`ValueError` for an invalid case identity, inconsistent compact label, a nonfinite or
+out-of-range `threshold_tau` or non-null `confidence`, any nonfinite reward component
+(including `total`), or negative `r_thought`. Threshold and confidence endpoints `0.0`
+and `1.0` are valid; `confidence=None` remains valid for fallback records. Finite negative
+outcome and calibration rewards remain valid. Validation does not authenticate evidence
+or grant optimizer credit, and serialization does not automatically call the validator.
+
+These numeric contracts are exercised for both packages in `tests/test_schema_v3.py`.
+
 ## Reward augmentation
 
 V3 adds optional additive components: `r_grounding`, `r_control`,

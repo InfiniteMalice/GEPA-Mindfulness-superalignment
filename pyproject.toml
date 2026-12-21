@@ -135,6 +135,9 @@ docs = ["reward_free_value_debates.md", "pareto_value_curriculum.md", "metacogni
 evaluation = ["cases/*.yaml", "corrective_demo.json"]
 gepa_mindfulness = [
     "data/*.json",
+    "configs/ppo/cpu_demo.yaml",
+    "configs/grpo/cpu_demo.yaml",
+    "examples/cpu_demo/prompts.txt",
 ]
 mindful_trace_gepa = [
     "viewer/*.html",

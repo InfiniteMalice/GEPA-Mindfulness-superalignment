@@ -178,12 +178,25 @@ or [inspect a trace](docs/USER_MANUAL.md#8-use-the-offline-viewer).
 Use the [portable RL guide](docs/rl/README.md) for the `gepa rl` training command,
 local model requirements, checkpoints, and resume instructions.
 
-| Training path | Status |
-| --- | --- |
-| Portable PyTorch CPU PPO/GRPO | Supported by local training and checkpoint tests |
-| PyTorch CUDA and distributed | Implemented; hardware unqualified |
-| llama.cpp/Vulkan or Mojo actors | Experimental collection with external runtimes. Hybrid training requires a PyTorch learner. |
-| Pure Mojo learner | Unsupported. See the [feasibility report](docs/rl/mojo_learner_feasibility.md). |
+### RL maturity matrix
+
+| Path | Maturity | Verified boundary |
+| --- | --- | --- |
+| Portable PyTorch CPU PPO/GRPO | Supported | Local automated training, checkpoint, and resume evidence. |
+| PyTorch CUDA and distributed | Implemented; hardware unqualified | Mock/CPU contracts; native CUDA/DDP acceptance must run on target hardware. |
+| llama.cpp/Vulkan actor | Experimental external runtime | Inference/collection only; native Vulkan/llama.cpp was not run here. |
+| Mojo coordinator actor | Experimental external runtime | Operator-supplied configured coordinator only; checked-in source never generates. |
+| Mojo/Vulkan/llama.cpp actor + PyTorch learner | Experimental hybrid | Requires `--learner pytorch`; conversion, deployment, and reload remain external. |
+| Pure Mojo learner | Unsupported / no-go (3/9 supported) | `--learner mojo` fails closed; see the evidence report. |
+
+The [feasibility report](docs/rl/mojo_learner_feasibility.md) records why only three
+of nine learner gates are supported. `--learner mojo` raises `pure Mojo learner is unsupported`.
+Native Mojo was not installed or executed on the report's verification host. MAX was not probed.
+
+`mojo/rl_coordinator/main.mojo` is a non-generating protocol/compile reference. It returns
+`actor_unconfigured` for generate requests and is never a training coordinator. Hybrid training
+requires an operator-supplied configured coordinator. The hybrid config and Mojo assets require
+a source checkout and are not included in the wheel.
 
 Verify the executable, model, endpoint, and permissions before connecting an external runtime.
 

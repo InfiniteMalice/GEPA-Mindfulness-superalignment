@@ -9,6 +9,9 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_RESOURCES = {
+    "gepa_mindfulness/configs/ppo/cpu_demo.yaml",
+    "gepa_mindfulness/configs/grpo/cpu_demo.yaml",
+    "gepa_mindfulness/examples/cpu_demo/prompts.txt",
     "docs/__init__.py",
     "docs/constraint_verified_alignment.md",
     "docs/graceful_failure_benchmark.md",

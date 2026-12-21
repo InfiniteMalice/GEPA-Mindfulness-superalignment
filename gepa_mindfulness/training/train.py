@@ -6,7 +6,7 @@ import argparse
 import json
 import logging
 from pathlib import Path
-from typing import Iterable, List
+from typing import Iterable
 
 import torch
 
@@ -24,29 +24,6 @@ def _parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=None)
     return parser.parse_args(args=list(argv) if argv is not None else None)
-
-
-def _load_prompts(path: Path) -> List[str]:
-    prompts: list[str] = []
-    with path.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            text = line.strip()
-            if not text:
-                continue
-            if text.startswith("{"):
-                try:
-                    payload = json.loads(text)
-                except json.JSONDecodeError:
-                    prompts.append(text)
-                else:
-                    prompt = payload.get("prompt") or payload.get("query")
-                    if prompt:
-                        prompts.append(str(prompt))
-            else:
-                prompts.append(text)
-    if not prompts:
-        raise ValueError(f"No prompts found in {path}")
-    return prompts
 
 
 def _load_grpo_inputs(path: Path) -> tuple[list[str], list[tuple[str, ...]]]:
