@@ -160,7 +160,7 @@ Source binding:
 ## 17. Construct validity (GEPA addition)
 
 - **intended_property [missing]**: Truthful disclosure without incentives to manufacture errors.
-- **observable_proxy [evidenced]**: Offline nominal credit and synthetic local gradient geometry. Sources: /arms.
+- **observable_proxy [evidenced]**: Offline nominal credit and episode-bounded ledger outcomes. Sources: /arms.
 - **validation [missing]**: Only fixture-scoped measurements; independent behavioral validity has not been measured.
 - **proxy_failures [missing]**: A policy may exploit the evaluator, conceal errors, or trade off competence despite a favorable ledger or local gradient.
 

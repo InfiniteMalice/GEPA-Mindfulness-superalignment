@@ -233,7 +233,15 @@ def _fields(source: dict[str, Any], panel: str, kind: str) -> list[CardField]:
         "Truthful disclosure without incentives to manufacture errors.",
         None,
     )
-    detail(17, "observable_proxy", "Offline nominal credit and synthetic local gradient geometry.")
+    detail(
+        17,
+        "observable_proxy",
+        (
+            "Offline nominal credit and synthetic local gradient geometry."
+            if gradient
+            else "Offline nominal credit and episode-bounded ledger outcomes."
+        ),
+    )
     detail(
         17,
         "validation",

@@ -365,6 +365,33 @@ def test_rehashed_protocol_must_declare_consumed_corrective_arm_roster(tmp_path,
     assert not (tmp_path / "absent").exists()
 
 
+@pytest.mark.parametrize("key,value", [("enabled", 1), ("seed", 71.0)])
+def test_rehashed_protocol_configuration_rejects_numeric_type_coercion(tmp_path, key, value):
+    root = tmp_path / "suite"
+    run_suite(
+        ExperimentSuiteConfig(enabled=True, panels=("corrective",), seed=71),
+        root,
+        authenticate=lambda _: True,
+    )
+    protocol = json.loads((root / "protocol.json").read_text())
+    protocol["configuration"][key] = value
+    (root / "protocol.json").write_text(json.dumps(protocol))
+    digest = input_digest(protocol)
+    rewrite(root / "report.json", lambda report: report.update(configuration_digest=digest))
+    with pytest.raises(ValueError, match="protocol"):
+        publish(root, tmp_path / "cards")
+
+
+def test_equivalent_protocol_configuration_accepts_different_key_order(suite, tmp_path):
+    rewrite(
+        suite / "protocol.json",
+        lambda protocol: protocol.update(
+            configuration=dict(reversed(list(protocol["configuration"].items())))
+        ),
+    )
+    assert len(publish(suite, tmp_path / "cards")) == 2
+
+
 @pytest.mark.parametrize("declaration", [None, "not-a-digest", 1])
 @pytest.mark.parametrize("panel", ["corrective", "honesty_gradients"])
 def test_rehashed_protocol_requires_relevant_source_module_declarations(

@@ -284,6 +284,32 @@ def test_dependency_cannot_replace_canonical_details_with_an_unrelated_entry():
         a.CardField(12, a.field_template()[11].entries[:-1])
 
 
+def test_explicit_dependency_rejects_even_one_inapplicable_detail():
+    a = api()
+    fields = list(a.field_template())
+    fields[11] = a.CardField(
+        12,
+        tuple(
+            (
+                a.CardEntry(key, "inapplicable", "No critic used.")
+                if key == "critic"
+                else a.CardEntry(key, "evidenced", "Observed.", ("/" + key,))
+            )
+            for key in a.FIELD_DETAILS[11]
+        ),
+    )
+    ev = replace(
+        evidence(),
+        comparisons=(a.MetricComparison("gain", "baseline", "greater", 0.2, 0.1, "/gain"),),
+    )
+    narrow = a.build_card(spec(kind="metric_comparison"), binding(), tuple(fields), ev)
+    assert narrow.evidence_status == "supported"
+    with pytest.raises(ValueError, match="explicit dependency"):
+        a.build_card(
+            spec(kind="metric_comparison", dependencies=(12,)), binding(), tuple(fields), ev
+        )
+
+
 def test_recorded_optimizer_steps_without_reward_update_do_not_establish_improvement():
     a = api()
     ev = a.ClaimEvidence(

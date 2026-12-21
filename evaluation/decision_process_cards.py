@@ -531,6 +531,10 @@ class DecisionProcessCard(DiagnosticRecord):
             raise ValueError("cards cannot grant optimizer or runtime authority")
         required = required_fields(self.claim.tier, dependencies=self.claim.dependencies)
         for field in self.fields:
+            if field.field_id in self.claim.dependencies and any(
+                e.status == "inapplicable" for e in field.entries
+            ):
+                raise ValueError("explicit dependency details cannot be inapplicable")
             if field.field_id in required and all(
                 e.status == "inapplicable" for e in field.entries
             ):

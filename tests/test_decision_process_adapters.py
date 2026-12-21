@@ -200,3 +200,10 @@ def test_falsification_criteria_follow_each_claims_actual_proposition():
     assert "gradient" in details(gradient)["disconfirming_result"]
     assert "error manufacturing" in details(safeguard)["disconfirming_result"]
     assert len({details(c)["decision_rule"] for c in (ledger, gradient, safeguard)}) == 3
+
+
+def test_corrective_proxy_does_not_claim_gradient_measurements():
+    for card in adapt(corrective()):
+        proxy = next(e for e in card.fields[16].entries if e.key == "observable_proxy")
+        assert "gradient" not in proxy.description
+        assert proxy.source_refs == ("/arms",)

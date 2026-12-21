@@ -132,7 +132,8 @@ def _suite_context(
         not config.enabled
         or set(protocol) != {"purpose", "configuration", "constitution_digest", "sources", "scopes"}
         or protocol["purpose"] != "cooperative_experiment_suite"
-        or protocol["configuration"] != report["configuration"]
+        or canonical_json(protocol["configuration"], max_bytes=_MAX_BYTES)
+        != canonical_json(report["configuration"], max_bytes=_MAX_BYTES)
         or type(protocol["sources"]) is not dict
         or protocol["scopes"] != {p: PANEL_SCOPES[p] for p in config.panels}
         or input_digest(protocol, max_bytes=_MAX_BYTES) != report.get("configuration_digest")
