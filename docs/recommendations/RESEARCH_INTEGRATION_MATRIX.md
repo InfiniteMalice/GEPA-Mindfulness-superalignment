@@ -161,3 +161,19 @@ restricted codebook enforces eligibility; this does not establish learned consti
 Separate posterior-expected generation regrets remain constructed utilities, not collective welfare.
 Communication-policy credit and credit spanning cooperative turns have no approved live target
 under exclusive verified-set competence admission. GPU and larger-model validation are absent.
+
+## Claim-scoped reporting addition
+
+[Decision-Process Cards](../decision_process_cards.md) adapt the reporting framework in
+[Kohli et al., v1](RESEARCH_TRACEABILITY.md#ref-decision-process-cards), submitted
+2026-12-17 and checked 2026-12-21. The sixteen source fields and paper-tier applicability
+are distinct from GEPA's four validity and falsification additions. This reporting method
+influences REC-010 only through reporting offline evidence and is outside the original
+October method inventory. It changes no update or admission contract.
+
+The default-off postprocessor consumes completed corrective or synthetic local-gradient suite
+sources with fresh host review and writes separate claim records. Its C0 offline fixtures
+verify deterministic rendering, missingness, scoped findings, source bindings and refusal
+boundaries. Cards grant no training or runtime authority. Behavioral improvement, trained-model
+interference and the safeguard reward-fishing hypothesis remain unestablished; no C1 empirical
+study is performed by this addition.

@@ -342,6 +342,7 @@ recommendations:
       - REF-STATE-TOKENS
       - REF-OPHD
       - REF-CIRL
+      - REF-DECISION-PROCESS-CARDS
       - REF-AUTOSFT
       - REF-RSIFLOW
       - REF-HARNESS-SELF-EVOLUTION

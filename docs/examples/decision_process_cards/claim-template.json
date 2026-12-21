@@ -1,0 +1,17 @@
+[
+  {
+    "schema_version": "decision-process-claim-v1",
+    "training_eligibility": "DEVELOPMENT",
+    "claim_id": "study-corrective-ledger",
+    "stage_id": "offline-corrective-comparison",
+    "panel": "corrective",
+    "proposed_claim": "The matched synthetic scenarios have source-bound continuous process scores and episode-bounded nominal ledger credits.",
+    "tier": "GEPA_DIAGNOSTIC",
+    "mechanism": "non_rl_evaluation",
+    "kind": "ledger_comparison",
+    "dependencies": [],
+    "author_notes": [
+      "Author metadata only. Edit the proposition and stable identifiers for the study; measurements and findings come from the authenticated adapter."
+    ]
+  }
+]

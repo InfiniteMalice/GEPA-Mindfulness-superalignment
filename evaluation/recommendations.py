@@ -133,6 +133,7 @@ REFERENCE_IDS = (
     "REF-STATE-TOKENS",
     "REF-OPHD",
     "REF-CIRL",
+    "REF-DECISION-PROCESS-CARDS",
 )
 REFERENCE_ARXIV_IDS = (
     "2609.01736",
@@ -249,6 +250,7 @@ REFERENCE_ARXIV_IDS = (
     "2612.08012",
     "2612.08251",
     "1606.03137",
+    "2612.27947",
 )
 ALLOWED_METADATA_STATUSES = frozenset({"resolved", "unresolved"})
 

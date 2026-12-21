@@ -389,9 +389,15 @@ EXPECTED_REFERENCES = (
     ),
     ("REF-OPHD", "2612.08251", "Off-Policy Hindsight Distillation"),
     ("REF-CIRL", "1606.03137", "Cooperative Inverse Reinforcement Learning"),
+    (
+        "REF-DECISION-PROCESS-CARDS",
+        "2612.27947",
+        "Decision-Process Cards: Rethinking How RL Claims Are Reported",
+    ),
 )
 
 EXPECTED_RECOMMENDATION_LINKS = {
+    "REF-DECISION-PROCESS-CARDS": ("REC-010",),
     "REF-SENSITIVE-DEBATE": ("REC-007", "REC-008"),
     "REF-PLURPO": ("REC-005", "REC-016"),
     "REF-RECAST": ("REC-006",),
