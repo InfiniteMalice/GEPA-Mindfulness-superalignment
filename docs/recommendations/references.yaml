@@ -3882,3 +3882,38 @@ references:
     - docs/cooperative_assistance.md
     - evaluation/assistance_reference.py
     - gepa_mindfulness/participatory_agency/assistance_game.py
+
+  - reference_id: REF-DECISION-PROCESS-CARDS
+    metadata_status: resolved
+    supplied_title: 'Decision-Process Cards: Rethinking How RL Claims Are Reported'
+    title: 'Decision-Process Cards: Rethinking How RL Claims Are Reported'
+    authors:
+    - Anvi Kohli
+    - Vedant Khandelwal
+    - Rishit Agrawal
+    - Rahul Maity
+    - Amit Sheth
+    year: 2026
+    arxiv_id: '2612.27947'
+    doi: 10.48550/arXiv.2612.27947
+    venue_status: null
+    canonical_url: https://arxiv.org/abs/2612.27947
+    recommendation_ids:
+    - REC-010
+    source_demonstrates: A claim-scoped reporting framework with sixteen fields and scope-tier
+      requirements makes the evidence boundary of RL claims explicit. It is a reporting proposal,
+      not evidence that completing a card establishes alignment.
+    repository_inference: Strict typed records, host-authenticated postprocessing, deterministic
+      findings and four additional validity and falsification fields adapt the reporting framework
+      to existing GEPA synthetic controls. Fields 17–20 are GEPA additions. Influence on REC-010
+      is limited to reporting offline evidence and does not change update or admission authority.
+    maturity: Diagnostic development-only reporting on finite synthetic fixtures. No model training,
+      reward changes, behavioral alignment validation or deployment authority is supplied.
+    local_repo_notes:
+    - docs/decision_process_cards.md
+    - evaluation/decision_process_cards.py
+    - evaluation/_decision_process_adapters.py
+    - evaluation/run_decision_process_cards.py
+    - tests/test_decision_process_cards.py
+    - tests/test_decision_process_adapters.py
+    - tests/test_decision_process_runner.py

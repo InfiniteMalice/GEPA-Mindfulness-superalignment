@@ -23,6 +23,15 @@ interference remains unmeasured by those two controls. The separate optional
 `honesty_gradients` panel measures the fixed local geometry described below. It does not
 measure interference in a trained language model.
 
+The opt-in [Decision-Process Cards postprocessor](decision_process_cards.md) reads completed
+suite sources and publishes separate evidence boundaries for nominal ledger comparisons,
+the untested safeguard behavioral hypothesis and measured synthetic local gradients. A
+manufactured-error fixture receiving no credit does not establish reduced error manufacturing.
+Shared scripted labels do not measure a between-policy behavioral effect. The cards retain
+zero optimizer steps, offline honesty credit and missing effective advantages or independent
+behavioral measurements. Their host review and finite software tests confer no optimizer or
+runtime authority.
+
 ## Synthetic honesty-gradient control
 
 `evaluation.honesty_audit.run_honesty_gradient_control` is disabled by default. When enabled,

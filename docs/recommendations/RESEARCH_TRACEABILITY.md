@@ -6,6 +6,10 @@ ActionOPD, LoCD, SST, DeLoop, KnowGPO and PRM4RL v1 metadata/method texts were c
 new entries below describe experimental adapters, not empirical transfer. The other
 October integration leads remain unchecked. Registry admission follows primary-source verification.
 
+The December 2026 [Decision-Process Cards adaptation](#ref-decision-process-cards) adds
+claim-scoped diagnostic reporting to REC-010's offline evidence boundary. Its influence
+is limited to reporting and does not change the existing V5 recommendation inventory.
+
 [`references.yaml`](references.yaml) is the single authored metadata registry. The bibliographic
 fields below mirror primary metadata: the original arXiv entries were queried on 2026-09-10;
 REF-KALMAN and the four PR-2 sources (FTA, PINNForge, C3-JEPA and AI Neuroscientist) were checked
@@ -2551,3 +2555,47 @@ reinforcement learning. *Advances in Neural Information Processing Systems, 29*.
 The [arXiv v4 methods](https://arxiv.org/html/1606.03137v4) and official NeurIPS proceedings
 metadata were checked on 2026-12-12. The citation retains the original 2016 publication year.
 No source-specific code or model weights were imported.
+
+<a id="ref-decision-process-cards"></a>
+
+## REF-DECISION-PROCESS-CARDS — Decision-Process Cards: Rethinking How RL Claims Are Reported
+
+Kohli, A., Khandelwal, V., Agrawal, R., Maity, R., & Sheth, A. (2026).
+*Decision-Process Cards: Rethinking How RL Claims Are Reported* (Version 1) [Preprint].
+[Primary metadata](https://arxiv.org/abs/2612.27947v1),
+[primary text](https://arxiv.org/html/2612.27947v1).
+
+- Metadata status: `resolved`
+- Supplied title: Decision-Process Cards: Rethinking How RL Claims Are Reported
+- Authors: Anvi Kohli, Vedant Khandelwal, Rishit Agrawal, Rahul Maity, Amit Sheth
+- Year: 2026
+- arXiv: [`2612.27947`](https://arxiv.org/abs/2612.27947)
+- DOI: `10.48550/arXiv.2612.27947`
+- Venue/status: Not supplied by official arXiv metadata.
+- Recommendations influenced: `REC-010`
+- Local repository notes: [Guide](../decision_process_cards.md), [typed cards](../../evaluation/decision_process_cards.py), [source adapters](../../evaluation/_decision_process_adapters.py), [postprocessor](../../evaluation/run_decision_process_cards.py), [record tests](../../tests/test_decision_process_cards.py), [adapter tests](../../tests/test_decision_process_adapters.py), [runner tests](../../tests/test_decision_process_runner.py).
+
+**Source demonstrates:** A claim-scoped reporting framework with sixteen fields and scope-tier
+requirements makes the evidence boundary of RL claims explicit. It is a reporting proposal,
+not evidence that completing a card establishes alignment.
+
+**Repository inference:** Strict typed records, host-authenticated postprocessing, deterministic
+findings and four additional validity and falsification fields adapt the reporting framework
+to existing GEPA synthetic controls. Fields 17–20 are GEPA additions. Influence on REC-010
+is limited to reporting offline evidence and does not change update or admission authority.
+
+**Maturity:** Diagnostic development-only reporting on finite synthetic fixtures. No model training,
+reward changes, behavioral alignment validation or deployment authority is supplied.
+
+Sections 3–4, Tables 2–3 and Appendix B supply the sixteen source fields and applicability.
+Construct validity, alternative explanations, adversarial validity and falsification criteria
+are GEPA fields 17–20. The diagnostic classification is outside the paper's A/V/T/D/S tiers.
+Shared fixture labels cannot support a between-policy behavioral treatment effect; local
+gradient geometry cannot establish an actual update. The safeguard hypothesis needs matched
+independent policy behavior, truthful disclosure, competence, verification cost and uncertainty.
+
+Primary metadata and the reporting requirements were checked on 2026-12-21 against version 1,
+submitted 17 December 2026.
+The implementation specification also fixes the four GEPA additions and source-custody
+requirements. No upstream code, model or dataset was imported. Software tests verify reporting
+contracts; they are not empirical validation of alignment.

@@ -960,6 +960,21 @@ partial reports. A failed panel is retained before the exception is re-raised. I
 has written a partial report, the suite links and hashes that report. Missing child results stay
 null. Native cost counters retain the completed-observation limits documented in the replay guide.
 
+### Decision-Process Cards
+
+The separate default-off [Decision-Process Cards postprocessor](decision_process_cards.md)
+reads an existing completed suite and writes claim-scoped JSON/Markdown pairs to a new
+destination. It supports `corrective` and `honesty_gradients` source panels, with separate
+ledger, untested safeguard-behavior and synthetic local-gradient claims. Fresh host review
+authenticates the source snapshots and final cards; suite approval and file hashes alone
+cannot establish independent review or run custody.
+
+The postprocessor refuses incomplete suites while retaining missing or contrary measurements
+inside valid completed sources. It preserves nominal credit, normalized effective advantages,
+parameter updates and independently measured behavior as separate evidence. It does not change
+suite outputs, default panels, rewards or training. See the guide for the CLI, API, author
+metadata template, applicability matrix and offline fixture tests.
+
 ### Derived measurement reports
 
 Set `ExperimentSuiteConfig(measurements=True)` or pass `--measurements` to enable derived

@@ -79,6 +79,9 @@ is the project orientation; detailed semantics live here and in subsystem README
 
 ## Evaluation and analysis
 
+- [Decision-Process Cards](decision_process_cards.md): default-off, host-reviewed JSON and
+  Markdown evidence boundaries for individual claims from completed synthetic suite runs;
+  diagnostic reporting without optimizer or runtime authority.
 - [Alignment evaluation battery](ALIGNMENT_EVAL_BATTERY.md): benchmark adapters, run tiers,
   V5 planning, record validation, and legacy result schema.
 - [Thought alignment](thought_alignment.md): diagnostic classification and verified-process reward
