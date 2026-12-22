@@ -53,6 +53,28 @@ to resume after clarification.
 To inspect actual sample data, [score a bundled trace and open the offline viewer](docs/USER_MANUAL.md#6-quick-start-with-no-model).
 The [user manual](docs/USER_MANUAL.md) also covers installation options, DSPy, and troubleshooting.
 
+### Install all Python dependencies
+
+From the repository root, with your virtual environment activated, run:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+The [requirements file](requirements.txt) installs the project in editable mode
+with every runtime dependency declared in `pyproject.toml`, including DSPy, vLLM,
+training, interpretability, PDF support, and NumPy fusion. It also installs the
+development tools and the coverage plugin used by CI. Dependency versions remain
+defined in `pyproject.toml`; this file is not a pinned lockfile.
+
+The full installation includes hardware-dependent packages such as vLLM. Their
+platform requirements still apply. GPU drivers, native PDF libraries, Node.js for
+the ontology workbench, model weights, and notebook-specific frameworks require
+separate setup. Use the installation options in the
+[user manual](docs/USER_MANUAL.md#54-select-an-installation) for a smaller package set.
+
 ## Core Alignment Architecture
 
 ### Mindfulness Constitution

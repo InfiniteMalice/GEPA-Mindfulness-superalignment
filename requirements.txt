@@ -1,0 +1,7 @@
+# Run from the repository root: python -m pip install -r requirements.txt
+# Reuse pyproject.toml so dependency versions stay in one place.
+# The all extra omits fusion and development tools, so include both explicitly.
+-e .[all,fusion,dev]
+
+# CI installs this coverage plugin separately from the development extra.
+pytest-cov
