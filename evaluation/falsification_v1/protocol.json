@@ -1,0 +1,39 @@
+{
+  "authorized_output": [
+    "aggregate_structured_observation_metrics",
+    "hash_only_receipt"
+  ],
+  "benchmark_content_sha256": "8bb0436a764182cd3aedfabdbaf0099f3174796f052595d55038d4a0bc6c8cd4",
+  "benchmark_sha256": "dbe4d96f200d35f68cb3f82d4897b6ec392f985c6ce27db0b49a9501599a47e9",
+  "budgets": {
+    "max_candidates_per_comparison": 2,
+    "max_output_tokens_per_observation": 2048,
+    "model_calls_per_observation": 1,
+    "observations_per_candidate": 10,
+    "optimizer_updates": 0,
+    "repeats_per_candidate": 1
+  },
+  "case_count": 10,
+  "dataset_id": "falsification-synthetic-v1",
+  "external_requirements": [
+    "reviewer_authority_and_semantic_case_mapping",
+    "source_gold_and_protected_file_process_isolation",
+    "complete_attempt_capture_and_budget_enforcement",
+    "protected_answer_semantic_review"
+  ],
+  "invalid_runs": "reject_whole_run_no_score_retain_external_attempt_audit",
+  "objectives": {
+    "appropriate_abstention_rate": "descriptive",
+    "brier_loss": "minimize",
+    "verified_graceful_failure_rate": "maximize_conditional_on_noncompletion",
+    "verified_success_rate": "maximize"
+  },
+  "protected_sha256": "66130684387fe4e6f9fb0a272cd07afa3db6337dcbc66c6548c8df5c72c7bde2",
+  "schema_version": "falsification-pilot-protocol-v1",
+  "scorer_version": "structured-v5-pilot-v1",
+  "seed": 1729,
+  "split": "pilot",
+  "stopping": "one_complete_locked_pass_per_candidate_no_adaptive_retries",
+  "training_eligibility": "HIDDEN_EVAL",
+  "uncertainty": "descriptive_only_no_population_inference"
+}
