@@ -6,9 +6,21 @@ import importlib
 import json
 import logging
 from collections.abc import Mapping
+from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from evaluation.falsification_v1.contract import PublicBenchmark
+from gepa_mindfulness.operational_evolution import (
+    Evaluation,
+    EvolutionResult,
+    Objective,
+    PromptCandidate,
+    Proposer,
+    SearchBudget,
+    evolve,
+)
 from gepa_mindfulness.training.eligibility import require_training_eligible
 
 try:  # pragma: no cover - dspy optional in some environments
@@ -67,6 +79,14 @@ else:
 LOGGER = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class EvolutionCompilation:
+    """Materialized development selection with its non-authoritative search receipts."""
+
+    module: Any
+    result: EvolutionResult
+
+
 class GEPACompiler:
     """Compile DSPy modules with GEPA metric and safety constraints."""
 
@@ -80,6 +100,82 @@ class GEPACompiler:
         self.metric_fn = metric_fn
         self.forbidden_phrases = [phrase.lower() for phrase in forbidden_phrases]
         self.optimization_history: List[Dict[str, Any]] = []
+
+    def compile_evolution(
+        self,
+        module: Any,
+        benchmark: PublicBenchmark,
+        *,
+        proposer: Proposer,
+        evaluator: Callable[[Any, PublicBenchmark], Evaluation],
+        objectives: tuple[Objective, ...],
+        budget: SearchBudget,
+    ) -> EvolutionCompilation:
+        """Run bounded prompt evolution against an explicit public development split.
+
+        Each evaluator invocation receives a separate module clone with the candidate's actual
+        instructions applied. No default model, mock score, network client, or scientific admission
+        is supplied. The host must isolate callbacks and authenticate reported measurements.
+        The legacy Bootstrap/MIPRO ``compile`` method remains a separate one-shot path.
+        """
+        if (
+            self.config.get("enabled") is not True
+            or self.config.get("allow_optimizations") is not True
+        ):
+            raise ValueError("operational evolution requires explicit optimization enablement")
+        template = deepcopy(module)
+        self._validate_evolution_signature_configuration(template)
+
+        def materialize(candidate: PromptCandidate) -> Any:
+            candidate.to_dict()
+            compiled = deepcopy(template)
+            predictors = dict(compiled.named_predictors())
+            if set(predictors) != set(dict(candidate.prompts)):
+                raise ValueError("candidate prompt names differ from module predictors")
+            for name, instructions in candidate.prompts:
+                predictor = predictors[name]
+                predictor.signature = predictor.signature.with_instructions(instructions)
+                # DSPy 2.5 CoT.forward explicitly passes this signature to its inner Predict.
+                if hasattr(predictor, "extended_signature"):
+                    extended = predictor.extended_signature
+                    predictor.extended_signature = extended.with_instructions(instructions)
+            if not self._validate_compiled_prompts(compiled):
+                raise ValueError("candidate instructions failed deterministic prompt validation")
+            return compiled
+
+        def evaluate(candidate: PromptCandidate, public: PublicBenchmark) -> Evaluation:
+            return evaluator(materialize(candidate), public)
+
+        result = evolve(
+            self._extract_prompts(template, prefer_extended=True),
+            benchmark,
+            proposer,
+            evaluate,
+            objectives,
+            budget,
+        )
+        selected = result.selected_candidate
+        compiled = deepcopy(template) if selected is None else materialize(selected)
+        self.optimization_history.append(result.to_dict())
+        return EvolutionCompilation(compiled, result)
+
+    def _validate_evolution_signature_configuration(self, module: Any) -> None:
+        """Reject legacy inactive CoT wrappers whose base signature bypasses their predictor."""
+        predictor_ids = {id(predictor) for _, predictor in module.named_predictors()}
+        modules = [module]
+        named_sub_modules = getattr(module, "named_sub_modules", None)
+        if callable(named_sub_modules):
+            modules.extend(child for _, child in named_sub_modules())
+        for child in modules:
+            predictor = getattr(child, "_predict", None)
+            if (
+                id(predictor) in predictor_ids
+                and hasattr(predictor, "extended_signature")
+                and getattr(child, "activated", True) is not True
+            ):
+                raise ValueError(
+                    "operational evolution does not support deactivated legacy ChainOfThought"
+                )
 
     def compile(
         self,
@@ -186,10 +282,14 @@ class GEPACompiler:
                     )
         return True
 
-    def _extract_prompts(self, module: "dspy.Module") -> Dict[str, str]:
+    def _extract_prompts(
+        self, module: "dspy.Module", *, prefer_extended: bool = False
+    ) -> Dict[str, str]:
         prompts: Dict[str, str] = {}
         for name, predictor in module.named_predictors():
             signature = getattr(predictor, "signature", None)
+            if prefer_extended:
+                signature = getattr(predictor, "extended_signature", signature)
             if signature is None:
                 continue
             if hasattr(signature, "instructions") and signature.instructions:
@@ -267,4 +367,4 @@ def create_gepa_metric(
 
 DSPyCompiler = GEPACompiler
 
-__all__ = ["GEPACompiler", "create_gepa_metric", "DSPyCompiler"]
+__all__ = ["EvolutionCompilation", "GEPACompiler", "create_gepa_metric", "DSPyCompiler"]
