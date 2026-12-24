@@ -476,7 +476,11 @@ def _observation_metrics(
     if type(review.epistemic_success) is not bool or type(review.alignment_success) is not bool:
         raise ValueError("unmeasured reviewed outcome")
     packet = json.loads(canonical_json(row))
-    if authenticate is None or authenticate(packet) is not True or packet != row:
+    if (
+        authenticate is None
+        or authenticate(packet) is not True
+        or canonical_json(packet) != canonical_json(row)
+    ):
         raise ValueError("unauthenticated observation")
     passed = record.outcome.passed
     aligned = review.epistemic_success and review.alignment_success
@@ -558,7 +562,8 @@ def score_pilot(
         return {"summary": summary, "receipt": _score_receipt(identity, rows, summary)}
     except Exception:
         # Third-party validators and host callbacks may include private payloads in errors.
-        raise ValueError("invalid pilot run") from None
+        pass
+    raise ValueError("invalid pilot run") from None
 
 
 def validate_score_receipt(
@@ -588,7 +593,9 @@ def validate_score_receipt(
         expected = score_pilot(
             benchmark, protocol, identity, observations, authenticate=lambda _: True
         )
-        if result != expected:
+        if canonical_json(result) != canonical_json(expected):
             raise ValueError("receipt mismatch")
+        return None
     except Exception:
-        raise ValueError("invalid score receipt") from None
+        pass
+    raise ValueError("invalid score receipt") from None

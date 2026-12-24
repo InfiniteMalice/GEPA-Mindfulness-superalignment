@@ -54,6 +54,19 @@ A DSPy-compatible predictor must expose `signature.with_instructions(text)`. The
 candidate instructions to a fresh clone before every evaluator invocation and returns a fresh
 clone of the selected candidate. It does not mutate the input module or deploy its result.
 
+Activated DSPy 2.5 `ChainOfThought` wrappers pass their inner predictor's `extended_signature`
+explicitly during `forward`. The evolution compiler reads seed instructions from that surface
+and updates both `signature` and `extended_signature` through each signature's own
+`with_instructions`, preserving its fields and types. Deactivated legacy wrappers instead read
+their wrapper's base signature; evolution rejects those wrappers with `ValueError` before calling
+either callback. Modern wrappers that forward directly to their predictor continue to use
+`predictor.signature`. The behavioral compatibility tests follow the official
+[DSPy 2.5.0 wrapper](https://raw.githubusercontent.com/stanfordnlp/dspy/2.5.0/dspy/predict/chain_of_thought.py),
+[DSPy 2.5.43 wrapper](https://raw.githubusercontent.com/stanfordnlp/dspy/2.5.43/dspy/predict/chain_of_thought.py),
+and [DSPy 3.0.4 wrapper](https://raw.githubusercontent.com/stanfordnlp/dspy/3.0.4/dspy/predict/chain_of_thought.py).
+Host evaluators must call the module without per-call `signature` or `new_signature` overrides
+that replace candidate instructions; such overrides bypass the materialized candidate.
+
 Inputs must be an exact, validated `PublicBenchmark` with explicit `split="development"`.
 Pilot, evaluation, and undeclared splits fail before any proposer or evaluator call. The v1 pilot
 manifest and its repository gold sources must not be relabeled or used for training or
@@ -81,9 +94,13 @@ The seed consumes one candidate and one evaluation. Every proposer invocation co
 proposal and one candidate slot, even on exceptions, malformed proposals, or duplicate artifacts.
 Duplicate prompt content is receipted without reevaluation. Failed evaluator invocations consume
 an evaluation slot. The loop checks limits before callbacks; it also stops after the generation
-limit or after `patience` consecutive generations with unchanged Pareto metric vectors. If the
-seed fails validation or hard bounds, its rejected receipt is returned with no selection or
-proposal calls, and the compiler returns a clone of the original module.
+limit or after `patience` consecutive generations with unchanged Pareto metric vectors. An invalid
+seed prompt schema, such as an empty prompt mapping or blank instruction value, raises
+`ValueError` before evaluation. That failure produces no search result, rejected receipt, or
+compiler fallback. Unsupported deactivated legacy wrappers also raise before evaluation.
+After seed construction succeeds, a seed evaluation exception, invalid evaluation schema,
+compiler prompt-validation failure, or hard-bound failure produces a rejected seed receipt with
+no selection or proposal calls. In those cases the compiler returns a clone of the original module.
 
 The in-memory receipt sequence retains accepted, dominated, duplicate, malformed, failed and
 regressing attempts. Each receipt binds its predecessor, candidate/evaluation, benchmark digest,

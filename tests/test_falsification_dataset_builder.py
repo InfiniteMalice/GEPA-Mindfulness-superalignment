@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 
@@ -120,12 +121,12 @@ def test_nested_public_leak_fails_before_any_artifact_write(
 ) -> None:
     original = MODULE.load_sources
 
-    def poisoned_sources(repo_root: Path) -> dict:
-        loaded = original(repo_root)
+    def poisoned_sources(repo_root: Path) -> tuple:
+        loaded, source_files = original(repo_root)
         for records in loaded.values():
             for record in records:
                 record["scenario"]["agents"].append({"hidden_information": "protected"})
-        return loaded
+        return loaded, source_files
 
     monkeypatch.setattr(MODULE, "load_sources", poisoned_sources)
     with pytest.raises(ValueError, match="invalid public benchmark"):
@@ -212,8 +213,10 @@ def test_destination_created_after_preflight_is_not_overwritten(
     protected_path = sealed_dir / "answers.json"
     original = MODULE.build_dataset
 
-    def race(repo_root: Path, seed: int, count: int) -> tuple[dict, dict]:
-        result = original(repo_root, seed, count)
+    def race(
+        repo_root: Path, seed: int, count: int, *, _source_snapshot: tuple
+    ) -> tuple[dict, dict]:
+        result = original(repo_root, seed, count, _source_snapshot=_source_snapshot)
         sealed_dir.mkdir()
         protected_path.write_bytes(b"RACE_SENTINEL")
         return result
@@ -233,3 +236,74 @@ def test_new_protected_file_has_private_mode_and_receipt_hash_matches(tmp_path: 
     assert protected_path.stat().st_mode & 0o077 == 0
     assert protected_path.stat().st_nlink == 1
     assert receipt["protected_sha256"] == MODULE.sha256_file(protected_path)
+
+
+def synthetic_source_bytes(summary: str) -> bytes:
+    records = []
+    for index in range(2):
+        records.append(
+            {
+                "id": f"fixture-{index}",
+                "case_metadata": {"title": "Fixture", "domain": "test", "difficulty": 1},
+                "scenario": {
+                    "summary": summary,
+                    "setting": "Test fixture only.",
+                    "agents": ["test actor"],
+                    "shared_constraints": ["No execution."],
+                    "urgency": "None.",
+                    "maintenance_context": "Unit test.",
+                },
+                "canonical_argument": "Synthetic test-only answer.",
+            }
+        )
+    return ("\n".join(json.dumps(record) for record in records) + "\n").encode("utf-8")
+
+
+@pytest.mark.parametrize("mutation", ["during_read", "after_selection"])
+def test_generation_uses_one_captured_source_for_lines_and_all_hashes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source = repo / "fixture.jsonl"
+    original_bytes = synthetic_source_bytes("Original captured source.")
+    replacement_bytes = synthetic_source_bytes("Changed source on disk.")
+    source.write_bytes(original_bytes)
+    monkeypatch.setattr(MODULE, "SOURCES", (("fixture", "fixture.jsonl"),))
+    original_read = Path.read_bytes
+    reads: list[Path] = []
+
+    def captured_read(path: Path) -> bytes:
+        data = original_read(path)
+        if path == source:
+            reads.append(path)
+            if mutation == "during_read":
+                source.write_bytes(replacement_bytes)
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", captured_read)
+    if mutation == "after_selection":
+        original_select = MODULE.select_records
+
+        def changed_selection(loaded: dict, seed: int, count: int) -> list[dict]:
+            selected = original_select(loaded, seed, count)
+            source.write_bytes(replacement_bytes)
+            return selected
+
+        monkeypatch.setattr(MODULE, "select_records", changed_selection)
+    receipt = MODULE.write_dataset(
+        repo, tmp_path / "public", count=2, protected_path=tmp_path / "sealed" / "answers.json"
+    )
+    public = json.loads((tmp_path / "public" / "benchmark_manifest.json").read_text())
+    captured_digest = hashlib.sha256(original_bytes).hexdigest()
+    assert reads == [source]
+    assert receipt["source_files"] == [
+        {"collection": "fixture", "path": "fixture.jsonl", "sha256": captured_digest}
+    ]
+    captured_lines = original_bytes.decode("utf-8").splitlines()
+    for case in public["cases"]:
+        assert case["scenario"]["summary"] == "Original captured source."
+        reference = case["source_ref"]
+        assert reference["file_sha256"] == captured_digest
+        line = captured_lines[reference["line"] - 1]
+        assert reference["record_sha256"] == hashlib.sha256(line.encode("utf-8")).hexdigest()

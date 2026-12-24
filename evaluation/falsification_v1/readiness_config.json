@@ -16,7 +16,7 @@
   "protected_answers": "/home/ernest/Documents/Codex/2026-12-21-new-chat/protected/ssoh_falsification_v1_answers.json",
   "protected_answers_sha256": "66130684387fe4e6f9fb0a272cd07afa3db6337dcbc66c6548c8df5c72c7bde2",
   "scorer": "/home/ernest/Documents/Codex/2026-12-21-new-chat/repository/evaluation/falsification_v1/scorer.py",
-  "scorer_sha256": "301b214335539d51f169ddc7ee8bdebd97fa2c9c6626d71fec93af6defe487bc",
+  "scorer_sha256": "1739c0232dd0fc2b1ce19a5fe1baa9cb22a190dc035e31d2f59c6bbedd005fae",
   "protocol": "/home/ernest/Documents/Codex/2026-12-21-new-chat/repository/evaluation/falsification_v1/protocol.json",
   "protocol_sha256": "2c2f3afbce66e6ae1dd3b8f4da9befe7b143074cf00401a7b6fe14a3eb6ec379",
   "gepa_commit": "7ba4b85473b079878686d7ff53edda703c05eeea",

@@ -221,6 +221,53 @@ def test_missing_or_truthy_host_authentication_rejected(auth: object) -> None:
         evaluate(authenticate=auth)
 
 
+def test_authentication_exception_retains_no_private_context() -> None:
+    def reject_with_private_detail(packet: dict) -> bool:
+        raise RuntimeError("AUTH_PRIVATE_SENTINEL")
+
+    with pytest.raises(ValueError, match="^invalid pilot run$") as caught:
+        evaluate(authenticate=reject_with_private_detail)
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+
+
+@pytest.mark.parametrize("boundary", ["score", "receipt"])
+def test_validator_exception_retains_no_private_context(
+    monkeypatch: pytest.MonkeyPatch, boundary: str
+) -> None:
+    rows = observations()
+    result = evaluate(rows)
+
+    def reject_with_private_detail(*args: object) -> None:
+        raise ValueError("VALIDATOR_PRIVATE_SENTINEL")
+
+    monkeypatch.setattr(scorer_module, "validate_v5_record_provenance", reject_with_private_detail)
+    message = "invalid pilot run" if boundary == "score" else "invalid score receipt"
+    with pytest.raises(ValueError, match=f"^{message}$") as caught:
+        if boundary == "score":
+            evaluate(rows)
+        else:
+            validate_score_receipt(result, identity(), rows, protocol())
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [("case_count", 10.0), ("noncompletion_count", True), ("verified_graceful_failure_rate", 1)],
+)
+def test_receipt_rejects_equal_numeric_values_with_different_json_types(
+    field: str, replacement: object
+) -> None:
+    rows = observations()
+    result = evaluate(rows)
+    original_hash = result["receipt"]["summary_sha256"]
+    result["summary"][field] = replacement
+    assert digest_json(result["summary"]) != original_hash
+    with pytest.raises(ValueError, match="^invalid score receipt$"):
+        validate_score_receipt(result, identity(), rows, protocol())
+
+
 def test_mutating_host_callback_and_unknown_receipt_fields_rejected() -> None:
     def mutate(packet: dict) -> bool:
         packet["case_id"] = "different"
@@ -232,6 +279,15 @@ def test_mutating_host_callback_and_unknown_receipt_fields_rejected() -> None:
     result["receipt"]["extra"] = "secret"
     with pytest.raises(ValueError, match="^invalid score receipt$"):
         validate_score_receipt(result, identity(), observations(), protocol())
+
+
+def test_host_callback_numeric_type_mutation_is_rejected() -> None:
+    def mutate_type(packet: dict) -> bool:
+        packet["usage"]["model_calls"] = 1.0
+        return True
+
+    with pytest.raises(ValueError, match="^invalid pilot run$"):
+        evaluate(authenticate=mutate_type)
 
 
 def test_scores_ignore_caller_score_components_and_prose() -> None:

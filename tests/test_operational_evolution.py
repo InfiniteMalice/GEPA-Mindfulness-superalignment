@@ -437,3 +437,143 @@ def test_extreme_numeric_objective_is_rejected_as_validation_error():
     m = api()
     with pytest.raises(ValueError, match="finite"):
         m.Objective("quality", m.MetricDirection.HIGHER_IS_BETTER, bound=10**400)
+
+
+class _BehavioralSignature:
+    def __init__(self, instructions, fields):
+        self.instructions = instructions
+        self.fields = fields
+
+    def with_instructions(self, instructions):
+        return type(self)(instructions, self.fields)
+
+
+class _ExpandedBehavioralSignature(_BehavioralSignature):
+    pass
+
+
+class _BehavioralPredict:
+    def __init__(self, signature):
+        self.signature = signature
+
+    def forward(self, **kwargs):
+        signature = kwargs.pop("signature", self.signature)
+        return SimpleNamespace(
+            instructions=signature.instructions,
+            fields=signature.fields,
+            signature_type=type(signature),
+        )
+
+
+class _BehavioralChain:
+    """Exercise the signature selection performed by DSPy 2.5 or modern CoT forward."""
+
+    def __init__(self, legacy, activated=True):
+        self.legacy = legacy
+        expanded = _ExpandedBehavioralSignature(
+            "seed", (("question", str), ("reasoning", str), ("answer", int))
+        )
+        if legacy:
+            self.activated = activated
+            self.signature = _BehavioralSignature("seed", (("question", str), ("answer", int)))
+            self._predict = _BehavioralPredict(expanded.with_instructions("shadow-declaration"))
+            self._predict.extended_signature = expanded
+        else:
+            self.predict = _BehavioralPredict(expanded)
+
+    def forward(self, **kwargs):
+        if not self.legacy:
+            return self.predict.forward(**kwargs)
+        default = self._predict.extended_signature if self.activated else self.signature
+        signature = kwargs.pop("new_signature", default)
+        return self._predict.forward(signature=signature, **kwargs)
+
+
+class _BehavioralModule:
+    def __init__(self, legacy, activated=True):
+        self.chain = _BehavioralChain(legacy, activated)
+
+    def named_predictors(self):
+        predictor = self.chain._predict if self.chain.legacy else self.chain.predict
+        return [("answer", predictor)]
+
+    def named_sub_modules(self):
+        return [("self", self), ("self.chain", self.chain)]
+
+    def forward(self, **kwargs):
+        return self.chain.forward(**kwargs)
+
+
+@pytest.mark.parametrize("legacy", [True, False], ids=["dspy-2.5", "modern"])
+def test_compiler_evaluates_forward_consumed_instructions_and_preserves_fields(legacy):
+    m, benchmark, objectives, budget = setup_search(max_generations=1, generation_size=1)
+    from mindful_trace_gepa.dspy_modules.compile import GEPACompiler
+
+    original = _BehavioralModule(legacy)
+    original_response = original.forward(question="public fixture")
+    observed = []
+
+    def evaluator(module, public):
+        response = module.forward(question=public.cases[0]["task"])
+        observed.append(response.instructions)
+        assert response.fields == original_response.fields
+        assert response.signature_type is original_response.signature_type
+        return m.Evaluation.from_metrics(
+            {"quality": 0.8 if response.instructions == "child" else 0.5, "cost": 5.0},
+            "behavioral-forward-test",
+        )
+
+    compiler = GEPACompiler({"enabled": True, "allow_optimizations": True}, lambda *a: 0, [])
+    compiled = compiler.compile_evolution(
+        original,
+        benchmark,
+        proposer=lambda context: m.Proposal.from_prompts({"answer": "child"}),
+        evaluator=evaluator,
+        objectives=objectives,
+        budget=budget,
+    )
+    assert observed == ["seed", "child"]
+    assert dict(compiled.result.receipts[0].candidate.prompts) == {"answer": "seed"}
+    assert dict(compiled.result.selected_candidate.prompts) == {"answer": "child"}
+    assert compiled.module.forward().instructions == "child"
+    assert original.forward().instructions == "seed"
+    if legacy:
+        original_predictor = original.chain._predict
+        compiled_predictor = compiled.module.chain._predict
+        for attribute in ("signature", "extended_signature"):
+            before = getattr(original_predictor, attribute)
+            after = getattr(compiled_predictor, attribute)
+            assert after.instructions == "child"
+            assert after.fields == before.fields
+            assert type(after) is type(before)
+        assert original_predictor.signature.instructions == "shadow-declaration"
+
+
+def test_compiler_rejects_deactivated_legacy_chain_before_callbacks():
+    m, benchmark, objectives, budget = setup_search()
+    from mindful_trace_gepa.dspy_modules.compile import GEPACompiler
+
+    def forbidden(*args):
+        pytest.fail("unsupported instruction surface must fail before callbacks")
+
+    compiler = GEPACompiler({"enabled": True, "allow_optimizations": True}, lambda *a: 0, [])
+    with pytest.raises(ValueError, match="deactivated legacy ChainOfThought"):
+        compiler.compile_evolution(
+            _BehavioralModule(legacy=True, activated=False),
+            benchmark,
+            proposer=forbidden,
+            evaluator=forbidden,
+            objectives=objectives,
+            budget=budget,
+        )
+
+
+@pytest.mark.parametrize("seed", [{}, {"answer": ""}, {"answer": "   "}])
+def test_invalid_seed_prompt_schema_raises_before_callbacks(seed):
+    m, benchmark, objectives, budget = setup_search()
+
+    def forbidden(*args):
+        pytest.fail("invalid seed schema must fail before callbacks")
+
+    with pytest.raises(ValueError, match="prompt"):
+        m.evolve(seed, benchmark, forbidden, forbidden, objectives, budget)

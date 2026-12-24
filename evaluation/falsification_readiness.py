@@ -6,6 +6,7 @@ import argparse
 import ctypes
 import errno
 import hashlib
+import io
 import ipaddress
 import json
 import math
@@ -19,6 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass, fields
+from http.client import HTTPConnection, HTTPException, HTTPResponse
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
@@ -550,11 +552,74 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _remaining_timeout(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("inventory request deadline exceeded")
+    return remaining
+
+
+class _DeadlineReader(io.RawIOBase):
+    """Apply one deadline to each underlying read, including HTTP interim headers."""
+
+    def __init__(self, stream: Any, sock: Any, deadline: float) -> None:
+        self.stream = stream
+        self.sock = sock
+        self.deadline = deadline
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int:
+        self.sock.settimeout(_remaining_timeout(self.deadline))
+        data = self.stream.read1(len(buffer))
+        buffer[: len(data)] = data
+        return len(data)
+
+    def close(self) -> None:
+        try:
+            self.stream.close()
+        finally:
+            super().close()
+
+
+class _DeadlineHTTPResponse(HTTPResponse):
+    def __init__(self, sock: Any, *, deadline: float, **kwargs: Any) -> None:
+        super().__init__(sock, **kwargs)
+        self.fp = io.BufferedReader(_DeadlineReader(self.fp, sock, deadline))
+
+
+class _DeadlineHTTPConnection(HTTPConnection):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.deadline = time.monotonic() + float(self.timeout)
+        self.response_class = lambda sock, **kw: _DeadlineHTTPResponse(
+            sock, deadline=self.deadline, **kw
+        )
+
+    def connect(self) -> None:
+        self.timeout = _remaining_timeout(self.deadline)
+        super().connect()
+
+    def send(self, data: Any) -> None:
+        if self.sock is None:
+            self.connect()
+        self.sock.settimeout(_remaining_timeout(self.deadline))
+        super().send(data)
+
+
+class _DeadlineHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, request: urllib.request.Request) -> Any:
+        return self.do_open(_DeadlineHTTPConnection, request)
+
+
 def _ollama_inventory(url: str) -> dict[str, tuple[str, str]] | None:
     if not _loopback_url(url):
         return None
     request = urllib.request.Request(f"{url.rstrip('/')}/api/tags", method="GET")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _NoRedirect(), _DeadlineHTTPHandler()
+    )
     try:
         with opener.open(request, timeout=3) as response:
             if response.status != 200 or response.geturl() != request.full_url:
@@ -563,7 +628,7 @@ def _ollama_inventory(url: str) -> dict[str, tuple[str, str]] | None:
             if len(body) > 1024 * 1024:
                 return None
             payload = _loads_strict(body.decode("utf-8"))
-    except (OSError, UnicodeError, ValueError, urllib.error.URLError):
+    except (OSError, UnicodeError, ValueError, HTTPException, urllib.error.URLError):
         return None
     if type(payload) is not dict or set(payload) != {"models"}:
         return None
@@ -617,11 +682,15 @@ def _loads_strict(text: str) -> Any:
     def reject_nonfinite(value: str) -> None:
         raise ValueError("non-finite JSON number")
 
-    return json.loads(
-        text,
-        object_pairs_hook=reject_duplicates,
-        parse_constant=reject_nonfinite,
-    )
+    try:
+        return json.loads(
+            text,
+            object_pairs_hook=reject_duplicates,
+            parse_constant=reject_nonfinite,
+        )
+    except RecursionError:
+        pass
+    raise ValueError("JSON nesting exceeds limit")
 
 
 def _pilot_receipt_expected(config: ReadinessConfig) -> dict[str, Any]:

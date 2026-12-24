@@ -2,18 +2,110 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
 from dataclasses import replace
+from http.client import BadStatusLine, IncompleteRead
 from pathlib import Path
 
 import pytest
-from test_falsification_readiness import _config, _ready_config
+from test_falsification_readiness import _config, _fixture_git, _ready_config
 
 import evaluation.falsification_readiness as readiness
 
 AUTHORITY_CHECK = readiness._authority_blockers
+
+
+@pytest.mark.parametrize("error", [BadStatusLine("invalid"), IncompleteRead(b"partial")])
+@pytest.mark.parametrize("during_read", [False, True])
+def test_http_protocol_errors_return_unavailable_inventory(monkeypatch, error, during_read):
+    class Response:
+        status = 200
+
+        def geturl(self):
+            return "http://127.0.0.1:11434/api/tags"
+
+        def read(self, maximum):
+            raise error
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+    class Opener:
+        def open(self, request, timeout):
+            if not during_read:
+                raise error
+            return Response()
+
+    monkeypatch.setattr(readiness.urllib.request, "build_opener", lambda *args: Opener())
+    assert readiness._ollama_inventory("http://127.0.0.1:11434") is None
+
+
+def test_deep_json_is_sanitized_without_retained_exception_context():
+    with pytest.raises(ValueError, match="JSON nesting exceeds limit") as caught:
+        readiness._loads_strict("[" * 10000 + "0" + "]" * 10000)
+    assert caught.value.__context__ is None
+    assert caught.value.__cause__ is None
+
+
+@pytest.mark.parametrize("initialize", [False, True])
+def test_deep_config_cli_fails_closed(tmp_path, monkeypatch, capsys, initialize):
+    import sys
+
+    source = tmp_path / "config.json"
+    source.write_text("[" * 10000 + "0" + "]" * 10000)
+    argv = ["readiness", "--config", str(source)]
+    if initialize:
+        argv.append("--initialize")
+    monkeypatch.setattr(sys, "argv", argv)
+    assert readiness.main() == 2
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {"ready": False, "error": "CONFIG_INVALID"}
+    assert output.err == ""
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        [b"HTTP/1.1 100 Continue\r\n\r\n"] * 4,
+        [b"HTTP/1.1 200 OK\r\n", b"X-Test: value\r\n", b"\r\n"],
+        [b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n", b"a", b"b", b"c"],
+    ],
+)
+def test_inventory_http_deadline_covers_interim_headers_and_body(monkeypatch, chunks):
+    now = 0.0
+    timeouts = []
+
+    class Stream(io.BytesIO):
+        def read1(self, maximum):
+            nonlocal now
+            now += 2.0
+            return chunks.pop(0) if chunks else b""
+
+    class Socket:
+        def makefile(self, mode):
+            assert mode == "rb"
+            return Stream()
+
+        def settimeout(self, timeout):
+            timeouts.append(timeout)
+
+    monkeypatch.setattr(readiness.time, "monotonic", lambda: now)
+    connection = readiness._DeadlineHTTPConnection("127.0.0.1", timeout=3)
+    response = connection.response_class(Socket())
+    try:
+        with pytest.raises(TimeoutError):
+            response.begin()
+            response.read(1024 * 1024 + 1)
+    finally:
+        response.close()
+    assert timeouts == [3.0, 1.0]
 
 
 def test_unapproved_dependency_closure_is_never_executed(tmp_path, monkeypatch):
@@ -281,9 +373,7 @@ def test_git_probes_never_execute_repository_content_filters(tmp_path):
     root.mkdir()
 
     def git(*args):
-        return subprocess.run(
-            ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
-        )
+        return _fixture_git(root, *args)
 
     git("init", "-q")
     git("config", "user.name", "fixture")
@@ -353,7 +443,7 @@ def test_git_probes_cannot_lazy_fetch_missing_objects(tmp_path):
     root.mkdir()
 
     def git(*args):
-        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+        return _fixture_git(root, *args)
 
     git("init", "-q")
     git("config", "core.repositoryformatversion", "1")

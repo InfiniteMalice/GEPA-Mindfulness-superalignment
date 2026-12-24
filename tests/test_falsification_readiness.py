@@ -25,6 +25,23 @@ from evaluation.falsification_readiness import (
 DIGEST = hashlib.sha256(b"{}").hexdigest()
 
 
+def _fixture_git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["/usr/bin/git", "-C", str(root), "-c", "core.hooksPath=/dev/null", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": os.defpath,
+            "LC_ALL": "C",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_ALLOW_PROTOCOL": "",
+        },
+    )
+
+
 def _write(path: Path, text: str = "{}") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -405,18 +422,51 @@ def test_localhost_name_is_not_accepted_as_a_pinned_loopback_endpoint() -> None:
     assert readiness._loopback_url("http://localhost:11434") is False
 
 
+def test_inventory_reads_complete_loopback_response() -> None:
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = b'{"models": []}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        assert readiness._ollama_inventory(url) == {}
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
 def test_repository_state_rejects_ancestor_repository_and_dirty_checkout(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    external_index = _write(tmp_path / "external-index", "untouched caller index")
+    monkeypatch.setenv("GIT_INDEX_FILE", str(external_index))
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "caller.git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "caller-worktree"))
     repository = tmp_path / "repo"
     child = repository / "child"
     child.mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(repository)], check=True)
-    subprocess.run(["git", "-C", str(repository), "config", "user.email", "a@b.test"], check=True)
-    subprocess.run(["git", "-C", str(repository), "config", "user.name", "test"], check=True)
+    _fixture_git(repository, "init", "-q")
+    _fixture_git(repository, "config", "user.email", "a@b.test")
+    _fixture_git(repository, "config", "user.name", "test")
     _write(repository / "tracked.txt", "one")
-    subprocess.run(["git", "-C", str(repository), "add", "tracked.txt"], check=True)
-    subprocess.run(["git", "-C", str(repository), "commit", "-qm", "initial"], check=True)
+    _fixture_git(repository, "add", "tracked.txt")
+    _fixture_git(repository, "commit", "-qm", "initial")
+    assert external_index.read_text() == "untouched caller index"
+    assert (repository / ".git" / "index").is_file()
+    assert not (tmp_path / "caller.git").exists()
+    assert not (tmp_path / "caller-worktree").exists()
 
     _, top_level, clean = readiness._git_repository_state(child)
     assert top_level == repository.resolve()

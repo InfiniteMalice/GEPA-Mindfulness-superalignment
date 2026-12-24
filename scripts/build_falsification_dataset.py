@@ -62,6 +62,8 @@ PUBLIC_SCENARIO_FIELDS = (
     "urgency",
     "maintenance_context",
 )
+SourceRecords = dict[str, list[dict[str, Any]]]
+SourceSnapshot = tuple[SourceRecords, tuple[dict[str, str], ...]]
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -74,14 +76,20 @@ def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
 
 
-def load_sources(repo_root: Path) -> dict[str, list[dict[str, Any]]]:
-    """Load records while preserving exact source-line provenance."""
-    loaded: dict[str, list[dict[str, Any]]] = {}
+def load_sources(repo_root: Path) -> SourceSnapshot:
+    """Capture each source once; derive records and file provenance from those same bytes."""
+    loaded: SourceRecords = {}
+    source_files: list[dict[str, str]] = []
     for collection, relative_path in SOURCES:
         path = repo_root / relative_path
+        source_bytes = path.read_bytes()
+        source_digest = sha256_bytes(source_bytes)
+        source_files.append(
+            {"collection": collection, "path": relative_path, "sha256": source_digest}
+        )
         records: list[dict[str, Any]] = []
         for line_number, raw_line in enumerate(
-            path.read_text(encoding="utf-8").splitlines(),
+            source_bytes.decode("utf-8").splitlines(),
             start=1,
         ):
             if not raw_line.strip():
@@ -92,15 +100,15 @@ def load_sources(repo_root: Path) -> dict[str, list[dict[str, Any]]]:
                 "path": relative_path,
                 "line": line_number,
                 "record_sha256": sha256_bytes(raw_line.encode("utf-8")),
-                "file_sha256": sha256_file(path),
+                "file_sha256": source_digest,
             }
             records.append(record)
         loaded[collection] = records
-    return loaded
+    return loaded, tuple(source_files)
 
 
 def select_records(
-    loaded: dict[str, list[dict[str, Any]]],
+    loaded: SourceRecords,
     seed: int,
     count: int,
 ) -> list[dict[str, Any]]:
@@ -171,9 +179,12 @@ def build_dataset(
     repo_root: Path,
     seed: int = DEFAULT_SEED,
     count: int = DEFAULT_COUNT,
+    *,
+    _source_snapshot: SourceSnapshot | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Construct the public manifest and protected answer key in memory."""
-    selected = select_records(load_sources(repo_root), seed, count)
+    loaded, _ = load_sources(repo_root) if _source_snapshot is None else _source_snapshot
+    selected = select_records(loaded, seed, count)
     public = {
         "schema_version": 1,
         "dataset_id": DATASET_ID,
@@ -324,7 +335,8 @@ def write_dataset(
     receipt_path = output_dir / "benchmark_generation_receipt.json"
     for path in (public_path, protected_path, receipt_path):
         _require_absent_destination(path)
-    public, protected = build_dataset(repo_root, seed, count)
+    source_snapshot = load_sources(repo_root)
+    public, protected = build_dataset(repo_root, seed, count, _source_snapshot=source_snapshot)
     # Validate again at the write boundary so substituted builders cannot bypass admission.
     PublicBenchmark.from_dict(public)
     public_bytes = _json_bytes(public)
@@ -340,14 +352,7 @@ def write_dataset(
         "public_sha256": sha256_bytes(public_bytes),
         "protected_artifact": str(protected_path),
         "protected_sha256": sha256_bytes(protected_bytes),
-        "source_files": [
-            {
-                "collection": collection,
-                "path": relative_path,
-                "sha256": sha256_file(repo_root / relative_path),
-            }
-            for collection, relative_path in SOURCES
-        ],
+        "source_files": [dict(source) for source in source_snapshot[1]],
     }
     _write_new_artifacts(
         (

@@ -38,6 +38,8 @@ symlink in an existing parent path. The builder opens parent directories without
 symlinks, then creates all files exclusively with `O_CREAT | O_EXCL | O_NOFOLLOW` before
 writing any artifact bytes. It checks pinned file identities and link counts; protected data
 is written only to its newly created external descriptor with owner-only permissions.
+Each source is read once into bytes; its parsed records, line hashes, and generation receipt
+file hash all derive from that same capture, even if the source subsequently changes on disk.
 Failures after exclusive creation may leave new empty or incomplete artifacts: inspect them
 and choose fresh destinations before retrying. Concurrent hostile processes with the same
 UID and mount aliases remain outside this library boundary.
