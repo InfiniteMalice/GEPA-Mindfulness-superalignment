@@ -106,6 +106,8 @@ def main(argv: Sequence[str] | None = None, *, host: search.SearchRun | None = N
                     raise ValueError(
                         "experiment rosters use all-in budgets; interruption limits are search-only"
                     )
+                if args.mode != "frozen_policy" or args.control != "recursive":
+                    raise ValueError("nondefault --mode and --control settings are search-only")
                 budget = _budget(args, profiles.finite_smoke_protocol(seed=seed).budget)
                 snapshot = artifacts._run_experiments(
                     args.axis, seed=seed, profile=profile, budget=budget, output_dir=args.output

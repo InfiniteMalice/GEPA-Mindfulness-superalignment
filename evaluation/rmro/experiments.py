@@ -982,7 +982,9 @@ def run_controls(
         attempts.append(attempt)
         if search_result is not None:
             searches.append((control, search_result))
-        if attempt.status == "not_dispatched":
+        if attempt.status == "not_dispatched" or (
+            search_result is not None and search_result.state.stop_reason == "budget_exhausted"
+        ):
             stopped = True
         elif attempt.status == "uncertain_pending":
             break

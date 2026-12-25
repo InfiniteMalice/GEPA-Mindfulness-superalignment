@@ -227,6 +227,7 @@ def resume_run(
             if graph.Encoder(lambda member: None).encode(continued) != reference:
                 raise ValueError("owner no-op changed committed declarations")
             return ArtifactRun(continued, snapshot)
+        search.validate_search_custody(host.state, host.custody, enabled=True)
         writer = source.append(max_dispatches, max_members)
         try:
             continued = search.advance_search(

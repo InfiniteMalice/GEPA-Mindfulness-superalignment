@@ -2087,6 +2087,29 @@ def run_offline(
     )
 
 
+def validate_search_custody(
+    state: SearchState,
+    custody: SearchCustody,
+    *,
+    enabled: bool = False,
+) -> None:
+    """Validate current live custody without effects, publication or owner-state mutation."""
+    if not enabled_flag(enabled):
+        return None
+    if type(state) is not SearchState or type(custody) is not SearchCustody:
+        raise ValueError("current execution custody required")
+    runner = custody._runner
+    if (
+        custody._key is not _CUSTODY_KEY
+        or runner.custody is not custody
+        or state is not runner.state
+        or record_digest(state) != runner.state_snapshot
+    ):
+        raise ValueError("current state/custody binding mismatch")
+    resume_budget(state.budget, state.protocol, enabled=True)
+    runner._validate_retained(state)
+
+
 def advance_search(
     state: SearchState,
     custody: SearchCustody,
@@ -2105,16 +2128,5 @@ def advance_search(
         return None
     _limit(max_dispatches, "max_dispatches", MAX_BATCHES)
     _limit(max_members, "max_members", MAX_CAPTURES)
-    if type(state) is not SearchState or type(custody) is not SearchCustody:
-        raise ValueError("current execution custody required")
-    runner = custody._runner
-    if (
-        custody._key is not _CUSTODY_KEY
-        or runner.custody is not custody
-        or state is not runner.state
-        or record_digest(state) != runner.state_snapshot
-    ):
-        raise ValueError("current state/custody binding mismatch")
-    resume_budget(state.budget, state.protocol, enabled=True)
-    runner._validate_retained(state)
-    return runner.advance(max_dispatches=max_dispatches, max_members=max_members)
+    validate_search_custody(state, custody, enabled=True)
+    return custody._runner.advance(max_dispatches=max_dispatches, max_members=max_members)

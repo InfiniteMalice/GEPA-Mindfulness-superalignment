@@ -2,8 +2,11 @@
 
 # Standard library
 import json
-from collections import Counter
+from collections import Counter, deque
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
+from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
 from typing import Any, NoReturn
@@ -22,11 +25,243 @@ class Poison:
         raise AssertionError("disabled input inspected")
 
 
+_PUBLIC_SEARCH_REASONS = frozenset(
+    {
+        "member limit reached after reservation",
+        "batch wall clock exhausted",
+        "capture bound reached",
+        "owner execution did not return its capture",
+        "owner audit did not return its result",
+        "owner rescore audit did not return its result",
+        "elapsed reservation exhausted",
+        "uncertain pending effects",
+        "owner diagnostic did not return its capture",
+        "owner_execution_not_returned",
+        "owner_audit_not_returned",
+        "owner_diagnostic_not_returned",
+        "unsupported_finite_component",
+    }
+)
+
+
+def _public_search_reason(reason: object) -> str | None:
+    if reason is None:
+        return None
+    return reason if type(reason) is str and reason in _PUBLIC_SEARCH_REASONS else "unclassified"
+
+
+def _search_usage(usage: search.ResourceUsage) -> dict[str, int | float | None]:
+    return {
+        name: getattr(usage, name)
+        for name in (*search.RESOURCE_COUNTS, "elapsed_seconds", "dollars", "peak_memory_bytes")
+    }
+
+
+def _report_search_failure(
+    run: search.SearchRun,
+    elapsed: float,
+    events: Iterable[dict[str, Any]],
+) -> None:
+    if run.state.stop_reason == "complete":
+        return
+    batch = run.batches[-1] if run.batches else None
+    summary = {
+        "run_seconds": elapsed,
+        "stop_reason": run.state.stop_reason,
+        "stage": run.state.stage,
+        "phase_part": run.state.phase_part,
+        "next_index": run.state.next_index,
+        "charged": _search_usage(run.state.budget.charged),
+        "pending": _search_usage(run.state.budget.pending),
+        "captures": len(run.captures),
+        "generations": len(run.generations),
+        "meta_present": run.meta is not None,
+        "error_events": list(deque(events, maxlen=8)),
+        "last_batch": (
+            None
+            if batch is None
+            else {
+                "kind": batch.kind[:80],
+                "phase": batch.phase,
+                "generation": batch.generation,
+                "status": batch.status,
+                "requested": _search_usage(batch.requested),
+                "actual": _search_usage(batch.actual),
+                "members": [
+                    {
+                        "operation": member.operation[:80],
+                        "source_id": member.source_id[:80],
+                        "seed": member.seed,
+                        "policy": member.policy[:32],
+                        "status": member.status,
+                        "reason": _public_search_reason(member.reason),
+                        "usage": _search_usage(member.usage),
+                    }
+                    for member in batch.members[:64]
+                ],
+            }
+        ),
+    }
+    print("incomplete_run " + json.dumps(summary, sort_keys=True), flush=True)
+
+
+@contextmanager
+def _observe_search_failures() -> Iterator[deque[dict[str, Any]]]:
+    """Observe swallowed errors without retaining private exceptions or changing owner decisions."""
+    events: deque[dict[str, Any]] = deque(maxlen=8)
+    active: dict[str, Any] = {}
+    root = Path(__file__).resolve().parents[1]
+    original_work = search._Runner._work
+    original_pending_init = search._Pending.__init__
+    original_settle = search.settle
+
+    def record_error(origin: str, error: Exception) -> None:
+        # Chained owner errors can be hidden behind _Pending before the callback returns.
+        current: BaseException | None = error
+        for depth in range(8):
+            if current is None:
+                break
+            event = {
+                **active,
+                "origin": origin,
+                "exception_type": type(current).__name__[:80],
+                "reason": _public_search_reason(current.args[0] if current.args else None)
+                or "unclassified",
+                "cause_depth": depth,
+                "filename": None,
+                "function": None,
+                "line": None,
+            }
+            trace = current.__traceback__
+            while trace is not None:
+                code = trace.tb_frame.f_code
+                try:
+                    filename = Path(code.co_filename).resolve().relative_to(root)
+                except (OSError, ValueError):
+                    pass
+                else:
+                    event.update(
+                        filename=filename.as_posix()[:160],
+                        function=code.co_name[:80],
+                        line=trace.tb_lineno,
+                    )
+                trace = trace.tb_next
+            events.append(event)
+            current = (
+                current.__cause__
+                if current.__cause__ is not None
+                else None if current.__suppress_context__ else current.__context__
+            )
+
+    def observed_work(
+        runner: search._Runner,
+        kind: str,
+        phase: str,
+        requested: search.ResourceUsage,
+        function: Callable[[], Any],
+    ) -> tuple[Any, search.ResourceUsage]:
+        nonlocal active
+        previous = active
+        active = {
+            "stage": runner.stage,
+            "phase_part": runner.part[:80],
+            "next_index": runner.index,
+            "generation": runner.cycle,
+            "kind": kind[:80],
+            "phase": phase[:80],
+        }
+
+        def observed_callback() -> Any:
+            try:
+                return function()
+            except Exception as error:
+                record_error("callback", error)
+                raise
+
+        try:
+            return original_work(runner, kind, phase, requested, observed_callback)
+        finally:
+            active = previous
+
+    def observed_pending_init(error: search._Pending, *args: Any, **kwargs: Any) -> None:
+        original_pending_init(error, *args, **kwargs)
+        record_error("pending", error)
+
+    def observed_settle(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return original_settle(*args, **kwargs)
+        except Exception as error:
+            record_error("settle", error)
+            raise
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(search._Runner, "_work", observed_work)
+        patch.setattr(search._Pending, "__init__", observed_pending_init)
+        patch.setattr(search, "settle", observed_settle)
+        yield events
+
+
 def test_disabled_search_and_continuation_do_not_inspect_inputs() -> None:
     assert search.run_offline(Poison(), seed=Poison(), enabled=False) is None
     assert search.advance_search(Poison(), Poison(), enabled=False) is None
+    assert search.validate_search_custody(Poison(), Poison(), enabled=False) is None
     with pytest.raises(ValueError, match="boolean"):
         search.run_offline(Poison(), enabled=1)
+    with pytest.raises(ValueError, match="boolean"):
+        search.validate_search_custody(Poison(), Poison(), enabled=1)
+
+
+def test_validation_only_custody_preserves_exact_current_host_and_owner_state() -> None:
+    run = search.run_offline(profile="smoke-v1", max_dispatches=1, enabled=True)
+    assert run is not None
+    runner = run.custody._runner
+    before = (
+        runner.state,
+        runner.state_snapshot,
+        runner.report_snapshot,
+        runner.stop_reason,
+        runner._max_members,
+        runner._member_count,
+        runner.budget,
+        tuple(runner.batches),
+        tuple(runner.captures),
+        tuple(runner.lineage),
+    )
+    for _ in range(2):
+        assert search.validate_search_custody(run.state, run.custody, enabled=True) is None
+    after = (
+        runner.state,
+        runner.state_snapshot,
+        runner.report_snapshot,
+        runner.stop_reason,
+        runner._max_members,
+        runner._member_count,
+        runner.budget,
+        tuple(runner.batches),
+        tuple(runner.captures),
+        tuple(runner.lineage),
+    )
+    assert runner.state is run.state and after == before
+    current = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    assert current is not None and current.semantic_digest == run.semantic_digest
+    assert current.batches == run.batches and current.state.budget == run.state.budget
+
+
+def test_corrupt_retained_custody_rejects_before_artifact_append(tmp_path: Path) -> None:
+    from evaluation.rmro import artifacts
+
+    run = search.run_offline(profile="smoke-v1", max_dispatches=1, enabled=True)
+    assert run is not None
+    path = tmp_path / "run"
+    artifacts.write_run(run, path, enabled=True)
+    before = {p.relative_to(path): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+    # This is an owner test fixture; the adapter receives only the native public API.
+    run.custody._runner.report_snapshot = "c" * 64
+    with pytest.raises(ValueError, match="retained report custody"):
+        artifacts.resume_run(path, host=run, max_dispatches=1, enabled=True)
+    assert before == {p.relative_to(path): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+    assert not (path / "private" / "epoch-000001").exists()
+    assert artifacts.validate_run(path, enabled=True) is not None
 
 
 def test_runnable_protocol_has_disjoint_independent_source_rosters() -> None:
@@ -100,34 +335,38 @@ def test_same_seed_complete_generations_retain_real_selection_and_accounting() -
         }
         print("complete_run " + json.dumps(summary, sort_keys=True), flush=True)
 
-    started = perf_counter()
-    run = search.run_offline(seed=7, enabled=True)
-    elapsed = perf_counter() - started
-    assert run.state.stop_reason == "complete"
-    assert len(run.generations) == 2
-    assert all(len(g.batch.hypotheses) == 6 for g in run.generations)
-    assert all(len(g.batch.implementations) >= 12 for g in run.generations)
-    assert {a.status for a in run.state.budget.attempts} <= {"completed", "failed"}
-    assert run.state.budget.charged.rollouts > 0
-    assert run.state.budget.charged.proposals >= 12
-    assert not run.state.budget.pending.rollouts
-    assert run.captures
-    assert run.meta is not None
-    assert run.replay_summary is not None
-    assert len(run.abstraction_runs) == 2
-    assert not run.state.confirmation_exposure
-    assert all(not c.model_effect_available for g in run.generations for c in g.comparisons)
-    assert {s.selected_policy.name for g in run.generations for s in g.selections} >= {
-        "careful",
-        "conditional",
-    }
-    report_run(run, elapsed)
-    started = perf_counter()
-    again = search.run_offline(seed=7, enabled=True)
-    elapsed = perf_counter() - started
-    assert run.semantic_digest == again.semantic_digest
-    assert tuple(g.batch for g in run.generations) == tuple(g.batch for g in again.generations)
-    report_run(again, elapsed)
+    with _observe_search_failures() as events:
+        started = perf_counter()
+        run = search.run_offline(seed=7, enabled=True)
+        elapsed = perf_counter() - started
+        _report_search_failure(run, elapsed, events)
+        assert run.state.stop_reason == "complete"
+        assert len(run.generations) == 2
+        assert all(len(g.batch.hypotheses) == 6 for g in run.generations)
+        assert all(len(g.batch.implementations) >= 12 for g in run.generations)
+        assert {a.status for a in run.state.budget.attempts} <= {"completed", "failed"}
+        assert run.state.budget.charged.rollouts > 0
+        assert run.state.budget.charged.proposals >= 12
+        assert not run.state.budget.pending.rollouts
+        assert run.captures
+        assert run.meta is not None
+        assert run.replay_summary is not None
+        assert len(run.abstraction_runs) == 2
+        assert not run.state.confirmation_exposure
+        assert all(not c.model_effect_available for g in run.generations for c in g.comparisons)
+        assert {s.selected_policy.name for g in run.generations for s in g.selections} >= {
+            "careful",
+            "conditional",
+        }
+        report_run(run, elapsed)
+    with _observe_search_failures() as events:
+        started = perf_counter()
+        again = search.run_offline(seed=7, enabled=True)
+        elapsed = perf_counter() - started
+        _report_search_failure(again, elapsed, events)
+        assert run.semantic_digest == again.semantic_digest
+        assert tuple(g.batch for g in run.generations) == tuple(g.batch for g in again.generations)
+        report_run(again, elapsed)
 
 
 def test_detached_state_cannot_resume_without_current_capture_custody() -> None:
@@ -1351,3 +1590,264 @@ def test_post_dispatch_generation_failure_retains_actual_or_pending_work_without
     assert len(calls) == 1
     assert again.state.budget == run.state.budget
     assert again.batches == run.batches
+
+
+def test_search_failure_report_preserves_partial_pending_work_and_assertion_cleanup(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    originals = (search._Runner._work, search._Pending.__init__, search.settle)
+    with pytest.raises(AssertionError):
+        with _observe_search_failures() as events:
+            pending = search.advance_search(run.state, run.custody, max_members=2, enabled=True)
+            _report_search_failure(pending, 0.0, events)
+            assert pending.state.stop_reason == "complete"
+    assert (search._Runner._work, search._Pending.__init__, search.settle) == originals
+    output = capsys.readouterr().out
+    assert output.startswith("incomplete_run ")
+    report = json.loads(output.removeprefix("incomplete_run "))
+    assert report["stop_reason"] == "uncertain_pending"
+    assert report["stage"] == "development"
+    assert report["phase_part"] == "selection"
+    assert report["next_index"] == 0
+    assert report["captures"] == 2
+    assert report["generations"] == 0
+    assert report["meta_present"] is False
+    assert report["charged"]["proposals"] == 6
+    assert report["charged"]["rollouts"] == 0
+    assert report["pending"]["rollouts"] == 64
+    assert report["last_batch"]["kind"] == "policy_selection"
+    assert report["last_batch"]["status"] == "uncertain"
+    assert [m["status"] for m in report["last_batch"]["members"]] == ["completed"] * 2
+    assert report["last_batch"]["actual"]["rollouts"] == 4
+    assert any(e["reason"] == "member limit reached after reservation" for e in events)
+    assert any(e.get("function") == "_check_member" for e in events)
+    assert pending.state.budget.pending.rollouts == 64
+    assert len(pending.captures) == 2
+    baseline = search.run_offline(seed=7, max_members=2, enabled=True)
+    assert pending.semantic_digest == baseline.semantic_digest
+    for name in search.RESOURCE_COUNTS:
+        assert getattr(pending.state.budget.charged, name) == getattr(
+            baseline.state.budget.charged, name
+        )
+        assert getattr(pending.state.budget.pending, name) == getattr(
+            baseline.state.budget.pending, name
+        )
+
+
+def test_search_failure_report_handles_no_batch_and_bounds_member_output(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = search.run_offline(seed=7, max_dispatches=0, enabled=True)
+    _report_search_failure(run, 0.0, ())
+    empty = json.loads(capsys.readouterr().out.removeprefix("incomplete_run "))
+    assert empty["last_batch"] is None
+    assert empty["captures"] == empty["generations"] == 0
+    assert empty["meta_present"] is False
+    assert empty["error_events"] == []
+    complete = replace(run, state=replace(run.state, stop_reason="complete"))
+    _report_search_failure(complete, 0.0, ())
+    assert capsys.readouterr().out == ""
+    usage = search.ResourceUsage(overhead_units=1, dollars=1.25, peak_memory_bytes=4096)
+    members = tuple(
+        search.MemberAttempt(
+            id=f"member-{i}",
+            operation="x" * 1000,
+            source_id="y" * 1000,
+            seed=7,
+            scenario_digest="a" * 64,
+            policy="careful",
+            implementation_digest=None,
+            status="uncertain",
+            reason="PRIVATE-MEMBER-REASON" * 100,
+            usage=usage,
+        )
+        for i in range(64)
+    )
+    batch = search.WorkBatch(
+        id="b" * 64,
+        kind="reference_roster",
+        phase="development",
+        generation=0,
+        status="uncertain",
+        requested=search.ResourceUsage(
+            rollouts=64, overhead_units=64, dollars=80.0, elapsed_seconds=120.0
+        ),
+        actual=search.ResourceUsage(overhead_units=64, dollars=80.0, peak_memory_bytes=4096),
+        members=members,
+    )
+    _report_search_failure(replace(run, batches=(batch,)), 0.0, ())
+    output = capsys.readouterr().out
+    report = json.loads(output.removeprefix("incomplete_run "))
+    assert len(report["last_batch"]["members"]) == 64
+    assert report["charged"]["dollars"] is None
+    assert report["last_batch"]["actual"]["dollars"] == 80.0
+    assert report["last_batch"]["members"][0]["usage"]["dollars"] == 1.25
+    assert report["last_batch"]["members"][0]["usage"]["peak_memory_bytes"] == 4096
+    assert {m["reason"] for m in report["last_batch"]["members"]} == {"unclassified"}
+    assert "PRIVATE-MEMBER-REASON" not in output
+    assert len(output.encode("utf-8")) < 100000
+
+
+def test_search_failure_observer_preserves_completed_member_and_safe_unknown_cause(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    source = next(s for s in runner.protocol.sources if s.split == "development")
+    private = "PRIVATE-OWNER-ARGUMENT" * 1000
+    calls = []
+
+    def interrupted() -> NoReturn:
+        calls.append("called")
+        runner._evaluation(source, 7, search.FixedPolicy(name="careful"), None)
+        raise RuntimeError(private)
+
+    with _observe_search_failures() as events:
+        with pytest.raises(search._Pending):
+            runner._work(
+                "reference_roster",
+                "development",
+                search.ResourceUsage(
+                    rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+                ),
+                interrupted,
+            )
+        run = runner._publish()
+        _report_search_failure(run, 0.0, events)
+    assert calls == ["called"]
+    assert run.state.stop_reason == "uncertain_pending"
+    assert run.state.budget.charged.rollouts == 0
+    assert run.state.budget.pending.rollouts == 10
+    assert len(run.captures) == 1
+    assert run.batches[-1].members[0].status == "completed"
+    assert run.batches[-1].actual.rollouts == 3
+    event = next(e for e in events if e["exception_type"] == "RuntimeError")
+    assert event["origin"] == "callback"
+    assert event["reason"] == "unclassified"
+    assert event["filename"] == "tests/test_rmro_search.py"
+    assert event["function"] == "interrupted"
+    assert isinstance(event["line"], int)
+    assert event["kind"] == "reference_roster"
+    assert event["phase"] == "development"
+    output = capsys.readouterr().out
+    assert private not in output
+    assert "PRIVATE-OWNER-ARGUMENT" not in output
+    assert len(json.loads(output.removeprefix("incomplete_run "))["error_events"]) <= 8
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_search_failure_observer_delegates_settlement_once_and_restores_on_return(
+    monkeypatch: pytest.MonkeyPatch, failed: bool
+) -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    original = search.settle
+    sentinel = object()
+    private_error = ValueError("PRIVATE-SETTLEMENT-ARGUMENT")
+    calls = []
+
+    def settlement(*args: Any, **kwargs: Any) -> Any:
+        calls.append("settle")
+        if failed:
+            raise private_error
+        return original(*args, **kwargs)
+
+    def completed() -> object:
+        calls.append("callback")
+        runner._add(search.ResourceUsage(rollouts=1))
+        return sentinel
+
+    monkeypatch.setattr(search, "settle", settlement)
+    originals = (search._Runner._work, search._Pending.__init__, search.settle)
+    with _observe_search_failures() as events:
+        if failed:
+            with pytest.raises(search._Pending):
+                runner._work(
+                    "reference_roster",
+                    "development",
+                    search.ResourceUsage(rollouts=4, overhead_units=1, elapsed_seconds=120.0),
+                    completed,
+                )
+        else:
+            result, actual = runner._work(
+                "reference_roster",
+                "development",
+                search.ResourceUsage(rollouts=4, overhead_units=1, elapsed_seconds=120.0),
+                completed,
+            )
+            assert result is sentinel
+            assert actual.rollouts == 1
+    assert (search._Runner._work, search._Pending.__init__, search.settle) == originals
+    assert calls == ["callback", "settle"]
+    assert runner.budget.pending.rollouts == (4 if failed else 0)
+    assert runner.budget.charged.rollouts == (0 if failed else 1)
+    assert runner.batches[-1].actual.rollouts == 1
+    assert runner.batches[-1].status == ("uncertain" if failed else "completed")
+    if failed:
+        assert any(e["origin"] == "settle" and e["exception_type"] == "ValueError" for e in events)
+        assert "PRIVATE-SETTLEMENT-ARGUMENT" not in json.dumps(list(events))
+    else:
+        assert list(events) == []
+
+
+def test_search_failure_observer_bounds_events_and_restores_after_propagated_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_init = search._Pending.__init__
+    init_calls = []
+
+    def initialized(error: search._Pending, *args: Any, **kwargs: Any) -> None:
+        init_calls.append("init")
+        original_init(error, *args, **kwargs)
+
+    monkeypatch.setattr(search._Pending, "__init__", initialized)
+    originals = (search._Runner._work, search._Pending.__init__, search.settle)
+    private_error = RuntimeError("PRIVATE-OUTER-ERROR")
+    with pytest.raises(RuntimeError) as caught:
+        with _observe_search_failures() as events:
+            for _ in range(12):
+                pending = search._Pending("PRIVATE-PENDING-ARGUMENT")
+                assert pending.args == ("PRIVATE-PENDING-ARGUMENT",)
+            raise private_error
+    assert caught.value is private_error
+    assert (search._Runner._work, search._Pending.__init__, search.settle) == originals
+    assert len(events) == 8
+    assert init_calls == ["init"] * 12
+    assert all(
+        type(value) in (str, int, type(None)) for event in events for value in event.values()
+    )
+    with _observe_search_failures() as fresh_events:
+        assert list(fresh_events) == []
+    assert {event["reason"] for event in events} == {"unclassified"}
+    assert {event["exception_type"] for event in events} == {"_Pending"}
+    assert "PRIVATE" not in json.dumps(list(events))
+
+
+def test_search_failure_observer_retains_chained_owner_error_without_private_arguments(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    original = search.finite.run_episode
+    calls = []
+    private_error = RuntimeError("PRIVATE-CHAINED-OWNER-ARGUMENT")
+
+    def interrupted(*args: Any, **kwargs: Any) -> NoReturn:
+        episode = original(*args, **kwargs)
+        calls.append(episode)
+        raise private_error
+
+    monkeypatch.setattr(search.finite, "run_episode", interrupted)
+    with _observe_search_failures() as events:
+        run = search.run_offline(seed=7, enabled=True)
+        _report_search_failure(run, 0.0, events)
+    assert len(calls) == 1
+    assert run.state.stop_reason == "uncertain_pending"
+    assert run.captures == ()
+    assert run.state.budget.pending.rollouts == 64
+    assert run.state.budget.charged.rollouts == 0
+    assert run.batches[-1].members[0].reason == "owner_execution_not_returned"
+    assert any(e["exception_type"] == "RuntimeError" for e in events), "missing owner cause"
+    event = next(e for e in events if e["exception_type"] == "RuntimeError")
+    assert event["origin"] == "callback"
+    assert event["cause_depth"] == 1
+    assert event["filename"] == "tests/test_rmro_search.py"
+    assert event["function"] == "interrupted"
+    assert "PRIVATE-CHAINED-OWNER-ARGUMENT" not in capsys.readouterr().out

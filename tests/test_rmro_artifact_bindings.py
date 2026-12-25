@@ -13,6 +13,53 @@ from evaluation.rmro.artifact_io import load
 from evaluation.rmro.records import ResourceUsage
 
 
+def test_nested_work_reservation_refusal_stops_control_search_schedule() -> None:
+    configured = replace(
+        profiles.finite_smoke_protocol().budget,
+        confirmation_reserve=ResourceUsage(rollouts=999999),
+    )
+    controls = experiments.run_controls(budget=configured, enabled=True)
+    assert controls is not None
+    assert [name for name, _ in controls.searches] == ["frozen"]
+    child = controls.searches[0][1]
+    assert child.state.stop_reason == "budget_exhausted"
+    assert len(child.batches) == 1 and child.batches[0].status == "completed"
+    assert child.state.budget.charged.proposals > 0 and not child.captures
+    attempts = [a for a in controls.attempts if a.purpose.startswith("search:")]
+    assert [a.purpose for a in attempts] == ["search:frozen", "search:no_memory", "search:uniform"]
+    assert [a.status for a in attempts] == ["failed", "not_dispatched", "not_dispatched"]
+    assert attempts[0].actual.proposals == child.state.budget.charged.proposals
+    assert controls.budget.attempts[-1].actual == attempts[0].actual
+    assert controls.budget.attempts[-1].status == "failed"
+    assert len([a for a in controls.budget.attempts if a.attempt_id.endswith("search:frozen")]) == 1
+    assert not any(
+        "search:no_memory" in a.attempt_id or "search:uniform" in a.attempt_id
+        for a in controls.budget.attempts
+    )
+    assert all(
+        a.actual == ResourceUsage()
+        and a.requested == experiments._search_request()
+        and a.reason == "budget_exhausted_before_dispatch"
+        for a in attempts[1:]
+    )
+    assert controls.budget.pending == ResourceUsage()
+    assert not experiments._controls_complete(controls)
+
+
+def test_strategy_construction_refusal_keeps_existing_distinct_unknown_return_path() -> None:
+    configured = replace(
+        profiles.finite_smoke_protocol().budget,
+        confirmation_reserve=ResourceUsage(proposals=1000000),
+    )
+    plan = experiments.experiment_plan("trajectory", budget=configured)
+    run, ledger, attempt = experiments._search(experiments._budget(plan), 7, "frozen", configured)
+    assert run is None and attempt.status == "uncertain_pending"
+    assert attempt.reason == "search_owner_not_returned:BudgetExhaustedError"
+    assert attempt.actual.proposals == 0 and attempt.actual.overhead_units == 1
+    assert ledger.pending == experiments._search_request()
+    assert ledger.charged == ResourceUsage() and len(ledger.attempts) == 1
+
+
 def test_nested_arm_refusal_stops_before_fixed_exposure() -> None:
     configured = replace(
         profiles.finite_smoke_protocol().budget,

@@ -96,6 +96,8 @@ Budget and seed flags on `validate`, `report` and `resume` assert existing bindi
 rewrite caps, sources, objectives or exposure. `--max-dispatches` pauses between search ledger
 batches; `--max-members` can interrupt inside a reserved batch and leave it uncertain. These
 interruption flags are search-only and do not shrink the A–E execution roster.
+`--mode` and `--control` also apply only to search. An enabled command with `--axis` rejects
+nondefault values for either setting before creating output or dispatching a roster.
 
 ## Current-host continuation
 
@@ -129,7 +131,10 @@ continued = artifacts.resume_run(
 
 A detached validated snapshot has no custody or callbacks. Neither a matching digest nor a
 callback returning true substitutes for the live host. Stale state or changed resources,
-lineage, captures, checkpoints or protected exposure reject. Whole-experiment scheduling has
+lineage, captures, checkpoints or protected exposure reject. The search owner validates live
+custody without changing its latest state before the adapter claims an append epoch. Rejection
+at this admission step leaves the committed artifact unchanged and available for its valid host.
+Whole-experiment scheduling has
 no resume boundary; write a selected actual nested SearchRun separately if it needs the
 supported current-host continuation. Terminal or uncertain runs use owner validation with no
 extra epoch, execution or charge. A zero-dispatch no-op also creates no extra epoch.

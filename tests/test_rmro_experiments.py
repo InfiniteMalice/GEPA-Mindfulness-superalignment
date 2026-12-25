@@ -911,9 +911,14 @@ def test_inclusive_control_and_experiment_time_retains_bounded_failed_searches(
         kwargs["max_dispatches"] = 0
         return original_owner(*args, **kwargs)
 
-    def finished_search(budget: object, seed: int, control: str) -> object:
+    def finished_search(
+        budget: object,
+        seed: int,
+        control: str,
+        configured_budget: search.ResourceBudget | None = None,
+    ) -> object:
         nonlocal offset
-        result = original_search(budget, seed, control)
+        result = original_search(budget, seed, control, configured_budget)
         if control == "uniform":
             offset += 4000.0
         return result

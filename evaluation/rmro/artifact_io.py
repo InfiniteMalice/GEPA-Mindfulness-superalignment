@@ -42,7 +42,11 @@ def mkdir(descriptor: int, name: str) -> int:
     safe_name(name)
     os.mkdir(name, mode=0o700, dir_fd=descriptor)
     child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
-    os.fsync(descriptor)
+    try:
+        os.fsync(descriptor)
+    except BaseException:
+        os.close(child)
+        raise
     return child
 
 
@@ -117,9 +121,9 @@ class Reader:
             os.close(descriptor)
 
     def read(self, parts: tuple[str, ...]) -> bytes:
-        parent = self.directory(parts[:-1])
         name = parts[-1]
         safe_name(name)
+        parent = self.directory(parts[:-1])
         target = None
         try:
             target = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)

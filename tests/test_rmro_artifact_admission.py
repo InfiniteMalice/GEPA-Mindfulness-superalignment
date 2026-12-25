@@ -13,6 +13,7 @@ from evaluation.causal_records import content_digest
 from evaluation.rmro import artifact_graph as graph
 from evaluation.rmro import artifact_io as io
 from evaluation.rmro import artifacts, search
+from evaluation.rmro.__main__ import main
 from evaluation.rmro.artifact_store import IncompleteArtifactError
 from evaluation.rmro.records import ResourceUsage
 
@@ -218,3 +219,115 @@ def test_intent_setup_failure_retains_exclusive_evidence_without_dispatch_or_fd_
             )
     assert calls == 0
     assert not _open_artifact_descriptors(path)
+
+
+@pytest.mark.parametrize("stage", ["root", "private", "epoch"])
+def test_mkdir_parent_sync_failure_closes_child_and_preserves_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    path = tmp_path / "run"
+    parent = {"root": tmp_path, "private": path, "epoch": path / "private"}[stage]
+    child = {"root": path, "private": path / "private", "epoch": path / "private" / "epoch-000000"}[
+        stage
+    ]
+    fsync = os.fsync
+
+    def failure(descriptor: int) -> None:
+        if os.readlink(f"/proc/self/fd/{descriptor}") == str(parent):
+            raise OSError("parent directory sync unavailable")
+        fsync(descriptor)
+
+    monkeypatch.setattr(os, "fsync", failure)
+    with pytest.raises(OSError, match="parent directory sync unavailable"):
+        artifacts.run_offline(profile="smoke-v1", output_dir=path, max_dispatches=0, enabled=True)
+    assert child.is_dir()
+    assert not _open_artifact_descriptors(path)
+    with pytest.raises(FileExistsError):
+        artifacts.run_offline(profile="smoke-v1", output_dir=path, max_dispatches=0, enabled=True)
+
+
+def test_repeated_unsafe_checkpoint_filename_rejection_does_not_leak_descriptors(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "run"
+    artifacts.run_offline(profile="smoke-v1", output_dir=path, max_dispatches=0, enabled=True)
+    checkpoint_path = path / "private" / "epoch-000000" / "checkpoint.json"
+    checkpoint = io.load(checkpoint_path.read_bytes())
+    checkpoint["files"][0]["name"] = "../outside"
+    checkpoint_path.write_bytes(graph.canonical(checkpoint))
+    for _ in range(3):
+        with pytest.raises(ValueError, match="flat safe filename"):
+            artifacts.validate_run(path, enabled=True)
+    assert not _open_artifact_descriptors(path)
+
+
+@pytest.mark.parametrize("axis", ["reward", "trajectory"])
+@pytest.mark.parametrize("option,value", [("--mode", "matched_rescoring"), ("--control", "frozen")])
+def test_experiment_cli_rejects_search_settings_before_claim_or_dispatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    axis: str,
+    option: str,
+    value: str,
+) -> None:
+    path = tmp_path / "run"
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        raise AssertionError("experiment dispatch with ignored search-only setting")
+
+    monkeypatch.setattr(artifacts, "_run_experiments", forbidden)
+    assert (
+        main(
+            [
+                "offline",
+                "--enabled",
+                "--axis",
+                axis,
+                "--profile",
+                "smoke-v1",
+                "--output",
+                str(path),
+                option,
+                value,
+            ]
+        )
+        == 2
+    )
+    assert "search-only" in capsys.readouterr().err
+    assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    "option,value,field",
+    [
+        ("--mode", "matched_rescoring", "mode"),
+        ("--control", "frozen", "control"),
+    ],
+)
+def test_search_cli_still_applies_nondefault_search_settings(
+    tmp_path: Path,
+    option: str,
+    value: str,
+    field: str,
+) -> None:
+    path = tmp_path / "run"
+    assert (
+        main(
+            [
+                "offline",
+                "--enabled",
+                "--profile",
+                "smoke-v1",
+                "--output",
+                str(path),
+                "--max-dispatches",
+                "0",
+                option,
+                value,
+            ]
+        )
+        == 0
+    )
+    snapshot = artifacts.validate_run(path, enabled=True)
+    assert snapshot is not None and getattr(snapshot.run.state, field) == value

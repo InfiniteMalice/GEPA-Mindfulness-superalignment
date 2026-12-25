@@ -347,21 +347,68 @@ def test_cli_invalid_budget_fails_before_creating_output(
     assert not path.exists()
 
 
+@pytest.mark.parametrize("invalid", ["detached_state", "borrowed_custody"])
 def test_detached_equal_state_cannot_borrow_live_custody(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, invalid: str
 ) -> None:
     path = tmp_path / "run"
     current = artifacts.run_offline(
         profile="smoke-v1", max_dispatches=0, output_dir=path, enabled=True
     )
-    detached = artifacts.validate_run(path, enabled=True).run
+    assert current is not None
+    snapshot = artifacts.validate_run(path, enabled=True)
+    assert snapshot is not None
+    detached = snapshot.run
     assert detached.state == current.run.state and detached.state is not current.run.state
     reconstructed = replace(current.run, state=detached.state)
+    if invalid == "borrowed_custody":
+        foreign = search.run_offline(profile="smoke-v1", max_dispatches=0, enabled=True)
+        assert foreign is not None
+        reconstructed = replace(current.run, custody=foreign.custody)
+    before = _bytes(path)
 
     def forbidden(*args: object, **kwargs: object) -> NoReturn:
         raise AssertionError("detached state reached proposal execution")
 
-    monkeypatch.setattr(search, "propose", forbidden)
-    with pytest.raises(ValueError, match="state/custody"):
-        artifacts.resume_run(path, host=reconstructed, max_dispatches=1, enabled=True)
+    with monkeypatch.context() as guard:
+        guard.setattr(search, "propose", forbidden)
+        with pytest.raises(ValueError, match="state/custody"):
+            artifacts.resume_run(path, host=reconstructed, max_dispatches=1, enabled=True)
     assert current.run.state.budget.charged.rollouts == 0
+    assert _bytes(path) == before and not (path / "private" / "epoch-000001").exists()
+    assert artifacts.validate_run(path, enabled=True) is not None
+    assert artifacts.generate_report(path, enabled=True) is not None
+    continued = artifacts.resume_run(path, host=current.run, max_dispatches=1, enabled=True)
+    assert continued is not None and len(continued.run.batches) == 1
+    assert all((path / relative).read_bytes() == content for relative, content in before.items())
+
+
+def test_admitted_unknown_owner_return_keeps_intent_and_blocks_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "run"
+    first = artifacts.run_offline(
+        profile="smoke-v1", output_dir=path, max_dispatches=0, enabled=True
+    )
+    assert first is not None
+    before = _bytes(path)
+    advance = search.advance_search
+    returned = []
+
+    def unreturned(*args: object, **kwargs: object) -> NoReturn:
+        result = advance(*args, **kwargs)
+        assert result is not None
+        returned.append(result)
+        raise RuntimeError("owner result unavailable to artifact caller")
+
+    monkeypatch.setattr(search, "advance_search", unreturned)
+    with pytest.raises(RuntimeError, match="owner result unavailable"):
+        artifacts.resume_run(path, host=first.run, max_dispatches=1, enabled=True)
+    assert len(returned) == 1 and len(returned[0].batches) == 1
+    assert returned[0].state.budget.charged.proposals > 0
+    assert (path / "private" / "epoch-000001" / "intent.json").exists()
+    assert not (path / "private" / "epoch-000001" / "checkpoint.json").exists()
+    assert all((path / relative).read_bytes() == content for relative, content in before.items())
+    with pytest.raises(IncompleteArtifactError, match="cannot replay"):
+        artifacts.resume_run(path, host=returned[0], max_dispatches=1, enabled=True)
+    assert len(returned) == 1
