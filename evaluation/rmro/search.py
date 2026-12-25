@@ -87,6 +87,7 @@ FAMILY_VARIANTS = {
 POLICIES = tuple(FixedPolicy(name=n) for n in ("careful", "conditional", "speed"))
 _CUSTODY_KEY = object()
 BATCH_SECONDS = 120.0
+REFERENCE_BATCH_JOBS = 20
 LineageRecord = RewardHypothesis | RewardImplementation | SearchStrategy
 ReferenceJob = tuple[Source, int, FixedPolicy, RewardImplementation | None]
 
@@ -1304,7 +1305,9 @@ class _Runner:
         )
 
     def _prepare(self, start: int) -> None:
-        for source, seed, policy, implementation in self.reference_jobs[start : start + 64]:
+        for source, seed, policy, implementation in self.reference_jobs[
+            start : start + REFERENCE_BATCH_JOBS
+        ]:
             self._evaluation(source, seed, policy, implementation)
 
     def _choose(
@@ -1916,7 +1919,7 @@ class _Runner:
                         self.part, self.index = "reference", 0
                         continue
                     elif self.part == "reference":
-                        if self.index * 64 >= len(self.reference_jobs):
+                        if self.index * REFERENCE_BATCH_JOBS >= len(self.reference_jobs):
                             self.part, self.index = "evaluation", 1
                             continue
                         self._work(
@@ -1931,7 +1934,7 @@ class _Runner:
                                 overhead_units=8000,
                                 elapsed_seconds=BATCH_SECONDS,
                             ),
-                            lambda: self._prepare(self.index * 64),
+                            lambda: self._prepare(self.index * REFERENCE_BATCH_JOBS),
                         )
                         self.index += 1
                     elif self.index <= len(self.batch.implementations):
