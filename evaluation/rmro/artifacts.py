@@ -13,7 +13,8 @@ from . import artifact_graph as graph
 from . import artifact_io as io
 from . import artifact_store as store
 from . import artifact_summary as public
-from . import experiments, experiments_records, search
+from . import budget as accounting
+from . import experiments, experiments_records, records, search
 from .artifact_store import ArtifactSnapshot as ArtifactSnapshot
 from .records import ResourceBudget, StudyProtocol
 
@@ -189,12 +190,34 @@ def validate_run(path: Path, *, enabled: bool = False) -> ArtifactSnapshot | Non
     return _read(path)
 
 
+def _expect_bindings(
+    snapshot: ArtifactSnapshot,
+    *,
+    expected_seed: int | None = None,
+    expected_budget: ResourceBudget | None = None,
+) -> None:
+    """Compare caller expectations against the operation's own validated snapshot."""
+    if expected_seed is not None:
+        records._seed(expected_seed)
+    if expected_budget is not None:
+        accounting._caps(expected_budget)
+    protocol = (
+        snapshot.run.state.protocol if snapshot.kind == "search" else snapshot.run.plan.protocol
+    )
+    if expected_seed is not None and expected_seed != protocol.seed:
+        raise ValueError("saved seed binding mismatch")
+    if expected_budget is not None and expected_budget != protocol.budget:
+        raise ValueError("saved budget binding mismatch; existing artifact caps cannot be changed")
+
+
 def resume_run(
     path: Path,
     *,
     host: search.SearchRun | None = None,
     max_dispatches: int | None = None,
     max_members: int | None = None,
+    expected_seed: int | None = None,
+    expected_budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> ArtifactRun | None:
     """Advance only the operator's exact latest live SearchRun through its unchanged owner."""
@@ -205,6 +228,7 @@ def resume_run(
     source = store.ReadRun(path)
     try:
         snapshot = source.snapshot
+        _expect_bindings(snapshot, expected_seed=expected_seed, expected_budget=expected_budget)
         if snapshot.kind != "search":
             raise ValueError(
                 "whole experiment scheduling has no resume boundary; supply a search artifact"
@@ -250,6 +274,8 @@ def generate_report(
     path: Path,
     *,
     output_dir: Path | None = None,
+    expected_seed: int | None = None,
+    expected_budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> ArtifactReport | None:
     """Read restricted declarations and return or exclusively write an allowlisted public view."""
@@ -258,6 +284,7 @@ def generate_report(
     source = store.ReadRun(path)
     try:
         snapshot = source.snapshot
+        _expect_bindings(snapshot, expected_seed=expected_seed, expected_budget=expected_budget)
         summary = public.summarize(snapshot.run, snapshot.kind, snapshot.profile)
         markdown = public.markdown(summary)
         source.reader.recheck()

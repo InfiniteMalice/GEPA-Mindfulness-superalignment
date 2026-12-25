@@ -69,14 +69,15 @@ def _budget(args: argparse.Namespace, base: ResourceBudget) -> ResourceBudget:
     return profiles.finite_smoke_protocol(budget=candidate).budget
 
 
-def _expect(args: argparse.Namespace, snapshot: artifacts.ArtifactSnapshot) -> None:
+def _expect(
+    args: argparse.Namespace, snapshot: artifacts.ArtifactSnapshot
+) -> tuple[int, ResourceBudget]:
     protocol = (
         snapshot.run.state.protocol if snapshot.kind == "search" else snapshot.run.plan.protocol
     )
-    if args.seed is not None and args.seed != protocol.seed:
-        raise ValueError("saved seed binding mismatch")
-    if _budget(args, protocol.budget) != protocol.budget:
-        raise ValueError("saved budget binding mismatch; existing artifact caps cannot be changed")
+    budget = _budget(args, protocol.budget)
+    artifacts._expect_bindings(snapshot, expected_seed=args.seed, expected_budget=budget)
+    return protocol.seed, budget
 
 
 def main(argv: Sequence[str] | None = None, *, host: search.SearchRun | None = None) -> int:
@@ -135,7 +136,7 @@ def main(argv: Sequence[str] | None = None, *, host: search.SearchRun | None = N
         else:
             snapshot = artifacts.validate_run(args.path, enabled=True)
             assert snapshot is not None
-            _expect(args, snapshot)
+            expected_seed, expected_budget = _expect(args, snapshot)
             if args.command == "resume":
                 if args.output is not None:
                     raise ValueError(
@@ -146,13 +147,21 @@ def main(argv: Sequence[str] | None = None, *, host: search.SearchRun | None = N
                     host=host,
                     max_dispatches=args.max_dispatches,
                     max_members=args.max_members,
+                    expected_seed=expected_seed,
+                    expected_budget=expected_budget,
                     enabled=True,
                 )
                 assert result is not None and result.snapshot is not None
                 snapshot = result.snapshot
                 summary = summarize(snapshot.run, snapshot.kind, snapshot.profile)
             elif args.command == "report":
-                report = artifacts.generate_report(args.path, output_dir=args.output, enabled=True)
+                report = artifacts.generate_report(
+                    args.path,
+                    output_dir=args.output,
+                    expected_seed=expected_seed,
+                    expected_budget=expected_budget,
+                    enabled=True,
+                )
                 assert report is not None
                 summary = report.summary
             else:

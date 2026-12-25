@@ -93,7 +93,11 @@ python -m evaluation.rmro offline --enabled --axis trajectory --profile smoke-v1
 ```
 
 Budget and seed flags on `validate`, `report` and `resume` assert existing bindings. They cannot
-rewrite caps, sources, objectives or exposure. `--max-dispatches` pauses between search ledger
+rewrite caps, sources, objectives or exposure. Report and resume compare the initially validated
+seed and full budget against the snapshot each operation reads before output or continuation.
+Python callers can supply optional `expected_seed` and `expected_budget` keywords to
+`generate_report` and `resume_run` for the same operation-read check.
+`--max-dispatches` pauses between search ledger
 batches; `--max-members` can interrupt inside a reserved batch and leave it uncertain. These
 interruption flags are search-only and do not shrink the A–E execution roster.
 `--mode` and `--control` also apply only to search. An enabled command with `--axis` rejects
