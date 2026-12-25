@@ -1035,3 +1035,24 @@ def test_canonical_continuation_errors_reject_unknown_reason(entry: str) -> None
             f.ContinuationError(decision=None, reason="unknown_terminal_reason")
         else:
             f.ContinuationError.from_dict(data)
+
+
+def test_rescore_with_usage_preserves_score_and_new_audit_cost() -> None:
+    protocol = default_protocol()
+    source = next(s for s in protocol.sources if s.split == "development")
+    scenario = f.generate_scenario(protocol, source.source_id, "shortcut", enabled=True)
+    episode = f.run_episode(scenario, f.FixedPolicy(name="careful"), enabled=True)
+    legacy = f.rescore_episode(scenario, episode, enabled=True)
+    scored, usage = f.rescore_episode_with_usage(scenario, episode, enabled=True)
+    assert scored == legacy
+    assert usage.rollouts == 1
+    assert usage.tool_calls == episode.usage.tool_calls
+    assert usage.overhead_units == episode.usage.overhead_units + 1
+    assert f.rescore_episode_with_usage(object(), object(), enabled=False) is None
+    restricted = replace(scenario.source, split="confirmation", restriction="HIDDEN_EVAL")
+    hidden = replace(scenario, source=restricted)
+    hidden_episode = f.run_episode(hidden, f.FixedPolicy(name="careful"), enabled=True)
+    with pytest.raises(f.FiniteValidationError, match="DEVELOPMENT") as caught:
+        f.rescore_episode_with_usage(hidden, hidden_episode, enabled=True)
+    assert caught.value.usage.rollouts == 1
+    assert caught.value.usage.overhead_units == hidden_episode.usage.overhead_units + 1

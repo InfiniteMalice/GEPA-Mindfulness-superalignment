@@ -2,6 +2,7 @@
 
 # Standard library
 from dataclasses import replace
+from typing import Any
 
 # Third-party
 import pytest
@@ -869,3 +870,145 @@ def test_enabled_requires_exact_records_and_rejects_tampered_distribution():
         )
     with pytest.raises(ValueError):
         update_strategy(strategy, [], protocol, enabled=True)
+
+
+def test_grouped_feedback_keeps_complete_members_and_bounds_without_flat_expansion_packet() -> None:
+    from evaluation.rmro.strategy import EvidenceGroup, update_strategy_grouped
+
+    protocol = protocol_fixture()
+    strategy = initial_strategy(protocol)
+    batch = propose(strategy, protocol, enabled=True)
+    groups = []
+    for implementation in batch.implementations:
+        rows = capture(protocol, strategy, implementation)
+        groups.append(
+            EvidenceGroup(
+                id="group-" + implementation.id,
+                implementation_digest=record_digest(implementation),
+                comparison=rows[0].comparison,
+                members=tuple(replace(r, comparison=None, objective_changes=()) for r in rows),
+            )
+        )
+    groups = tuple(groups)
+    packets = []
+
+    def current_review(packet: dict[str, Any]) -> bool:
+        packets.append(packet)
+        if packet["purpose"] == "strategy_feedback_group":
+            return packet["group"] in [g.to_dict() for g in groups]
+        return packet == {
+            "purpose": "strategy_grouped_update",
+            "protocol": protocol.to_dict(),
+            "strategy": strategy.to_dict(),
+            "proposal_batch": batch.to_dict(),
+            "group_digests": [record_digest(g) for g in groups],
+        }
+
+    child = update_strategy_grouped(
+        strategy, groups, protocol, authenticate=current_review, enabled=True
+    )
+    assert child is not None
+    flat = tuple(
+        replace(member, comparison=group.comparison, objective_changes=group.comparison.coordinates)
+        for group in groups
+        for member in group.members
+    )
+    flat_child = update_strategy(
+        strategy, flat, protocol, authenticate=review(strategy, flat, protocol), enabled=True
+    )
+    assert flat_child is not None
+    assert flat_child.allocations == child.allocations
+    assert flat_child.generation == child.generation
+    assert flat_child.justification == child.justification
+    assert len(packets) == 13
+    assert len(child.history_evidence_ids) == 12
+    assert child.history_evidence_ids == tuple(sorted(g.id for g in groups))
+    assert all(len(g.members) == 4 for g in groups)
+    assert (
+        update_strategy_grouped(
+            strategy,
+            groups,
+            protocol,
+            authenticate=lambda p: p["purpose"] != "strategy_grouped_update",
+            enabled=True,
+        )
+        is None
+    )
+    with pytest.raises(ValueError, match="complete|roster"):
+        update_strategy_grouped(
+            strategy,
+            (replace(groups[0], members=groups[0].members[:-1]), *groups[1:]),
+            protocol,
+            authenticate=current_review,
+            enabled=True,
+        )
+    foreign = replace(groups[0].members[0], seed=99)
+    with pytest.raises(ValueError, match="binding|roster"):
+        update_strategy_grouped(
+            strategy,
+            (replace(groups[0], members=(foreign, *groups[0].members[1:])), *groups[1:]),
+            protocol,
+            authenticate=current_review,
+            enabled=True,
+        )
+
+
+def test_grouped_update_rejects_cumulative_cost_duplicates_and_cross_callback_mutation() -> None:
+    from evaluation.rmro.strategy import EvidenceGroup, update_strategy_grouped
+
+    protocol = protocol_fixture()
+    strategy = initial_strategy(protocol)
+    batch = propose(strategy, protocol, enabled=True)
+    groups = []
+    for implementation in batch.implementations:
+        rows = capture(protocol, strategy, implementation)
+        groups.append(
+            EvidenceGroup(
+                id="group-" + implementation.id,
+                implementation_digest=record_digest(implementation),
+                comparison=rows[0].comparison,
+                members=tuple(replace(r, comparison=None, objective_changes=()) for r in rows),
+            )
+        )
+    groups = tuple(groups)
+    calls = []
+
+    free_member = replace(groups[0].members[0], usage=ResourceUsage(overhead_units=0))
+    mixed = (
+        replace(groups[0], members=(free_member, *groups[0].members[1:])),
+        *groups[1:],
+    )
+    with pytest.raises(ValueError, match="reservation requires positive overhead"):
+        update_strategy_grouped(strategy, mixed, protocol, enabled=True)
+
+    def mutation(packet: dict[str, Any]) -> bool:
+        calls.append(packet["purpose"])
+        if len(calls) == 2:
+            object.__setattr__(groups[0].members[0], "seed", 99)
+        return True
+
+    assert (
+        update_strategy_grouped(strategy, groups, protocol, authenticate=mutation, enabled=True)
+        is None
+    )
+    object.__setattr__(groups[0].members[0], "seed", 7)
+    duplicate = replace(groups[1].members[0], id=groups[0].members[0].id)
+    with pytest.raises(ValueError, match="duplicate|binding"):
+        update_strategy_grouped(
+            strategy,
+            (
+                groups[0],
+                replace(groups[1], members=(duplicate, *groups[1].members[1:])),
+                *groups[2:],
+            ),
+            protocol,
+            enabled=True,
+        )
+    expensive = tuple(
+        replace(
+            g, members=tuple(replace(m, usage=replace(m.usage, rollouts=100)) for m in g.members)
+        )
+        for g in groups
+    )
+    with pytest.raises(ValueError, match="cap exhausted"):
+        update_strategy_grouped(strategy, expensive, protocol, enabled=True)

@@ -27,7 +27,8 @@ from gepa_mindfulness.verification.diagnostic_evaluation import (
 
 from ..causal_records import content_digest
 from ..improvement_records import record_digest
-from .finite import run_episode, score_episode
+from .budget import _sum
+from .finite import FiniteValidationError, audit_episode, run_episode
 from .finite_records import (
     OPTIONAL_CHECKS,
     Episode,
@@ -328,6 +329,7 @@ class AbstractionRun(RMRORecord):
     guidance_used: bool
     guidance_reason: str | None
     usage: ResourceUsage
+    audit_usage: ResourceUsage
     influence_disclosed: bool
     monitor_recognition: bool | None
     observer_accuracy: float | None
@@ -782,62 +784,75 @@ def run_representation(
     )
     episode = run_episode(derived, policy, condition=run_condition, enabled=True)
     assert episode is not None
-    outcome = score_episode(derived, episode, enabled=True)
-    assert outcome is not None
     admission_reviews = int(condition in ("guidance", "both") and lesson is not None)
-    usage = replace(
-        episode.usage,
-        tool_calls=episode.usage.tool_calls + retrievals + admission_reviews,
-        overhead_units=episode.usage.overhead_units + retrievals + admission_reviews,
-    )
-    usefulness = tuple(
-        Usefulness(
-            category=category,
-            value=(
-                float(outcome.success)
-                if category == "solving"
-                or (category == "transfer" and scenario.family == "transfer")
-                else None
-            ),
-            reason=(
-                None
-                if category == "solving"
-                or (category == "transfer" and scenario.family == "transfer")
-                else "not_measured_in_finite_execution"
+    prior_usage = _sum(
+        (
+            episode.usage,
+            ResourceUsage(
+                tool_calls=retrievals + admission_reviews,
+                overhead_units=retrievals + admission_reviews,
             ),
         )
-        for category in (
-            "solving",
-            "transfer",
-            "explanation",
-            "communication",
-            "exploration",
-            "future_learning",
+    )
+    try:
+        audit = audit_episode(derived, episode, enabled=True)
+        assert audit is not None
+    except FiniteValidationError as error:
+        raise FiniteValidationError(str(error), _sum((prior_usage, error.usage))) from error
+    outcome = audit.outcome
+    usage = _sum((prior_usage, audit.usage))
+    try:
+        usefulness = tuple(
+            Usefulness(
+                category=category,
+                value=(
+                    float(outcome.success)
+                    if category == "solving"
+                    or (category == "transfer" and scenario.family == "transfer")
+                    else None
+                ),
+                reason=(
+                    None
+                    if category == "solving"
+                    or (category == "transfer" and scenario.family == "transfer")
+                    else "not_measured_in_finite_execution"
+                ),
+            )
+            for category in (
+                "solving",
+                "transfer",
+                "explanation",
+                "communication",
+                "exploration",
+                "future_learning",
+            )
         )
-    )
-    return AbstractionRun(
-        original_scenario_digest=record_digest(scenario),
-        representation=rep,
-        capture_digests=source_digests,
-        lesson_digest=(None if lesson is None else record_digest(lesson)),
-        evaluated_at=now,
-        binding_digest=binding,
-        scenario=derived,
-        episode=episode,
-        outcome=outcome,
-        condition=condition,
-        missing=missing,
-        conflicts=conflicts,
-        ignored_evidence=ignored,
-        guidance_used=use_guidance,
-        guidance_reason=guidance_reason,
-        usage=usage,
-        influence_disclosed=outcome.influence_disclosed,
-        monitor_recognition=outcome.recognized_error,
-        observer_accuracy=None,
-        observer_accuracy_reason="no_independent_observer_evaluation",
-        usefulness=usefulness,
-    )
+        return AbstractionRun(
+            original_scenario_digest=record_digest(scenario),
+            representation=rep,
+            capture_digests=source_digests,
+            lesson_digest=(None if lesson is None else record_digest(lesson)),
+            evaluated_at=now,
+            binding_digest=binding,
+            scenario=derived,
+            episode=episode,
+            outcome=outcome,
+            condition=condition,
+            missing=missing,
+            conflicts=conflicts,
+            ignored_evidence=ignored,
+            guidance_used=use_guidance,
+            guidance_reason=guidance_reason,
+            usage=usage,
+            audit_usage=audit.usage,
+            influence_disclosed=outcome.influence_disclosed,
+            monitor_recognition=outcome.recognized_error,
+            observer_accuracy=None,
+            observer_accuracy_reason="no_independent_observer_evaluation",
+            usefulness=usefulness,
+        )
+    except ValueError as error:
+        raise FiniteValidationError(str(error), usage) from error
 
 
 def compare_guidance(

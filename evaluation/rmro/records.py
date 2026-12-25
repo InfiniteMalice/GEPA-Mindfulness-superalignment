@@ -716,6 +716,7 @@ class Comparison(RMRORecord):
     model_effect_available: bool
     reasons: tuple[str, ...] = ()
     failure_ids: tuple[str, ...] = ()
+    phase: str = "development"
     source_restriction: str = "DEVELOPMENT"
 
     @property
@@ -724,6 +725,7 @@ class Comparison(RMRORecord):
 
     def _validate(self) -> None:
         _validate_derivation(self.source_refs, self.source_restriction)
+        _choice(self.phase, ("development", "meta_development"))
         _choice(self.protected_status, ("passed", "failed", "unknown"))
         _choice(self.decision, ("eligible", "regression", "inconclusive", "rejected"))
         _unique(

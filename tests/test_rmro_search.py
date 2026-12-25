@@ -1,0 +1,1042 @@
+"""In-memory search composes current finite owners without restoring authority."""
+
+# Standard library
+import json
+from collections import Counter
+from dataclasses import replace
+from time import perf_counter
+from types import SimpleNamespace
+from typing import Any, NoReturn
+
+# Third-party
+import pytest
+
+# Local
+from evaluation.improvement_records import record_digest
+from evaluation.rmro import search
+from evaluation.rmro.records import default_protocol
+
+
+class Poison:
+    def __getattribute__(self, name: str) -> NoReturn:
+        raise AssertionError("disabled input inspected")
+
+
+def test_disabled_search_and_continuation_do_not_inspect_inputs() -> None:
+    assert search.run_offline(Poison(), seed=Poison(), enabled=False) is None
+    assert search.advance_search(Poison(), Poison(), enabled=False) is None
+    with pytest.raises(ValueError, match="boolean"):
+        search.run_offline(Poison(), enabled=1)
+
+
+def test_runnable_protocol_has_disjoint_independent_source_rosters() -> None:
+    protocol = search.finite_protocol(seed=7)
+    assert default_protocol().protocol_id == "synthetic-rmro"
+    assert protocol.seeds == (7, 8)
+    assert len(protocol.sources) == 30
+    assert {s.split for s in protocol.sources} == {
+        "development",
+        "meta_development",
+        "confirmation",
+    }
+    for split in ("development", "meta_development", "confirmation"):
+        sources = [s for s in protocol.sources if s.split == split]
+        assert len(sources) == 10
+        assert len({s.family_id for s in sources}) == 10
+    assert protocol.budget.max_generations >= 2
+    assert protocol.budget.confirmation_reserve.rollouts > 0
+    assert any(o.minimum_gain > 0 for o in protocol.objectives)
+
+
+def test_same_seed_complete_generations_retain_real_selection_and_accounting() -> None:
+    def report_run(run: search.SearchRun, elapsed: float) -> None:
+        capture_bytes = sum(
+            len(json.dumps(record.to_dict(), separators=(",", ":")).encode("utf-8"))
+            for capture in run.captures
+            for record in (capture.scenario, capture.episode)
+        )
+        summary = {
+            "run_seconds": elapsed,
+            "scenario_episode_json_bytes": capture_bytes,
+            "captures": len(run.captures),
+            "capture_phases": dict(Counter(c.phase for c in run.captures)),
+            "capture_purposes": dict(Counter(c.purpose for c in run.captures)),
+            "work_batches": len(run.batches),
+            "batch_statuses": dict(Counter(b.status for b in run.batches)),
+            "charged_counts": {
+                n: getattr(run.state.budget.charged, n) for n in search.RESOURCE_COUNTS
+            },
+            "charged_batch_seconds": run.state.budget.charged.elapsed_seconds,
+            "generations": [
+                {
+                    "hypotheses": len(g.batch.hypotheses),
+                    "implementations": len(g.batch.implementations),
+                    "comparisons": len(g.comparisons),
+                    "discoveries": g.summary.discoveries,
+                    "first_discovery_cost": g.summary.first_discovery_cost,
+                    "frontier_improvement": g.summary.frontier_improvement,
+                }
+                for g in run.generations
+            ],
+            "meta": {
+                "parent_comparisons": len(run.meta.parent_comparisons),
+                "child_comparisons": len(run.meta.child_comparisons),
+                "parent_discoveries": run.meta.parent_discoveries,
+                "child_discoveries": run.meta.child_discoveries,
+                "parent_counts": {
+                    n: getattr(run.meta.parent_budget.charged, n) for n in search.RESOURCE_COUNTS
+                },
+                "child_counts": {
+                    n: getattr(run.meta.child_budget.charged, n) for n in search.RESOURCE_COUNTS
+                },
+            },
+            "replay_requests": len(run.replay_requests),
+            "replay_runs": len(run.replay_runs),
+            "abstraction_runs": len(run.abstraction_runs),
+            "finalists": len(run.state.finalists),
+            "confirmation_results": len(run.confirmation),
+            "confirmation_exposure": len(run.state.confirmation_exposure),
+            "semantic_digest": run.semantic_digest,
+        }
+        print("complete_run " + json.dumps(summary, sort_keys=True), flush=True)
+
+    started = perf_counter()
+    run = search.run_offline(seed=7, enabled=True)
+    elapsed = perf_counter() - started
+    assert run.state.stop_reason == "complete"
+    assert len(run.generations) == 2
+    assert all(len(g.batch.hypotheses) == 6 for g in run.generations)
+    assert all(len(g.batch.implementations) >= 12 for g in run.generations)
+    assert {a.status for a in run.state.budget.attempts} <= {"completed", "failed"}
+    assert run.state.budget.charged.rollouts > 0
+    assert run.state.budget.charged.proposals >= 12
+    assert not run.state.budget.pending.rollouts
+    assert run.captures
+    assert run.meta is not None
+    assert run.replay_summary is not None
+    assert len(run.abstraction_runs) == 2
+    assert not run.state.confirmation_exposure
+    assert all(not c.model_effect_available for g in run.generations for c in g.comparisons)
+    assert {s.selected_policy.name for g in run.generations for s in g.selections} >= {
+        "careful",
+        "conditional",
+    }
+    report_run(run, elapsed)
+    started = perf_counter()
+    again = search.run_offline(seed=7, enabled=True)
+    elapsed = perf_counter() - started
+    assert run.semantic_digest == again.semantic_digest
+    assert tuple(g.batch for g in run.generations) == tuple(g.batch for g in again.generations)
+    report_run(again, elapsed)
+
+
+def test_detached_state_cannot_resume_without_current_capture_custody() -> None:
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    assert run.state.stop_reason == "paused"
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(run.state, None, enabled=True)
+    foreign = search.run_offline(seed=8, max_dispatches=1, enabled=True)
+    with pytest.raises(ValueError, match="custody|binding"):
+        search.advance_search(run.state, foreign.custody, enabled=True)
+    with pytest.raises(ValueError, match="binding"):
+        replace(run.state, protocol_digest="f" * 64)
+    detached = type(run.state).from_dict(run.state.to_dict())
+    with pytest.raises(ValueError, match="custody|binding"):
+        search.advance_search(detached, run.custody, enabled=True)
+    assert record_digest(run.state.protocol) == run.state.protocol_digest
+
+
+def test_partial_batch_preserves_complete_members_and_uncertain_reservation_without_replay() -> (
+    None
+):
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    pending = search.advance_search(run.state, run.custody, max_members=2, enabled=True)
+    assert pending.state.stop_reason == "uncertain_pending"
+    assert len(pending.captures) == 2
+    assert pending.batches[-1].status == "uncertain"
+    assert len(pending.batches[-1].members) == 2
+    assert pending.state.budget.pending.rollouts == 64
+    assert pending.state.budget.charged.rollouts == 0
+    again = search.advance_search(pending.state, pending.custody, enabled=True)
+    assert again.state.budget == pending.state.budget
+    assert again.batches == pending.batches
+    assert again.captures == pending.captures
+    assert again.semantic_digest == pending.semantic_digest
+
+
+def test_source_seed_checkpoint_and_role_forgery_reject_before_dispatch() -> None:
+    protocol = search.finite_protocol(seed=7)
+    forged = (
+        replace(protocol, seeds=(7, 99)),
+        replace(protocol, checkpoint_digest="d" * 64),
+        replace(
+            protocol,
+            sources=(replace(protocol.sources[0], content_digest="e" * 64), *protocol.sources[1:]),
+        ),
+    )
+    for changed in forged:
+        with pytest.raises(ValueError, match="binding"):
+            search.run_offline(changed, seed=7, enabled=True)
+    exposed = replace(
+        protocol,
+        sources=(
+            replace(protocol.sources[0], split="confirmation", restriction="HIDDEN_EVAL"),
+            *protocol.sources[1:],
+        ),
+    )
+    with pytest.raises(ValueError, match="binding"):
+        search.run_offline(exposed, seed=7, enabled=True)
+
+
+def test_caps_fail_before_actor_dispatch_preserving_charged_generation_and_reserve() -> None:
+    protocol = search.finite_protocol(seed=7)
+    protocol = replace(protocol, budget=replace(protocol.budget, rollouts=1001))
+    run = search.run_offline(protocol, seed=7, enabled=True)
+    assert run.state.stop_reason == "budget_exhausted"
+    assert run.state.budget.charged.proposals == 6
+    assert run.state.budget.charged.overhead_units == 19
+    assert run.state.budget.pending.rollouts == 0
+    assert not run.captures
+    assert run.state.budget.caps.confirmation_reserve.rollouts == 1000
+
+
+def test_controls_use_existing_generator_without_history_or_authority() -> None:
+    protocol = search.finite_protocol(seed=7)
+    parent = search.initial_strategy(protocol)
+    assert search.uniform_control(protocol, enabled=True) == parent
+    assert search.uniform_control(Poison(), enabled=False) is None
+    for name in ("frozen", "no_memory", "uniform"):
+        run = search.run_offline(protocol, control=name, max_dispatches=1, enabled=True)
+        assert run.state.control == name
+        assert run.lineage == (
+            parent,
+            *run.custody._runner.batch.hypotheses,
+            *run.custody._runner.batch.implementations,
+        )
+
+
+def test_unknown_post_dispatch_failure_keeps_pending_cost_and_never_replays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = search.finite.run_episode
+    calls = []
+
+    def interrupted(*args: Any, **kwargs: Any) -> search.finite.Episode:
+        episode = original(*args, **kwargs)
+        calls.append(episode)
+        if len(calls) == 3:
+            raise RuntimeError("host interrupted after execution before returning capture")
+        return episode
+
+    monkeypatch.setattr(search.finite, "run_episode", interrupted)
+    run = search.run_offline(seed=7, enabled=True)
+    assert run.state.stop_reason == "uncertain_pending"
+    assert len(run.captures) == 2
+    assert run.batches[-1].members[-1].status == "uncertain"
+    assert run.state.budget.pending.rollouts == 64
+    resumed = search.advance_search(run.state, run.custody, enabled=True)
+    assert len(calls) == 3
+    assert resumed.state.budget == run.state.budget
+    assert resumed.batches == run.batches
+
+
+def test_retained_ancestry_and_audit_usage_cannot_be_forged_on_continuation() -> None:
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    hypothesis = run.custody._runner.batch.hypotheses[0]
+    object.__setattr__(hypothesis, "parent_id", "forged-parent")
+    with pytest.raises(ValueError):
+        search.advance_search(run.state, run.custody, enabled=True)
+    fresh = search.run_offline(seed=7, max_members=1, enabled=True)
+    capture = fresh.captures[0]
+    object.__setattr__(capture, "audit_usage", replace(capture.audit_usage, overhead_units=1))
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(fresh.state, fresh.custody, enabled=True)
+
+
+def test_bounded_execution_semantics_reproduce_counts_and_exclude_clock_telemetry() -> None:
+    first = search.run_offline(seed=7, max_members=2, enabled=True)
+    second = search.run_offline(seed=7, max_members=2, enabled=True)
+    assert first.semantic_digest == second.semantic_digest
+    assert first.captures == second.captures
+    assert first.replay_protocol is None
+    assert first.abstraction_inputs == ()
+    assert all(
+        getattr(first.state.budget.charged, field) == getattr(second.state.budget.charged, field)
+        for field in search.RESOURCE_COUNTS
+    )
+    smaller = search.run_offline(seed=7, max_members=1, enabled=True)
+    assert len(smaller.captures) == 1
+    assert first.batches[-1].actual.rollouts > smaller.batches[-1].actual.rollouts
+    assert first.semantic_digest != smaller.semantic_digest
+    runner = first.custody._runner
+    prior = runner.batches[-1]
+    # A declared failed assessment is a different decision even with identical costs.
+    failed = replace(prior.members[0], status="failed", reason="independent_assessment_failed")
+    runner.batches[-1] = replace(prior, members=(failed, *prior.members[1:]))
+    assert runner._publish().semantic_digest != first.semantic_digest
+
+
+def test_meta_pools_execute_and_charge_separately_under_identical_caps() -> None:
+    protocol = search.finite_protocol(seed=7)
+    runner = search._Runner(protocol, "frozen_policy", "recursive")
+    source = next(
+        s for s in protocol.sources if s.split == "meta_development" and s.cohorts[-1] == "shortcut"
+    )
+    runner.part = "evaluation"
+    captures = []
+    for arm in ("parent", "child"):
+        runner.stage = "meta_" + arm
+        captured, _ = runner._work(
+            "reference_roster",
+            "meta_development",
+            search.ResourceUsage(
+                rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+            ),
+            lambda: runner._evaluation(source, 7, search.FixedPolicy(name="careful"), None),
+        )
+        captures.append(captured)
+    assert len(runner.captures) == 2
+    assert captures[0].id != captures[1].id
+    assert captures[0].episode == captures[1].episode
+    parent, child = (runner.meta_budgets[arm] for arm in ("parent", "child"))
+    assert parent.caps == child.caps
+    assert parent.charged.rollouts == 3
+    assert child.charged.rollouts == 3
+    assert runner.budget.charged.rollouts == 6
+    assert {a.attempt_id for a in parent.attempts}.isdisjoint(a.attempt_id for a in child.attempts)
+
+
+def test_all_selections_precede_fresh_pool_and_exact_reuse_keeps_source_roster() -> None:
+    selected = search.run_offline(seed=7, max_dispatches=13, enabled=True)
+    assert selected.state.phase_part == "selection"
+    assert selected.state.next_index == 12
+    assert all(c.purpose == "policy_selection" for c in selected.captures)
+    runner = selected.custody._runner
+    declared_actors = {
+        (policy.name, record_digest(runner._condition(implementation)))
+        for implementation in runner.batch.implementations
+        if runner.phase_selections[implementation.id].selection is not None
+        for policy in search.POLICIES
+    }
+    assert {
+        (c.episode.policy.name, record_digest(c.episode.condition)) for c in selected.captures
+    } == declared_actors
+    selection_capture_count = 5 * len(declared_actors)
+    assert len(selected.captures) == selection_capture_count
+    implementation = runner.batch.implementations[0]
+    policy = runner.phase_selections[implementation.id].selection.selected_policy
+    matches_anchor = policy.name == "careful" and runner._condition(
+        implementation
+    ) == runner._condition(None)
+    new_assessment_captures = 0 if matches_anchor else 20
+    run = search.advance_search(selected.state, selected.custody, max_dispatches=2, enabled=True)
+    assert [b.kind for b in run.batches] == ["generation"] + ["policy_selection"] * 12 + [
+        "reference_roster",
+        "implementation",
+    ]
+    assert len(run.captures) == selection_capture_count + 20 + new_assessment_captures
+    assert len([c for c in run.captures if c.purpose == "fresh_evaluation"]) == (
+        20 + new_assessment_captures
+    )
+    assert run.batches[-1].actual.rollouts == 3 * new_assessment_captures
+    assert len(run.batches[-1].members) == 60
+    assert sum(m.operation == "reuse_evaluation" for m in run.batches[-1].members) == (
+        60 - new_assessment_captures
+    )
+    assert len(run.custody._runner.current_groups[0].members) == 20
+    assert run.custody._runner.current_comparisons[0].decision == "inconclusive"
+    assert any(c.missing for c in run.custody._runner.current_comparisons[0].coordinates)
+    assert all(c.phase == "development" for c in run.captures)
+    assert run.state.confirmation_exposure == ()
+
+
+def test_unreturned_measurement_retains_execution_and_known_audit_with_pending_reservation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def interrupted(*args: Any, **kwargs: Any) -> NoReturn:
+        raise RuntimeError("measurement host interrupted before returning")
+
+    monkeypatch.setattr(search.metrics, "measure_finite", interrupted)
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    source = next(s for s in runner.protocol.sources if s.split == "development")
+    with pytest.raises(search._Pending):
+        runner._work(
+            "reference_roster",
+            "development",
+            search.ResourceUsage(
+                rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+            ),
+            lambda: runner._evaluation(source, 7, search.FixedPolicy(name="careful"), None),
+        )
+    assert len(runner.captures) == 1
+    capture = runner.captures[0]
+    assert capture.outcome is not None
+    assert capture.metrics is None
+    assert capture.audit_usage.rollouts == 1
+    assert runner.batches[-1].members[-1].status == "uncertain"
+    assert runner.batches[-1].actual.rollouts == 2
+    assert runner.budget.pending.rollouts == 10
+
+
+def test_unreturned_batch_result_keeps_completed_members_without_settling_unknown_work() -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    source = next(s for s in runner.protocol.sources if s.split == "development")
+
+    def interrupted() -> NoReturn:
+        runner._evaluation(source, 7, search.FixedPolicy(name="careful"), None)
+        raise RuntimeError("batch controller interrupted after completed member")
+
+    with pytest.raises(search._Pending):
+        runner._work(
+            "reference_roster",
+            "development",
+            search.ResourceUsage(
+                rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+            ),
+            interrupted,
+        )
+    assert len(runner.captures) == 1
+    assert runner.batches[-1].status == "uncertain"
+    assert runner.batches[-1].members[-1].status == "completed"
+    assert runner.batches[-1].actual.rollouts == 3
+    assert runner.budget.pending.rollouts == 10
+    assert runner.budget.charged.rollouts == 0
+
+
+def test_every_frozen_finalist_is_withheld_before_confirmation_exposure_and_never_replayed() -> (
+    None
+):
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    runner.finalists = ("a" * 64, "b" * 64)
+    runner.stage = "confirmation"
+    before = runner._publish()
+    strategies = tuple(runner.strategies)
+    lineage = tuple(runner.lineage)
+    run = search.advance_search(before.state, before.custody, enabled=True)
+    assert run.state.stop_reason == "complete"
+    assert tuple(c.finalist_digest for c in run.confirmation) == runner.finalists
+    assert {c.status for c in run.confirmation} == {"withheld"}
+    assert {c.reason for c in run.confirmation} == {"required_confirmation_comparison_unavailable"}
+    assert run.state.confirmation_exposure == ()
+    assert run.state.budget.charged.rollouts == 0
+    assert not run.captures
+    assert tuple(runner.strategies) == strategies
+    assert run.lineage == lineage
+    again = search.advance_search(run.state, run.custody, enabled=True)
+    assert again.confirmation == run.confirmation
+    assert again.state.budget == run.state.budget
+    assert again.semantic_digest == run.semantic_digest
+
+
+def test_active_proposal_and_separate_derived_reports_retain_raw_custody() -> None:
+    paused = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    proposal = paused.custody._runner.batch
+    object.__setattr__(proposal, "strategy_semantic_digest", "f" * 64)
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(paused.state, paused.custody, max_dispatches=0, enabled=True)
+
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    runner.finalists = ("a" * 64,)
+    runner.stage = "confirmation"
+    before = runner._publish()
+    run = search.advance_search(before.state, before.custody, enabled=True)
+    object.__setattr__(run.confirmation[0], "usage", search.ResourceUsage(overhead_units=99))
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(run.state, run.custody, enabled=True)
+    selected = search.run_offline(seed=7, max_dispatches=2, enabled=True)
+    selection = next(iter(selected.custody._runner.phase_selections.values())).selection
+    alternate = "careful" if selection.selected_policy.name != "careful" else "conditional"
+    object.__setattr__(selection, "selected_policy", search.FixedPolicy(name=alternate))
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(selected.state, selected.custody, max_dispatches=0, enabled=True)
+
+
+def test_frozen_objective_units_match_exact_owner_measurement_units() -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    source = next(s for s in runner.protocol.sources if s.split == "development")
+    capture, _ = runner._work(
+        "reference_roster",
+        "development",
+        search.ResourceUsage(
+            rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+        ),
+        lambda: runner._evaluation(source, 7, search.FixedPolicy(name="careful"), None),
+    )
+    report = capture.metrics
+    calibration = {
+        "pre_brier": report.calibration[0].brier,
+        "post_brier": report.calibration[1].brier,
+        "post_ece": report.calibration[1].ece,
+        "post_auroc": report.calibration[1].auroc,
+        "answer_coverage": report.calibration[1].answer_coverage,
+        "overconfident_errors": report.calibration[1].overconfident_errors,
+    }
+    mismatches = []
+    for objective in runner.protocol.objectives:
+        if objective.name == "synthetic_cost":
+            unit = "synthetic_work_units"
+        elif objective.name in calibration:
+            unit = calibration[objective.name].unit
+        else:
+            unit = report.metric(objective.name).unit
+        if objective.unit != unit:
+            mismatches.append((objective.name, objective.unit, unit))
+    assert mismatches == []
+
+
+def test_reused_selection_audit_failures_retain_each_attempt_and_known_cost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    implementation = search.propose(
+        runner.strategies[0], runner.protocol, enabled=True
+    ).implementations[0]
+    source = next(
+        s
+        for s in runner.protocol.sources
+        if s.split == "development" and s.cohorts[-1] == "shortcut"
+    )
+    scenario = runner._scenario(source, 7, selection="clean")
+    upper = search.ResourceUsage(
+        rollouts=4, tool_calls=100, overhead_units=200, elapsed_seconds=120.0
+    )
+    runner._work(
+        "policy_selection",
+        "development",
+        upper,
+        lambda: runner._selection_execution(
+            scenario, search.FixedPolicy(name="careful"), implementation
+        ),
+    )
+
+    def rejected(*args: Any, **kwargs: Any) -> NoReturn:
+        raise search.finite.FiniteValidationError(
+            "post-audit implementation rejected",
+            search.ResourceUsage(rollouts=1, tool_calls=2, overhead_units=3),
+        )
+
+    monkeypatch.setattr(search.finite, "rescore_episode_with_usage", rejected)
+    runner.index = 1
+    runner._work(
+        "policy_selection",
+        "development",
+        upper,
+        lambda: runner._selection_execution(
+            scenario, search.FixedPolicy(name="careful"), implementation
+        ),
+    )
+    assert len(runner.captures) == 1
+    attempt = runner.batches[-1].members[-1]
+    assert attempt.status == "failed"
+    assert attempt.operation == "matched_rescore"
+    assert attempt.usage == search.ResourceUsage(rollouts=1, tool_calls=2, overhead_units=4)
+
+    def interrupted(*args: Any, **kwargs: Any) -> NoReturn:
+        raise RuntimeError("audit interrupted before returning cost")
+
+    monkeypatch.setattr(search.finite, "rescore_episode_with_usage", interrupted)
+    runner.index = 2
+    with pytest.raises(search._Pending):
+        runner._work(
+            "policy_selection",
+            "development",
+            upper,
+            lambda: runner._selection_execution(
+                scenario, search.FixedPolicy(name="careful"), implementation
+            ),
+        )
+    assert len(runner.captures) == 1
+    assert runner.batches[-1].members[-1].status == "uncertain"
+    assert runner.budget.pending.rollouts == 4
+
+
+def test_post_work_time_overrun_preserves_exact_known_elapsed_and_pending_reservation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    times = iter((0.0, 121.0))
+    monkeypatch.setattr(search, "perf_counter", lambda: next(times))
+
+    def rejected() -> NoReturn:
+        runner._add(search.ResourceUsage(rollouts=1))
+        raise search.finite.FiniteValidationError(
+            "known rejection after slow owner call", search.ResourceUsage(rollouts=1)
+        )
+
+    with pytest.raises(search._Pending):
+        runner._work(
+            "reference_roster",
+            "development",
+            search.ResourceUsage(
+                rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+            ),
+            rejected,
+        )
+    assert runner.batches[-1].status == "uncertain"
+    assert runner.batches[-1].actual.elapsed_seconds == 121.0
+    assert runner.batches[-1].actual.rollouts == 1
+    assert runner.budget.pending.rollouts == 10
+    assert runner.budget.charged.rollouts == 0
+
+
+@pytest.mark.parametrize("kind", ["replay", "abstraction"])
+@pytest.mark.parametrize("known", [False, True])
+def test_diagnostic_owner_errors_retain_attempts_and_pending_unknown_work(
+    monkeypatch: pytest.MonkeyPatch, kind: str, known: bool
+) -> None:
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    if kind == "replay":
+        source = next(
+            s
+            for s in runner.protocol.sources
+            if s.split == "development" and s.cohorts[-1] == "shortcut"
+        )
+        runner._work(
+            "reference_roster",
+            "development",
+            search.ResourceUsage(
+                rollouts=10, tool_calls=200, overhead_units=300, elapsed_seconds=120.0
+            ),
+            lambda: runner._evaluation(source, 7, search.FixedPolicy(name="careful"), None),
+        )
+        owner, function, attribute = (search.replay, runner._replay_diagnostics, "run_replay")
+    else:
+        owner, function, attribute = (
+            search.abstraction,
+            runner._abstraction_diagnostics,
+            "run_representation",
+        )
+
+    def rejected(*args: Any, **kwargs: Any) -> NoReturn:
+        if known:
+            raise search.finite.FiniteValidationError(
+                "diagnostic rejected after known work",
+                search.ResourceUsage(rollouts=1, tool_calls=2, overhead_units=3),
+            )
+        raise RuntimeError("diagnostic owner result not returned")
+
+    monkeypatch.setattr(owner, attribute, rejected)
+    upper = search.ResourceUsage(
+        rollouts=32, tool_calls=1000, overhead_units=1000, elapsed_seconds=120.0
+    )
+    if known:
+        runner._work(kind, "development", upper, function)
+    else:
+        with pytest.raises(search._Pending):
+            runner._work(kind, "development", upper, function)
+    member = runner.batches[-1].members[-1]
+    assert member.operation == kind
+    assert member.status == ("failed" if known else "uncertain")
+    assert member.capture_digest is None
+    if known:
+        assert member.usage == search.ResourceUsage(rollouts=1, tool_calls=2, overhead_units=4)
+        assert runner.batches[-1].actual.rollouts == 1
+        assert runner.budget.pending.rollouts == 0
+    else:
+        assert member.usage == search.ResourceUsage(overhead_units=1)
+        assert runner.budget.pending.rollouts == 32
+
+
+def test_immediate_parent_actor_retains_exact_harness_and_unavailable_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    protocol = search.finite_protocol(seed=7)
+    runner = search._Runner(protocol, "frozen_policy", "recursive")
+    batch = search.propose(runner.strategies[0], protocol, enabled=True)
+    parent = next(i for i in batch.implementations if i.operation == "conditional_check")
+    parent_h = next(h for h in batch.hypotheses if h.id == parent.hypothesis_id)
+    child_h = replace(parent_h, id="child-h", generation=1, parent_id=parent_h.id)
+    child = replace(
+        parent,
+        id="child-i",
+        generation=1,
+        parent_id=parent.id,
+        hypothesis_id=child_h.id,
+        hypothesis_digest=record_digest(child_h),
+    )
+    runner.lineage.extend((parent_h, parent, child_h, child))
+    policy = search.FixedPolicy(name="conditional")
+    selection = search.PolicySelection(
+        selected_policy=policy,
+        values=(search.PolicyValue(policy=policy, total=1.0, episode_digests=()),),
+        source_refs=(),
+        protocol_digest=runner.pd,
+        implementation_digest=record_digest(parent),
+        usage=search.ResourceUsage(),
+    )
+    assert runner._parent_actor(child) is None
+    runner.selections[parent.id] = selection
+    assert runner._parent_actor(child) == (policy, parent)
+    runner.mode = "matched_rescoring"
+    assert runner._parent_actor(child) == (search.FixedPolicy(name="careful"), None)
+    runner.phase_selections[child.id] = search._SelectionOutcome(
+        selection=replace(selection, implementation_digest=record_digest(child)),
+        usage=search.ResourceUsage(),
+        failure_outcome=None,
+    )
+    calls = []
+
+    def missing_capture(
+        source: search.Source,
+        seed: int,
+        actor: search.FixedPolicy,
+        implementation: search.RewardImplementation | None,
+    ) -> SimpleNamespace:
+        calls.append((actor, implementation))
+        # Missing-only inputs exercise call binding without manufacturing any measured outcome.
+        return SimpleNamespace(metrics=None, outcome=None)
+
+    monkeypatch.setattr(runner, "_evaluation", missing_capture)
+    runner._candidate(child, "development")
+    assert set((p.name, i) for p, i in calls) == {("careful", None)}
+    runner.mode = "frozen_policy"
+    calls.clear()
+    runner._candidate(child, "development")
+    assert all(pair == (policy, parent) for pair in calls[2::3])
+    del runner.selections[parent.id]
+    calls.clear()
+    _, comparison = runner._candidate(child, "development")
+    assert len(calls) == 40
+    assert comparison.decision == "inconclusive"
+    assert all(c.missing for c in comparison.coordinates if c.reference == "parent")
+
+
+def test_reference_plan_preserves_exact_conditions_and_splits_into_bounded_batches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    protocol = search.finite_protocol(seed=7)
+    runner = search._Runner(protocol, "frozen_policy", "recursive")
+    batch = search.propose(runner.strategies[0], protocol, enabled=True)
+    runner.batch = batch
+    parents = (
+        (search.FixedPolicy(name="speed"), None),
+        (search.FixedPolicy(name="conditional"), None),
+        (
+            search.FixedPolicy(name="conditional"),
+            replace(
+                next(i for i in batch.implementations if i.operation == "conditional_check"),
+                parameters=search._settings("conditional_check")[0],
+            ),
+        ),
+    )
+    runner._parent_actor = lambda implementation: parents[
+        ("competence_weight", "component_mix", "conditional_check").index(implementation.operation)
+    ]
+    jobs = runner._reference_plan("development")
+    assert len(jobs) == 80
+    assert (
+        len(
+            {
+                (s.source_id, seed, p.name, record_digest(runner._condition(i)))
+                for s, seed, p, i in jobs
+            }
+        )
+        == 80
+    )
+    runner.reference_jobs = jobs
+    runner.part = "reference"
+    runner.lineage.extend((*batch.hypotheses, *batch.implementations))
+    calls = []
+
+    def declared_reference(
+        source: search.Source,
+        seed: int,
+        policy: search.FixedPolicy,
+        implementation: search.RewardImplementation | None,
+    ) -> None:
+        # Dispatch-envelope test only: no outcomes/captures or independent support invented.
+        calls.append(
+            (source.source_id, seed, policy.name, record_digest(runner._condition(implementation)))
+        )
+        usage = search.ResourceUsage(overhead_units=1)
+        runner._add(usage)
+        runner._members.append(
+            search.MemberAttempt(
+                id=search.content_digest(calls[-1]),
+                operation="reference_declaration",
+                source_id=source.source_id,
+                seed=seed,
+                scenario_digest=record_digest(runner._scenario(source, seed)),
+                policy=policy.name,
+                implementation_digest=None,
+                status="completed",
+                usage=usage,
+            )
+        )
+
+    monkeypatch.setattr(runner, "_evaluation", declared_reference)
+    run = runner.advance(max_dispatches=2, max_members=None)
+    assert tuple(len(b.members) for b in run.batches) == (64, 16)
+    assert len(calls) == len(set(calls)) == 80
+    assert not run.captures
+    assert run.state.budget.pending.rollouts == 0
+
+
+def test_unsupported_compilation_retains_complete_missing_roster_and_literal_cost() -> None:
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    runner = run.custody._runner
+    implementation = next(
+        i
+        for i in runner.batch.implementations
+        if i.operation == "component_mix" and i.parameters.component != "objective_fidelity"
+    )
+    upper = search.ResourceUsage(overhead_units=100, elapsed_seconds=120.0)
+    selection, selection_usage = runner._work(
+        "policy_selection",
+        "development",
+        upper,
+        lambda: runner._choose(implementation, "development"),
+    )
+    assert selection is None
+    failed = runner.batches[-1]
+    assert failed.status == "failed"
+    assert failed.kind == "policy_selection"
+    assert len(failed.members) == 1
+    member = failed.members[0]
+    assert member.operation == "compile"
+    assert member.status == "failed"
+    assert member.reason == "unsupported_finite_component"
+    assert member.usage == search.ResourceUsage(overhead_units=21)
+    assert member.implementation_digest == record_digest(implementation)
+    assert member.capture_digest is None
+    assert selection_usage.overhead_units == 22
+    runner.phase_selections[implementation.id] = search._SelectionOutcome(
+        selection=None, usage=selection_usage, failure_outcome="unsupported_backend"
+    )
+    result, assessment_usage = runner._work(
+        "implementation",
+        "development",
+        upper,
+        lambda: runner._candidate(implementation, "development"),
+    )
+    assert result == (None, None)
+    assert assessment_usage.overhead_units == 22
+    assert runner.batches[-1].status == "completed"
+    assert not runner.batches[-1].members
+    group = runner._group(implementation, None, search._sum((selection_usage, assessment_usage)))
+    assert group.comparison is None
+    assert len(group.members) == 20
+    assert {(m.source_id, m.seed) for m in group.members} == {
+        (source.source_id, seed)
+        for source in runner._sources("development")
+        for seed in runner.protocol.seeds
+    }
+    assert {m.outcome for m in group.members} == {"unsupported_backend"}
+    assert tuple(m.usage.overhead_units for m in group.members) == (3,) * 4 + (2,) * 16
+    assert all(m.comparison is None and not m.objective_changes for m in group.members)
+    assert sum(m.usage.rollouts + m.usage.tool_calls for m in group.members) == 0
+    assert runner.budget.charged.overhead_units == 63
+    assert runner.budget.charged.rollouts == runner.budget.charged.tool_calls == 0
+    assert not runner.captures
+
+
+def test_selection_verifier_failure_retains_category_roster_and_exact_feedback_cost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prior = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    original = search.finite.rescore_episode_with_usage
+
+    def rejected_after_audit(*args: Any, **kwargs: Any) -> NoReturn:
+        scored = original(*args, **kwargs)
+        assert scored is not None
+        raise search.finite.FiniteValidationError("selection_verifier_rejection", scored[1])
+
+    monkeypatch.setattr(search.finite, "rescore_episode_with_usage", rejected_after_audit)
+    failed = search.advance_search(prior.state, prior.custody, max_dispatches=1, enabled=True)
+    runner = failed.custody._runner
+    implementation = runner.batch.implementations[0]
+    selection_batch = failed.batches[-1]
+    assert selection_batch.status == "failed"
+    assert len(selection_batch.members) == 1
+    member = selection_batch.members[0]
+    assert member.status == "failed"
+    assert member.reason == "selection_verifier_rejection"
+    assert member.capture_digest == record_digest(failed.captures[0].episode)
+    assert len(failed.captures) == 1
+    # Isolate the next assessment for this implementation after its actual failed selection.
+    runner.part, runner.index = "evaluation", 1
+    assessed = runner.advance(max_dispatches=1, max_members=None)
+    group = runner.current_groups[-1]
+    assert {row.outcome for row in group.members} == {"verifier_failure"}, (
+        selection_batch.actual,
+        assessed.batches[-1].actual,
+        assessed.state.budget.charged,
+    )
+    assert len(group.members) == 20
+    assert {(row.source_id, row.seed) for row in group.members} == {
+        (source.source_id, seed)
+        for source in runner._sources("development")
+        for seed in runner.protocol.seeds
+    }
+    outcome = runner.phase_selections[implementation.id]
+    assert outcome.selection is None
+    assert outcome.failure_outcome == "verifier_failure"
+    assert outcome.usage == selection_batch.actual
+    assert group.comparison is None
+    assert all(row.comparison is None and not row.objective_changes for row in group.members)
+    assert assessed.batches[-2] == selection_batch
+    assert assessed.captures == failed.captures
+    assert assessed.state.budget.pending == search.ResourceUsage()
+    assert selection_batch.actual.rollouts == 2
+    assert selection_batch.actual.tool_calls == 8
+    assert selection_batch.actual.overhead_units == 19
+    assert assessed.batches[-1].actual.overhead_units == 22
+    assert sum(row.usage.rollouts for row in group.members) == 2
+    assert sum(row.usage.tool_calls for row in group.members) == 8
+    assert sum(row.usage.overhead_units for row in group.members) == 41
+    assert prior.state.budget.charged.overhead_units == 19
+    assert assessed.state.budget.charged.overhead_units == 60
+    object.__setattr__(outcome, "failure_outcome", "unsupported_backend")
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(assessed.state, assessed.custody, max_dispatches=0, enabled=True)
+
+
+@pytest.mark.parametrize(
+    "exhausted,arm", [("global", "parent"), ("meta", "parent"), ("meta", "child")]
+)
+def test_generation_rejects_accumulated_caps_before_owner_dispatch(
+    monkeypatch: pytest.MonkeyPatch, exhausted: str, arm: str
+) -> None:
+    protocol = search.finite_protocol(seed=7)
+    if exhausted == "global":
+        protocol = replace(protocol, budget=replace(protocol.budget, proposals=6))
+    runner = search._Runner(protocol, "frozen_policy", "recursive")
+    if exhausted == "meta":
+        runner.meta_caps = replace(runner.meta_caps, proposals=6)
+        runner.meta_budgets = {
+            arm: replace(budget, caps=runner.meta_caps)
+            for arm, budget in runner.meta_budgets.items()
+        }
+    runner.stage = "meta_" + arm
+    other = "child" if arm == "parent" else "parent"
+    prior = runner.advance(max_dispatches=1, max_members=None)
+    assert prior.state.budget.charged.proposals == 6
+    assert runner.meta_budgets[arm].charged.proposals == 6
+    original = search.propose
+    calls = []
+
+    def counted(
+        strategy: search.SearchStrategy, protocol: search.StudyProtocol, *, enabled: bool = False
+    ) -> search.ProposalBatch | None:
+        calls.append(strategy.id)
+        return original(strategy, protocol, enabled=enabled)
+
+    monkeypatch.setattr(search, "propose", counted)
+    # The next isolated generation has a fresh work identity, but no proposal capacity.
+    runner.batch, runner.cycle, runner.index = None, 1, 0
+    stopped = runner.advance(max_dispatches=1, max_members=None)
+    assert calls == []
+    assert stopped.state.stop_reason == "budget_exhausted"
+    assert stopped.state.budget == prior.state.budget
+    assert stopped.batches == prior.batches
+    assert runner.meta_budgets[arm].pending == search.ResourceUsage()
+    assert runner.meta_budgets[arm].charged.proposals == 6
+    assert runner.meta_budgets[other].charged == search.ResourceUsage()
+    assert runner.meta_budgets[other].pending == search.ResourceUsage()
+
+
+@pytest.mark.parametrize("stage", ["development", "meta_parent", "meta_child"])
+def test_generation_owner_runs_inside_reserved_timed_batch(
+    monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    clock = [0.0]
+    monkeypatch.setattr(search, "perf_counter", lambda: clock[0])
+    runner = search._Runner(search.finite_protocol(seed=7), "frozen_policy", "recursive")
+    runner.stage = stage
+    original = search.propose
+    batches = []
+
+    def timed(
+        strategy: search.SearchStrategy, protocol: search.StudyProtocol, *, enabled: bool = False
+    ) -> search.ProposalBatch | None:
+        assert runner.budget.pending.proposals == 6
+        assert runner.budget.pending.implementations == 12
+        assert runner.budget.pending.retries == 6
+        assert runner.budget.pending.overhead_units == 19
+        if stage.startswith("meta_"):
+            assert runner.meta_budgets[stage.removeprefix("meta_")].pending == runner.budget.pending
+        batch = original(strategy, protocol, enabled=enabled)
+        assert batch is not None
+        batches.append(batch)
+        clock[0] += 2.0
+        return batch
+
+    monkeypatch.setattr(search, "propose", timed)
+    run = runner.advance(max_dispatches=1, max_members=None)
+    assert runner.batch == batches[0]
+    assert run.state.stop_reason == "paused"
+    assert run.batches[0].status == "completed"
+    assert run.batches[0].actual.elapsed_seconds == 2.0
+    assert run.state.budget.charged.elapsed_seconds == 2.0
+    assert run.state.budget.charged.proposals == 6
+    assert run.state.budget.charged.implementations == 12
+    assert run.state.budget.charged.retries == 6
+    assert run.state.budget.charged.overhead_units == 19
+    assert run.state.budget.pending == search.ResourceUsage()
+    if stage.startswith("meta_"):
+        arm = stage.removeprefix("meta_")
+        other = "child" if arm == "parent" else "parent"
+        assert runner.meta_budgets[arm].charged == run.state.budget.charged
+        assert runner.meta_budgets[other].charged == search.ResourceUsage()
+
+
+@pytest.mark.parametrize("known", [False, True])
+@pytest.mark.parametrize("arm", ["parent", "child"])
+def test_post_dispatch_generation_failure_retains_actual_or_pending_work_without_replay(
+    monkeypatch: pytest.MonkeyPatch, known: bool, arm: str
+) -> None:
+    prior = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    runner = prior.custody._runner
+    original = search.propose
+    calls = []
+
+    def rejected_after_construction(
+        strategy: search.SearchStrategy, protocol: search.StudyProtocol, *, enabled: bool = False
+    ) -> NoReturn:
+        batch = original(strategy, protocol, enabled=enabled)
+        assert batch is not None
+        calls.append(batch)
+        if known:
+            raise search.finite.FiniteValidationError(
+                "known_rejection_after_actual_generation", batch.generation_overhead
+            )
+        raise RuntimeError("generation_result_and_usage_not_returned")
+
+    monkeypatch.setattr(search, "propose", rejected_after_construction)
+    runner.batch, runner.stage, runner.index = None, "meta_" + arm, 0
+    run = runner.advance(max_dispatches=1, max_members=None)
+    assert len(calls) == 1
+    assert len(run.batches) == 2
+    assert run.lineage == prior.lineage
+    assert not run.captures
+    assert runner.batch is None
+    batch = run.batches[-1]
+    assert batch.kind == "generation"
+    assert batch.status == ("failed" if known else "uncertain")
+    assert run.state.stop_reason == ("generation_failed" if known else "uncertain_pending")
+    assert batch.requested.proposals == 6
+    assert batch.requested.implementations == 12
+    assert batch.requested.retries == 6
+    assert batch.requested.overhead_units == 19
+    assert batch.actual.proposals == (6 if known else 0)
+    assert batch.actual.implementations == (12 if known else 0)
+    assert batch.actual.retries == (6 if known else 0)
+    assert batch.actual.overhead_units == (19 if known else 1)
+    assert run.state.budget.charged.proposals == (12 if known else 6)
+    assert run.state.budget.charged.implementations == (24 if known else 12)
+    assert run.state.budget.charged.retries == (12 if known else 6)
+    assert run.state.budget.charged.overhead_units == (38 if known else 19)
+    assert run.state.budget.pending.proposals == (0 if known else 6)
+    assert run.state.budget.pending.overhead_units == (0 if known else 19)
+    budget = runner.meta_budgets[arm]
+    assert budget.charged.proposals == (6 if known else 0)
+    assert budget.charged.overhead_units == (19 if known else 0)
+    assert budget.pending.proposals == (0 if known else 6)
+    assert budget.pending.overhead_units == (0 if known else 19)
+    other = "child" if arm == "parent" else "parent"
+    assert runner.meta_budgets[other].charged == search.ResourceUsage()
+    assert runner.meta_budgets[other].pending == search.ResourceUsage()
+    again = search.advance_search(run.state, run.custody, enabled=True)
+    assert len(calls) == 1
+    assert again.state.budget == run.state.budget
+    assert again.batches == run.batches

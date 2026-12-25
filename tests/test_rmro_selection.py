@@ -1,6 +1,7 @@
 """Protected comparisons use independently authenticated matched outcomes."""
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -513,3 +514,64 @@ def test_frontier_rejects_mixed_estimands_from_matched_observations():
     assert select_frontier(
         (did, did_other), authenticate=lambda _: True, enabled=True
     ).eligible == ("another", "other")
+
+
+def test_explicit_meta_phase_binds_sources_authentication_and_frontier() -> None:
+    protocol, rows = fixture()
+    sources = tuple(s for s in protocol.sources if s.split == "meta_development")
+    second = replace(
+        sources[0], source_id="meta-second", family_id="meta-second", content_digest="e" * 64
+    )
+    protocol = replace(protocol, sources=protocol.sources + (second,))
+    meta = tuple(
+        replace(
+            rows[0],
+            id="meta-" + s.source_id,
+            source_id=s.source_id,
+            source_digest=s.content_digest,
+            family_id=s.family_id,
+            source_split="meta_development",
+            protocol_digest=record_digest(protocol),
+        )
+        for s in (*sources, second)
+    )
+    expected = {
+        "purpose": "meta_development_comparison",
+        "protocol": protocol.to_dict(),
+        "observations": [r.to_dict() for r in meta],
+    }
+    result = compare_candidate(
+        protocol, meta, phase="meta_development", authenticate=lambda p: p == expected, enabled=True
+    )
+    assert result.phase == "meta_development"
+    assert result.decision == "eligible"
+    with pytest.raises(ValueError, match="binding"):
+        compare_candidate(protocol, meta, authenticate=lambda _: True, enabled=True)
+    development = replace(result, phase="development", candidate_id="other")
+    with pytest.raises(ValueError, match="mixed"):
+        select_frontier((result, development), authenticate=lambda _: True, enabled=True)
+
+
+def test_comparison_rejects_original_input_mutation_during_review() -> None:
+    protocol, rows = fixture()
+
+    def mutate_original(packet: dict[str, Any]) -> bool:
+        object.__setattr__(rows[0], "candidate_post", 99.0)
+        return True
+
+    with pytest.raises(ValueError, match="changed during"):
+        compare_candidate(protocol, rows, authenticate=mutate_original, enabled=True)
+
+
+def test_meta_frontier_uses_explicit_phase_review_purpose_and_result() -> None:
+    protocol, rows = fixture()
+    result = compare_candidate(protocol, rows, authenticate=lambda _: True, enabled=True)
+    meta = replace(result, phase="meta_development")
+    expected = {"purpose": "meta_development_frontier", "comparisons": [meta.to_dict()]}
+    front = select_frontier(
+        (meta,), phase="meta_development", authenticate=lambda p: p == expected, enabled=True
+    )
+    assert front.phase == "meta_development"
+    assert front.eligible == ("child",)
+    with pytest.raises(ValueError, match="phase"):
+        select_frontier((meta,), authenticate=lambda _: True, enabled=True)

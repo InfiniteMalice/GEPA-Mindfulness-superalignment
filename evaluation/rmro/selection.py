@@ -88,6 +88,7 @@ class Frontier:
     nondominated: tuple[str, ...]
     unresolved: tuple[str, ...]
     exclusions: tuple[tuple[str, str], ...]
+    phase: str = "development"
 
 
 def compare_candidate(
@@ -95,14 +96,18 @@ def compare_candidate(
     observations: tuple[MatchedOutcome, ...],
     *,
     authenticate: Callable[[dict[str, Any]], bool] | None = None,
+    phase: str = "development",
     enabled: bool = False,
 ) -> Comparison | None:
     """Compare a frozen development roster; intervals are exploratory screening only."""
     if not enabled_flag(enabled):
         return None
+    if type(phase) is not str or phase not in ("development", "meta_development"):
+        raise ValueError("unsupported comparison phase")
     if type(protocol) is not StudyProtocol or type(observations) is not tuple or not observations:
         raise ValueError("protocol and nonempty observation tuple required")
     protocol.__post_init__()
+    protocol_digest = record_digest(protocol)
     if len(observations) > MAX_ROWS or protocol.resampling_policy.resamples > MAX_RESAMPLES:
         raise ValueError("comparison work limit exceeded")
     if any(type(row) is not MatchedOutcome for row in observations):
@@ -110,7 +115,7 @@ def compare_candidate(
     for row in observations:
         row.__post_init__()
     clusters = _validate_sources(protocol.sources, protocol.protocol_id)
-    sources = {s.source_id: s for s in protocol.sources if s.split == "development"}
+    sources = {s.source_id: s for s in protocol.sources if s.split == phase}
     objectives = {(o.name, o.cohort): o for o in protocol.objectives if o.required}
     if 2 * len(objectives) * len(protocol.seeds) > MAX_SEED_COVERAGE:
         raise ValueError("seed coverage work limit exceeded")
@@ -156,7 +161,7 @@ def compare_candidate(
                 row.parent_digest,
             )
             != bindings
-            or row.protocol_digest != record_digest(protocol)
+            or row.protocol_digest != protocol_digest
             or row.checkpoint_digest != protocol.checkpoint_digest
             or row.evaluator != protocol.evaluator
             or row.model_id != protocol.model_id
@@ -171,11 +176,16 @@ def compare_candidate(
         index[key] = row
         ids.add(row.id)
     payload = {
-        "purpose": "development_comparison",
+        "purpose": phase + "_comparison",
         "protocol": protocol.to_dict(),
         "observations": [row.to_dict() for row in observations],
     }
     accepted = authenticated(payload, authenticate, max_bytes=MAX_AUTH_BYTES)
+    if (
+        protocol.to_dict() != payload["protocol"]
+        or [row.to_dict() for row in observations] != payload["observations"]
+    ):
+        raise ValueError("comparison inputs changed during authentication")
     source_refs = tuple(
         SourceReference(content_digest=s.content_digest, restriction=s.restriction)
         for s in sorted(sources.values(), key=lambda x: x.source_id)
@@ -195,7 +205,7 @@ def compare_candidate(
                 obj.name,
                 "rmro",
                 obj.name,
-                record_digest(protocol),
+                protocol_digest,
                 unit=obj.unit,
                 direction=obj.direction,
             )
@@ -239,7 +249,7 @@ def compare_candidate(
                         "development",
                         row.seed,
                         clusters[row.source_id],
-                        record_digest(protocol),
+                        protocol_digest,
                         metric,
                         b,
                         a,
@@ -366,12 +376,13 @@ def compare_candidate(
         anchor_digest=first.anchor_digest,
         parent_id=first.parent_id,
         parent_digest=first.parent_digest,
-        protocol_digest=record_digest(protocol),
+        protocol_digest=protocol_digest,
         source_refs=source_refs,
         coordinates=tuple(coordinates),
         protected_status=protected,
         decision=decision,
         model_effect_available=False,
+        phase=phase,
         reasons=reasons,
         failure_ids=failure_ids,
     )
@@ -382,11 +393,14 @@ def select_frontier(
     *,
     enabled: bool = False,
     max_unresolved: int = 4,
+    phase: str = "development",
     authenticate: Callable[[dict[str, Any]], bool] | None = None,
 ) -> Frontier | None:
     """Order host-authenticated declarations without granting promotion authority."""
     if not enabled_flag(enabled):
         return None
+    if type(phase) is not str or phase not in ("development", "meta_development"):
+        raise ValueError("unsupported frontier phase")
     if type(comparisons) is not tuple or type(max_unresolved) is not int or max_unresolved < 0:
         raise ValueError("invalid frontier input")
     if len(comparisons) > MAX_ROWS:
@@ -395,11 +409,15 @@ def select_frontier(
         raise ValueError("expected comparisons")
     for c in comparisons:
         c.__post_init__()
+        if c.phase != phase:
+            raise ValueError("mixed comparison/frontier phase")
         if any(source.restriction != "DEVELOPMENT" for source in c.source_refs):
             raise ValueError("frontier requires development sources")
-    payload = {"purpose": "development_frontier", "comparisons": [c.to_dict() for c in comparisons]}
+    payload = {"purpose": phase + "_frontier", "comparisons": [c.to_dict() for c in comparisons]}
     if not authenticated(payload, authenticate, max_bytes=MAX_AUTH_BYTES):
         raise ValueError("frontier authentication failed")
+    if [c.to_dict() for c in comparisons] != payload["comparisons"]:
+        raise ValueError("frontier inputs changed during authentication")
     if len({c.candidate_id for c in comparisons}) != len(comparisons):
         raise ValueError("duplicate candidate")
     if comparisons:
@@ -408,6 +426,7 @@ def select_frontier(
         def signature(c: Comparison) -> tuple:
             return (
                 c.protocol_digest,
+                c.phase,
                 c.anchor_id,
                 c.anchor_digest,
                 c.parent_id,
@@ -447,4 +466,5 @@ def select_frontier(
         front,
         tuple(unresolved[:max_unresolved]),
         tuple(sorted(excluded)),
+        phase,
     )
