@@ -414,6 +414,109 @@ def test_summary_rejects_restored_outcomes_that_disagree_with_captures(
     assert rejected.value.usage.branches == 0
 
 
+@pytest.mark.parametrize("attempt_index", [0, 1])
+def test_summary_rejects_reduced_retained_audit_usage_after_charging_new_work(
+    attempt_index: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    req = request(variant="clean", actions=("format",))
+    protocol = freeze_request(req)
+    run = execute(req)
+    original_usage = run.result.usage
+    data = run.to_dict()
+    changed = data["result"]["attempts"][attempt_index]
+    changed["audit_usage"] = ResourceUsage().to_dict()
+    changed["usage"] = changed["execution_usage"]
+    data["result"]["usage"] = _sum(
+        tuple(ResourceUsage.from_dict(a["usage"]) for a in data["result"]["attempts"])
+    ).to_dict()
+    restored = r.ReplayRun.from_dict(data)
+    assert restored.episodes == run.episodes
+    assert tuple(a.outcome for a in restored.result.attempts) == tuple(
+        a.outcome for a in run.result.attempts
+    )
+    assert restored.result.attempts[attempt_index].audit_usage == ResourceUsage()
+    assert restored.result.usage.overhead_units < original_usage.overhead_units
+    audits: list[ResourceUsage] = []
+    owner = f._score_continuation_with_usage
+
+    def measured(
+        scenario: f.FiniteScenario, original: f.Episode, episode: f.Episode
+    ) -> tuple[f.EpisodeOutcome, ResourceUsage]:
+        outcome, usage = owner(scenario, original, episode)
+        audits.append(usage)
+        return outcome, usage
+
+    monkeypatch.setattr(f, "_score_continuation_with_usage", measured)
+    budget = new_budget(default_protocol(), enabled=True)
+    assert budget is not None
+    budget = replace(
+        budget, caps=ResourceBudget(overhead_units=1000, tool_calls=1000, rollouts=1000)
+    )
+    upper = r.replay_verification_upper_bound(protocol, enabled=True)
+    assert upper is not None
+    budget = reserve(budget, "retained-cost-verification", upper, enabled=True)
+    assert budget is not None
+    with pytest.raises(r.ReplayVerificationError, match="audit usage") as rejected:
+        r.summarize_replay(protocol, (restored,), requests=(req,), enabled=True)
+    assert len(audits) == attempt_index + 1
+    assert rejected.value.usage == _sum(tuple(audits))
+    assert rejected.value.usage.rollouts == 2 * (attempt_index + 1)
+    assert rejected.value.usage.tool_calls > 0
+    assert rejected.value.usage.branches == 0
+    assert rejected.value.usage != original_usage
+    budget = settle(
+        budget,
+        "retained-cost-verification",
+        rejected.value.usage,
+        status="failed",
+        enabled=True,
+    )
+    assert budget is not None and budget.charged == rejected.value.usage
+    assert run.result.usage == original_usage
+
+
+@pytest.mark.parametrize("bound", [6, 12])
+@pytest.mark.parametrize("with_budget", [False, True])
+def test_valid_retained_audit_usage_preserves_prior_and_new_work(
+    bound: int, with_budget: bool
+) -> None:
+    req = frozen_step_bound_request(bound)
+    protocol = freeze_request(req)
+    budget = new_budget(default_protocol(), enabled=True) if with_budget else None
+    if budget is not None:
+        budget = replace(
+            budget,
+            caps=ResourceBudget(overhead_units=1000, tool_calls=1000, rollouts=1000, branches=1000),
+        )
+    run = execute(req, budget=budget)
+    assert run.result.attempts[1].status == ("partial" if bound == 6 else "observed")
+    restored = r.ReplayRun.from_dict(run.to_dict())
+    if with_budget:
+        budget = run.budget_state
+        assert budget is not None and budget.charged == run.result.usage
+        upper = r.replay_verification_upper_bound(protocol, enabled=True)
+        assert upper is not None
+        budget = reserve(budget, "summary-retained-costs", upper, enabled=True)
+        assert budget is not None
+    summary = r.summarize_replay(protocol, (restored,), requests=(req,), enabled=True)
+    assert summary is not None
+    assert summary.verification_usage.rollouts == 4
+    assert summary.verification_usage.branches == 0
+    assert summary.usage == _sum((run.result.usage, summary.verification_usage))
+    if with_budget:
+        assert budget is not None
+        budget = settle(
+            budget,
+            "summary-retained-costs",
+            summary.verification_usage,
+            status="completed",
+            enabled=True,
+        )
+        assert budget is not None and budget.charged == summary.usage
+    else:
+        assert run.budget_state is None
+
+
 def test_summary_requires_complete_frozen_requests_after_enablement(
     format_distribution: ReplayDistribution,
 ) -> None:

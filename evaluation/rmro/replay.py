@@ -403,6 +403,8 @@ def _verify_outcomes(
                 request.scenario, request.original, episode
             )
             usage = _sum((usage, actual))
+            if attempt.audit_usage != _sum((_audit(request.original), actual)):
+                raise ValueError("retained audit usage differs from reconstructed work")
             if audited != attempt.outcome:
                 raise ValueError("replay outcome differs from the canonical audit")
     except finite.FiniteValidationError as error:
@@ -615,6 +617,8 @@ def summarize_replay(
     Enabled calls require complete frozen source requests and recompute every outcome.
     Captures count terminal attempted decisions and must respect frozen max_steps;
     step-limit captures must exhaust that bound, while completion can occur earlier.
+    Outcome-bearing attempts must retain the audit cost reproduced by verification.
+    Retained charges are checked rather than added to newly performed audit usage.
     Reserve replay_verification_upper_bound first. Settle only verification_usage or
     ReplayVerificationError.usage as new work; total usage also includes prior runs.
     """
