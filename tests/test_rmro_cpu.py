@@ -18,6 +18,8 @@ from types import ModuleType, SimpleNamespace
 from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 import pytest
+
+pytest.importorskip("torch")
 import torch
 
 from evaluation.improvement_records import record_digest

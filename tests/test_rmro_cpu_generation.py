@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
+
+pytest.importorskip("torch")
 import torch
 
 from evaluation.rmro import artifact_store as store

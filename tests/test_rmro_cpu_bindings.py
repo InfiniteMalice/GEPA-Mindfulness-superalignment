@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
+
+pytest.importorskip("torch")
 import torch
 
 from evaluation.causal_records import content_digest
