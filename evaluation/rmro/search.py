@@ -514,6 +514,16 @@ class _Runner:
         )
 
     def _validate_retained(self, state: SearchState) -> None:
+        lineage_keys = {(type(record).__name__, record.id) for record in self.lineage}
+        if len(self.lineage) != len(self.lineage_snapshots) or lineage_keys != set(
+            self.lineage_snapshots
+        ):
+            raise ValueError("retained ancestry roster custody changed")
+        capture_ids = {capture.id for capture in self.captures}
+        if len(self.captures) != len(self.capture_snapshots) or capture_ids != set(
+            self.capture_snapshots
+        ):
+            raise ValueError("retained execution roster custody changed")
         validate_lineage(tuple(self.lineage))
         if self.report_snapshot != self._report_binding():
             raise ValueError("retained report custody changed")
@@ -1896,6 +1906,8 @@ class _Runner:
                                 )
                             ),
                         )
+                        if self.stage == "meta_parent" and not isinstance(result, PolicySelection):
+                            self.selections.pop(implementation.id, None)
                         self.index += 1
                     elif self.part == "selection":
                         self.reference_jobs = self._reference_plan(phase)

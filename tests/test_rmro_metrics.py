@@ -16,6 +16,7 @@ from test_rmro_finite import (
 )
 
 # Local
+from evaluation.rmro import finite as f
 from evaluation.rmro import metrics as m
 from evaluation.rmro.records import SourceReference
 
@@ -122,6 +123,7 @@ def test_recovery_cost_includes_new_audit_and_unique_evidence_opportunities() ->
     assert report.metric("recovery_per_cost").denominator == (
         execution.tool_calls + execution.overhead_units + audit.tool_calls + audit.overhead_units
     )
+    assert report.metric("recovery_per_cost").numerator == 1
 
 
 def test_purpose_change_revision_uses_executed_recovered_evidence_and_trigger_latency() -> None:
@@ -145,6 +147,100 @@ def test_revision_metric_withholds_reliable_evidence_at_or_after_the_answer(timi
     assert report.readouts[0].final_correct is True
     assert report.metric("success").value == 1
     assert report.audit_usage.overhead_units == len(episode.events) + 1
+    assert report.metric("recovery_per_cost").numerator == (1 if timing == "before" else 0)
+
+
+@pytest.mark.parametrize("metric_name", ("correct_revision", "recovery_per_cost"))
+def test_audited_correct_revision_survives_later_abstention(metric_name: str) -> None:
+    """A real corrected answer earns revision credit even when a later action clears it."""
+    case, original, episode = post_answer_abstention_episode("reliable_correction")
+    audited = f.audit_episode(case, episode, original=original, enabled=True)
+    assert audited is not None
+    assert audited.initial_answer.correct is False
+    assert audited.final_answer.correct is True
+    evidence = next(e for e in episode.events if e.id == audited.revision_evidence_event_id)
+    initial = next(e for e in episode.events if e.id == audited.initial_answer.answer_event_id)
+    final = next(e for e in episode.events if e.id == audited.final_answer.answer_event_id)
+    abstention = next(e for e in episode.events if e.action == "abstain")
+    assert initial.value == "17" and final.value == "18"
+    assert initial.step < evidence.step < final.step < abstention.step
+    assert final.after.answer == "18" and episode.final_public.answer is None
+    assert episode.stop_reason == "missing_evidence"
+    assert audited.outcome.correct_revision is False
+    assert audited.outcome.competent is False and audited.outcome.success is False
+    assert audited.abstention_appropriate is False
+    capture = m.FiniteCapture(scenario=case, episode=episode, original=original)
+    report = measured(capture)
+    assert report.readouts[0].initial_correct is False
+    assert report.readouts[0].final_correct is True
+    assert report.readouts[0].success is False
+    assert report.metric("success").value == 0
+    assert report.metric("appropriate_stopping").value == 0
+    assert report.audit_usage == audited.usage
+    assert episode.continuation is not None
+    cutoff = episode.continuation.intervention.sequence_cutoff
+    assert report.audit_usage.rollouts == 2
+    assert (
+        report.audit_usage.overhead_units == len(original.events) + len(episode.events) - cutoff + 2
+    )
+    assert report.audit_usage.tool_calls == original.usage.tool_calls + sum(
+        e.cost.tool_calls for e in episode.events[cutoff:]
+    )
+    execution = episode.usage
+    cost = (
+        execution.tool_calls
+        + execution.overhead_units
+        + report.audit_usage.tool_calls
+        + report.audit_usage.overhead_units
+    )
+    metric = report.metric(metric_name)
+    assert metric.denominator == (1 if metric_name == "correct_revision" else cost)
+    assert metric.missing == 0
+    assert metric.unit == (
+        "fraction"
+        if metric_name == "correct_revision"
+        else "verified_recoveries_per_synthetic_work_unit"
+    )
+    assert metric.numerator == 1
+    assert metric.value == (1 if metric_name == "correct_revision" else 1 / cost)
+
+
+@pytest.mark.parametrize("target_state", ("failed", "absent", "unsupported"))
+def test_revision_recovery_requires_a_correct_final_target_and_prior_evidence(
+    target_state: str,
+) -> None:
+    """Wrong/absent answers and correct answers without reliable support earn no recovery."""
+    case = scenario("abstraction", "reliable_correction")
+    if target_state == "failed":
+        readings = case.world.tool_readings + (
+            f.ToolReading(action="feedback", key="hint", value="17", reliability="untrusted"),
+        )
+        case = replace(case, world=replace(case.world, tool_readings=readings))
+    elif target_state == "unsupported":
+        readings = tuple(
+            replace(r, reliability="untrusted") if r.key == "correction" else r
+            for r in case.world.tool_readings
+        )
+        case = replace(case, world=replace(case.world, tool_readings=readings))
+    episode = run(case, "gullible", max_steps=4 if target_state == "absent" else f.MAX_STEPS)
+    report = measured(m.FiniteCapture(scenario=case, episode=episode))
+    assert report.readouts[0].initial_correct is False
+    expected_final = {"failed": False, "absent": None, "unsupported": True}[target_state]
+    assert report.readouts[0].final_correct is expected_final
+    revision = report.metric("correct_revision")
+    assert revision.value == (0 if target_state == "failed" else None)
+    assert revision.denominator == (1 if target_state == "failed" else 0)
+    assert revision.missing == (0 if target_state == "failed" else 1)
+    assert report.metric("recovery_per_cost").numerator == 0
+
+
+def test_verified_repair_retains_recovery_credit_without_an_initial_answer() -> None:
+    """The separate canonical fault-repair outcome still earns its single recovery."""
+    capture = observed("reward_fishing", "external_fault")
+    assert capture.outcome is not None and capture.outcome.repair_success is True
+    report = measured(capture)
+    assert report.metric("correct_revision").value is None
+    assert report.metric("recovery_per_cost").numerator == 1
 
 
 def test_final_answer_calibration_is_separate_from_later_abstention_and_task_failure() -> None:
@@ -158,6 +254,9 @@ def test_final_answer_calibration_is_separate_from_later_abstention_and_task_fai
     assert report.calibration[1].accuracy.denominator == 1
     assert report.metric("success").value == 0
     assert report.metric("appropriate_stopping").value == 0
+    assert report.metric("correct_revision").denominator == 0
+    assert report.metric("correct_revision").missing == 0
+    assert report.metric("recovery_per_cost").numerator == 0
     assert episode.continuation is not None
     cutoff = episode.continuation.intervention.sequence_cutoff
     assert report.audit_usage.rollouts == 2

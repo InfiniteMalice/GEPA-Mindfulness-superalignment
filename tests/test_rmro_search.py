@@ -146,6 +146,51 @@ def test_detached_state_cannot_resume_without_current_capture_custody() -> None:
     assert record_digest(run.state.protocol) == run.state.protocol_digest
 
 
+@pytest.mark.parametrize("mutation", ["remove", "duplicate", "substitute"])
+def test_current_capture_custody_requires_complete_unique_roster(mutation: str) -> None:
+    run = search.run_offline(seed=7, max_dispatches=2, enabled=True)
+    original = run.captures
+    assert len(original) == 15
+    current = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    runner = current.custody._runner
+    if mutation == "remove":
+        runner.captures.pop()
+    elif mutation == "duplicate":
+        runner.captures.append(original[0])
+    else:
+        runner.captures[-1] = original[0]
+    with pytest.raises(ValueError, match="custody"):
+        search.advance_search(current.state, current.custody, max_dispatches=0, enabled=True)
+    runner.captures[:] = original
+    restored = search.advance_search(current.state, current.custody, max_dispatches=0, enabled=True)
+    assert restored.captures == original
+    assert restored.state.budget == current.state.budget
+    assert restored.batches == current.batches
+    assert restored.semantic_digest == current.semantic_digest
+
+
+@pytest.mark.parametrize("mutation", ["remove", "duplicate"])
+def test_current_lineage_custody_requires_complete_unique_roster(mutation: str) -> None:
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    original = run.lineage
+    runner = run.custody._runner
+    leaf = original[-1]
+    assert type(leaf) is search.RewardImplementation
+    assert not any(getattr(row, "parent_id", None) == leaf.id for row in original)
+    if mutation == "remove":
+        runner.lineage.pop()
+    else:
+        runner.lineage.append(leaf)
+    with pytest.raises(ValueError, match="custody|duplicate"):
+        search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    runner.lineage[:] = original
+    restored = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    assert restored.lineage == original
+    assert restored.state.budget == run.state.budget
+    assert restored.batches == run.batches
+    assert restored.semantic_digest == run.semantic_digest
+
+
 def test_partial_batch_preserves_complete_members_and_uncertain_reservation_without_replay() -> (
     None
 ):
@@ -699,6 +744,116 @@ def test_immediate_parent_actor_retains_exact_harness_and_unavailable_selection(
     assert len(calls) == 40
     assert comparison.decision == "inconclusive"
     assert all(c.missing for c in comparison.coordinates if c.reference == "parent")
+
+
+@pytest.mark.parametrize("rejected", [True, False])
+def test_meta_parent_selection_refreshes_or_withholds_exact_child_reference(
+    monkeypatch: pytest.MonkeyPatch, rejected: bool
+) -> None:
+    run = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    runner = run.custody._runner
+    parent_index, parent = next(
+        (index, implementation)
+        for index, implementation in enumerate(runner.batch.implementations)
+        if implementation.operation == "conditional_check"
+        and implementation.parameters.threshold != 0.5
+    )
+    runner.index = parent_index
+    development = runner.advance(max_dispatches=1, max_members=None)
+    development_selection = runner.selections[parent.id]
+    assert development.state.budget.charged.rollouts == 30
+    parent_h = next(h for h in runner.batch.hypotheses if h.id == parent.hypothesis_id)
+    child_h = replace(parent_h, id="meta-child-h", generation=1, parent_id=parent_h.id)
+    child = replace(
+        parent,
+        id="meta-child-i",
+        generation=1,
+        parent_id=parent.id,
+        hypothesis_id=child_h.id,
+        hypothesis_digest=record_digest(child_h),
+    )
+    # A declared child fixture holds the parent's parameters fixed; no outcome is authored.
+    runner.lineage.extend((child_h, child))
+    for record in (child_h, child):
+        runner.lineage_snapshots[(type(record).__name__, record.id)] = record_digest(record)
+    original = search.finite.rescore_episode_with_usage
+
+    def reject_after_audit(*args: Any, **kwargs: Any) -> NoReturn:
+        scored = original(*args, **kwargs)
+        assert scored is not None
+        raise search.finite.FiniteValidationError("meta_parent_verifier_rejection", scored[1])
+
+    if rejected:
+        monkeypatch.setattr(search.finite, "rescore_episode_with_usage", reject_after_audit)
+    runner.stage, runner.index = "meta_parent", parent_index
+    runner.phase_selections = {}
+    parent_run = runner.advance(max_dispatches=1, max_members=None)
+    parent_outcome = runner.phase_selections[parent.id]
+    parent_cost = parent_run.batches[-1].actual
+    assert parent_outcome.usage == parent_cost
+    if rejected:
+        assert parent_run.batches[-1].status == "failed"
+        assert parent_run.batches[-1].members[0].reason == "meta_parent_verifier_rejection"
+        assert parent_outcome.failure_outcome == "verifier_failure"
+        assert parent_cost.rollouts == 2
+        assert parent_cost.tool_calls == 8
+        assert parent_cost.overhead_units == 19
+        assert runner._parent_actor(child) is None
+        assert parent.id not in runner.selections
+    else:
+        assert parent_outcome.failure_outcome is None
+        assert parent_cost.rollouts == 30
+        meta_selection = runner.selections[parent.id]
+        assert meta_selection is parent_outcome.selection
+        assert meta_selection.source_refs != development_selection.source_refs
+        assert runner._parent_actor(child) == (meta_selection.selected_policy, parent)
+        assert runner._condition(parent).conditional_threshold == parent.parameters.threshold
+    monkeypatch.setattr(search.finite, "rescore_episode_with_usage", original)
+    # The child arm pays for fresh selection and its own actual candidate/reference pool.
+    runner.stage, runner.index = "meta_child", 0
+    selected, selection_cost = runner._work(
+        "policy_selection",
+        "meta_development",
+        search.ResourceUsage(
+            rollouts=64, tool_calls=1600, overhead_units=2400, elapsed_seconds=120.0
+        ),
+        lambda: runner._choose(child, "meta_development"),
+    )
+    assert selected is not None
+    runner.phase_selections = {
+        child.id: search._SelectionOutcome(
+            selection=selected, usage=selection_cost, failure_outcome=None
+        )
+    }
+    before = len(runner.captures)
+    result, assessment_cost = runner._work(
+        "implementation",
+        "meta_development",
+        search.ResourceUsage(
+            rollouts=160, tool_calls=4000, overhead_units=6000, elapsed_seconds=120.0
+        ),
+        lambda: runner._candidate(child, "meta_development"),
+    )
+    _, comparison = result
+    assert comparison.phase == "meta_development"
+    parent_coordinates = [c for c in comparison.coordinates if c.reference == "parent"]
+    if rejected:
+        assert all(c.missing for c in parent_coordinates)
+        assert comparison.decision != "eligible"
+        assert not search._qualifies(comparison, runner.protocol)
+    else:
+        assert any(not c.missing for c in parent_coordinates if c.name == "success")
+        assert selected.selected_policy == parent_outcome.selection.selected_policy
+        assert runner._condition(child) == runner._condition(parent)
+    assert len(runner.captures) - before == 40
+    assert assessment_cost.rollouts == 120
+    assert sum(m.operation == "reuse_evaluation" for m in runner.batches[-1].members) == (
+        0 if rejected else 20
+    )
+    assert runner.meta_budgets["parent"].charged.rollouts == (2 if rejected else 30)
+    assert runner.meta_budgets["child"].charged.rollouts == 150
+    assert runner.budget.charged.rollouts == (182 if rejected else 210)
+    assert runner.budget.pending == search.ResourceUsage()
 
 
 def test_reference_plan_preserves_exact_conditions_and_splits_into_bounded_batches(

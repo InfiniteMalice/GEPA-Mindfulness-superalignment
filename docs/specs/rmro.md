@@ -159,9 +159,9 @@ schema additions. The fixture example above is checked by the Task 1d documentat
 ## Current in-memory finite search API
 
 `evaluation.rmro.search` executes scripted finite policies only. `finite_protocol(seed=7)`
-freezes30 sources: five executable family types, two declared independent source families per
-split, disjoint development/meta-development/confirmation splits, and seeds7/8. Each split has20
-source/seed opportunities. All31 required objective/cohort coordinates remain frozen, yielding252
+freezes 30 sources: five executable family types, two declared independent source families per
+split, disjoint development/meta-development/confirmation splits, and seeds 7/8. Each split has 20
+source/seed opportunities. All 31 required objective/cohort coordinates remain frozen, yielding 252
 matched rows per candidate; unavailable support withholds eligibility. These authored families do
 not establish empirical population independence, model learning, transfer or recursive improvement.
 `default_protocol()` remains the small declaration fixture.
@@ -219,8 +219,8 @@ constructors; `uniform_control(protocol, enabled=True)` exposes fixed equal allo
 and `MemberAttempt` declarations, complete finite scenarios/episodes, metrics, generation records,
 lineage, frozen replay requests/results, abstraction inputs/results, meta assessment and separate
 confirmation results. It is not one enlarged RMRO/authentication envelope. Each member retains the
-existing1MiB/32768-node limit. At most160 work batches and4096 actual finite captures are retained;
-each work batch has at most64 member declarations. `semantic_digest` binds execution/decision
+existing 1 MiB/32768-node limit. At most 160 work batches and 4096 actual finite captures are retained;
+each work batch has at most 64 member declarations. `semantic_digest` binds execution/decision
 semantics: actual capture identities, statuses, decisions, exposure and operation counts, while
 omitting variable elapsed/dollar/memory telemetry. It is not a checksum of every derived report
 field. Complete derived reports retain separate raw integrity/custody checks.
@@ -230,7 +230,7 @@ the incomplete batch uncertain; its full reservation remains counted. Advancing 
 terminal state does not replay its effects or settle it again. Stop reasons are `paused`,
 `complete`, `budget_exhausted`, `wall_clock_exhausted`, `uncertain_pending`, `generation_failed`,
 `confirmation_already_exposed` and `invalid_authority`. The runner bounds each finite execution
-at24 decisions, checks real wall time between members and at settlement, and separately checks
+at 24 decisions, checks real wall time between members and at settlement, and separately checks
 whole-run wall time. The finite owner does not interrupt an individual Python call mid-decision.
 
 Continuation requires the identical latest state object and its current `SearchCustody`. The
@@ -250,19 +250,19 @@ zero discoveries/unknown frontier gain.
 
 ### Grouped feedback and phase compatibility
 
-The legacy `update_strategy` keeps its64-row and256-history-entry bounds.
+The legacy `update_strategy` keeps its 64-row and 256-history-entry bounds.
 `strategy.EvidenceGroup(id, implementation_digest, comparison, members)` shares one comparison
-among at most64 compact `DevelopmentEvidence` members (`comparison=None`, empty coordinates).
+among at most 64 compact `DevelopmentEvidence` members (`comparison=None`, empty coordinates).
 `update_strategy_grouped(strategy, groups, protocol, *, authenticate=None, enabled=False)`
-requires the complete proposal roster, at most24 implementation groups, and exactly every frozen
+requires the complete proposal roster, at most 24 implementation groups, and exactly every frozen
 development source/seed in each group, including failed/missing attempts and their costs. Group
-identities consume the existing256 history entries. Shared owner qualification/allocation logic
+identities consume the existing 256 history entries. Shared owner qualification/allocation logic
 counts a complete supported implementation once. Cumulative costs, duplicate member IDs and
 cross-callback mutation are checked across the whole batch. Every flat or grouped member requires
 positive `usage.overhead_units`; a positive group total cannot cover a zero-overhead member.
 
 Current host review authenticates each complete `strategy_feedback_group` packet and the final
-exact `strategy_grouped_update` roster under the existing2MiB envelope. Complete raw and semantic
+exact `strategy_grouped_update` roster under the existing 2 MiB envelope. Complete raw and semantic
 group history retains member multiplicity. These declarations grant no custody or eligibility.
 `compare_candidate(..., phase="meta_development")` selects only the fresh meta source split and
 uses purpose `meta_development_comparison`; the default remains `development`. `Comparison.phase`
@@ -278,7 +278,7 @@ Direct constructors retain compatible defaults for `Comparison.phase`; strict se
 `Comparison` and `AbstractionRun` records require their new fields and must be regenerated.
 
 Behavioral, boundary, custody and accounting checks are in `tests/test_rmro_search.py` and the
-adjacent strategy, selection, finite and abstraction tests. The Task3a report records exact
+adjacent strategy, selection, finite and abstraction tests. The Task 3a report records exact
 verification commands, measured run cost, current readout gaps and independent-review limits.
 
 ## Existing owners and gaps
