@@ -497,6 +497,8 @@ class _Runner:
                     self.batch,
                     self.generations,
                     self.comparisons,
+                    self.current_comparisons,
+                    self.current_selections,
                     self.current_groups,
                     tuple(sorted(self.phase_selections.items())),
                     tuple(sorted(self.selections.items())),
