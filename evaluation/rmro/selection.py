@@ -395,6 +395,8 @@ def select_frontier(
         raise ValueError("expected comparisons")
     for c in comparisons:
         c.__post_init__()
+        if any(source.restriction != "DEVELOPMENT" for source in c.source_refs):
+            raise ValueError("frontier requires development sources")
     payload = {"purpose": "development_frontier", "comparisons": [c.to_dict() for c in comparisons]}
     if not authenticated(payload, authenticate, max_bytes=MAX_AUTH_BYTES):
         raise ValueError("frontier authentication failed")
@@ -410,7 +412,7 @@ def select_frontier(
                 c.anchor_digest,
                 c.parent_id,
                 c.parent_digest,
-                tuple((x.name, x.cohort, x.reference) for x in c.coordinates),
+                tuple((x.name, x.cohort, x.reference, x.estimand) for x in c.coordinates),
             )
 
         if any(signature(c) != signature(first) for c in comparisons):

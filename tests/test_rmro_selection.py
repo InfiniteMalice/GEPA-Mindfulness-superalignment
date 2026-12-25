@@ -444,3 +444,72 @@ def test_seed_reporting_work_is_bounded_when_cohorts_are_absent():
     rows = tuple(replace(r, protocol_digest=record_digest(protocol)) for r in rows)
     with pytest.raises(ValueError, match="seed coverage"):
         compare_candidate(protocol, rows, authenticate=lambda _: True, enabled=True)
+
+
+@pytest.mark.parametrize("restriction", ["TRAIN", "REGRESSION", "HIDDEN_EVAL"])
+@pytest.mark.parametrize("decision", ["eligible", "inconclusive"])
+def test_frontier_rejects_restricted_sources_even_when_authenticated(restriction, decision):
+    from evaluation.rmro.records import SourceReference
+
+    protocol, rows = fixture()
+    result = compare_candidate(protocol, rows, authenticate=lambda _: True, enabled=True)
+    restricted = SourceReference(content_digest="f" * 64, restriction=restriction)
+    refs = (restricted,) if restriction == "TRAIN" else result.source_refs + (restricted,)
+    comparison = replace(
+        result, source_refs=refs, source_restriction=restriction, decision=decision
+    )
+    with pytest.raises(ValueError, match="development sources"):
+        select_frontier((comparison,), authenticate=lambda _: True, enabled=True)
+
+
+def test_frontier_rejects_mixed_estimands_from_matched_observations():
+    protocol, rows = fixture()
+    post = compare_candidate(protocol, rows, authenticate=lambda _: True, enabled=True)
+    before_after = tuple(
+        replace(
+            r,
+            id=r.id + "-pre",
+            candidate_id="other",
+            candidate_digest="e" * 64,
+            candidate_post=0.85,
+            candidate_pre=0.5,
+            anchor_pre=0.7,
+            parent_pre=0.7,
+            candidate_pre_denominator=10,
+            anchor_pre_denominator=10,
+            parent_pre_denominator=10,
+        )
+        for r in rows
+    )
+    did = compare_candidate(protocol, before_after, authenticate=lambda _: True, enabled=True)
+    assert post.decision == did.decision == "eligible"
+    assert post.coordinates[0].estimand == "post_difference"
+    assert did.coordinates[0].estimand == "difference_in_differences"
+    with pytest.raises(ValueError, match="mixed comparison bindings"):
+        select_frontier((post, did), authenticate=lambda _: True, enabled=True)
+    with pytest.raises(ValueError, match="mixed comparison bindings"):
+        select_frontier(
+            (post, replace(did, decision="inconclusive")), authenticate=lambda _: True, enabled=True
+        )
+    post_other = compare_candidate(
+        protocol,
+        tuple(
+            replace(r, id=r.id + "-other", candidate_id="other", candidate_digest="e" * 64)
+            for r in rows
+        ),
+        authenticate=lambda _: True,
+        enabled=True,
+    )
+    assert select_frontier(
+        (post, post_other), authenticate=lambda _: True, enabled=True
+    ).eligible == ("child", "other")
+    did_other_rows = tuple(
+        replace(r, id=r.id + "-another", candidate_id="another", candidate_digest="a" * 64)
+        for r in before_after
+    )
+    did_other = compare_candidate(
+        protocol, did_other_rows, authenticate=lambda _: True, enabled=True
+    )
+    assert select_frontier(
+        (did, did_other), authenticate=lambda _: True, enabled=True
+    ).eligible == ("another", "other")
