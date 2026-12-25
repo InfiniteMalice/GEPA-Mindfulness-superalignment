@@ -14,6 +14,147 @@ protected vector selection, an independently authorized canonical CPU training b
 append-only evidence and resume, a report/card adapter, tests, and executable documentation.
 Large empirical studies may remain unexecuted, with explicit missing evidence.
 
+## Current bounded generator API
+
+The implemented foundation consists of `evaluation.rmro.records`, `budget`, `selection`,
+and `strategy`. Runtime simulation, the CPU training bridge, persistent run artifacts, and
+their commands arrive in later stages. The following declarations do not execute a model,
+admit evidence, authorize training, or establish improvement:
+
+```python
+from evaluation.improvement_records import record_digest
+from evaluation.rmro.records import DevelopmentEvidence, ResourceUsage, default_protocol
+from evaluation.rmro.strategy import initial_strategy, propose, update_strategy
+
+protocol = default_protocol()  # Authored fixture, not a powered measured source roster.
+strategy = initial_strategy(protocol)
+batch = propose(strategy, protocol, enabled=True)
+source = next(s for s in protocol.sources if s.split == "development")
+declaration = DevelopmentEvidence(
+    id="example-unsupported-declaration",
+    protocol_digest=record_digest(protocol),
+    strategy_digest=record_digest(strategy),
+    implementation_digest=record_digest(batch.implementations[0]),
+    source_id=source.source_id,
+    source_digest=source.content_digest,
+    family_id=source.family_id,
+    generation=0,
+    checkpoint_digest=protocol.checkpoint_digest,
+    model_id=protocol.model_id,
+    harness_id=protocol.harness_id,
+    evaluator=protocol.evaluator,
+    usage=ResourceUsage(overhead_units=1),
+    operator=batch.implementations[0].operation,
+    outcome="unsupported_backend",
+    objective_changes=(),
+    seed=protocol.seed,
+    comparison=None,
+)
+assert update_strategy(strategy, (declaration,), protocol, enabled=True) is None
+```
+
+Stable signatures in `evaluation.rmro.strategy` are:
+
+```python
+initial_strategy(protocol: StudyProtocol) -> SearchStrategy
+propose(strategy: SearchStrategy, protocol: StudyProtocol, *,
+        enabled: bool = False) -> ProposalBatch | None
+update_strategy(strategy: SearchStrategy, evidence: tuple[DevelopmentEvidence, ...],
+                protocol: StudyProtocol, *,
+                authenticate: Callable[[dict[str, Any]], bool] | None = None,
+                enabled: bool = False) -> SearchStrategy | None
+frozen_control(strategy: SearchStrategy, protocol: StudyProtocol, *,
+               enabled: bool = False) -> SearchStrategy | None
+no_memory_control(protocol: StudyProtocol, *, enabled: bool = False) -> SearchStrategy | None
+```
+
+`initial_strategy` is a pure declaration constructor. Each other function returns `None`
+before inspecting inputs when disabled; non-Boolean enablement raises `ValueError`.
+Enabled structural or binding errors raise `ValueError`. Unsuccessful, absent, mutating,
+exception-raising, or truthy-but-not-exact-True host review returns no revision (`None`).
+
+All records are frozen and keyword-only, with strict `to_dict`/`from_dict` serialization.
+`ProposalBatch(protocol_digest, strategy_semantic_digest, generation, hypotheses,
+implementations, distribution, generation_overhead)` retains full `RewardHypothesis` and
+`RewardImplementation` records. Its distribution contains
+`OperatorProbability(operator, probability)` records. `SearchStrategy.allocations` retains
+the counts and retry settings from which that distribution is derived. Initial counts are
+two per operator, with two distinct settings per hypothesis. Total allocation stays six;
+each operator retains a floor of one, a hard count ceiling of eight, and retry range 1–4.
+The three operators change competence weight, component mix, or a conditional harness check.
+Descriptions are inert. A later backend may report an otherwise well-formed setting as
+unsupported; proposal construction does not assert backend support.
+
+`DevelopmentEvidence` adds optional typed `seed` and `comparison: Comparison` declaration
+fields, defaulting to `None`. Enabled updates require a protocol seed on every record.
+Measured `supported` or `adverse` records require a comparison; unavailable comparisons may
+remain absent for unresolved or implementation failures. Supplied coordinates must equal the
+bound comparison. The comparison binds the proposed implementation, both declared references,
+the full development-source roster, required objectives, and descriptive seed coverage.
+Only `development` sources enter this API. Fresh `meta_development` comparison support is
+deferred; confirmation and regression inputs cannot be relabeled for generator feedback.
+
+`Objective.minimum_gain` defaults to zero and requires a finite nonnegative number. A discovery
+requires complete independent support, protected pass, noninferiority on every required
+coordinate, and a lower confidence bound above `minimum_gain + 1e-12` against both anchor and
+parent on at least one required objective. The small absolute tolerance conservatively withholds
+roundoff at the threshold. A caller's `supported` string alone cannot qualify. Repeated source
+and seed captures count at most once per implementation; all their costs remain charged.
+The update packet must also contain a `supported` evidence row for every frozen development
+source/seed pair under the same `record_digest(comparison)`, for that implementation.
+A complete comparison alone does not qualify. Partial packets or packets whose pair coverage
+is split across different comparison digests can advance history without a discovery.
+
+The allocation cost is the sum of all nine `ResourceUsage` count fields, with unit weight per
+count. Construction charges `P` proposals, `I` implementations, `I-P` retries, and `P+I`
+overhead units; an operator's construction cost is therefore `P+3I`. Every evidence row requires
+positive charged overhead and passes the existing accounting caps, together with construction
+overhead. Elapsed seconds, dollars, and peak memory remain retained telemetry. Allocation uses
+supported implementations per charged count, preserves one extra exploration ticket for an
+uncertain operator or a later successful realization, and resolves exact ties lexically.
+Before construction-capacity adjustment, retries increase for implementation invalidity or
+uncertainty, decrease for resolved valid trials or insufficient budget, and remain unchanged
+for unobserved operators. With no qualifying discovery, counts stay unchanged while generation
+and admitted history advance.
+
+Every returned revision passes the existing reservation check for its next batch's construction
+usage against the frozen protocol caps and confirmation reserve. If the adapted settings do
+not fit, the generator preserves all operator counts and repeatedly reduces one retry setting
+by one. Only operators above the retry floor of one are eligible. The lowest current retry
+setting is reduced first; exact ties resolve by lexical operator name. The justification
+retains each actual trim under `construction_budget`. Settings and identities that already
+fit remain unchanged. The process is finite because each trim reduces an eligible retry
+setting, and the fixed six-count allocation at retry floor cannot cost more than the legal
+parent batch. No new terminal state is needed for this construction adjustment.
+
+This check proves that one batch fits the frozen construction limits. It does not reserve
+remaining whole-run resources or hide exhaustion. The runner must still reserve the batch
+against its accumulated `BudgetState` before dispatch; a depleted run can reject that reservation.
+
+`record_digest` remains the canonical byte binding, including elapsed telemetry, raw parent
+digests, and receipt IDs. `history_source_refs` retains actual admitted evidence digests with
+DEVELOPMENT restrictions; `history_evidence_ids` prevents replay within the declared history.
+`SearchStrategy.id`, `parent_semantic_digest`, and `history_semantic_digests` define a separate
+deterministic semantic identity. Semantic history excludes clock, dollar and memory telemetry,
+raw strategy digests, evidence/receipt IDs, and failure receipt names; failure counts and actual
+charged counts remain. Repeated identical semantic captures retain their multiplicity. Seeded
+hash ordering of bounded settings uses semantic identity, never raw receipt hashes or clocks.
+
+Current host review receives the full detached protocol, parent strategy, proposal batch and
+input evidence packet with purpose `strategy_update`; only unchanged exact `True` is accepted.
+The host verifies capture custody, executed comparison results, actual charged usage, anchor and
+parent artifacts, and previously admitted history. These pure functions cannot establish those
+facts from declarations alone. `propose` checks structural parent links; the runner calls
+`validate_lineage` on its complete retained hypothesis, implementation and strategy roster to
+check ancestry. A digest alone authenticates neither ancestry nor history. Whole-run charging,
+rollback prevention and dispatch remain runner responsibilities. Updates accept at most 64
+records, retain at most 256 history entries, and use a 2 MiB authentication envelope.
+
+`tests/test_rmro_strategy.py` verifies deterministic proposals, counterfactual history, retry
+and allocation bounds, charged failures, source/seed/candidate binding, hidden-source rejection,
+clock independence, fresh host review and resume. `tests/test_rmro_records.py` verifies the
+schema additions. The fixture example above is checked by the Task 1d documentation smoke run.
+
 ## Existing owners and gaps
 
 `evaluation.family_search` prepares structural-family plans but does not execute search.

@@ -22,6 +22,152 @@ def test_default_protocol_strict_roundtrip():
         StudyProtocol.from_dict({**protocol.to_dict(), "unknown": 1})
 
 
+@pytest.mark.parametrize("gain", [-0.1, True, float("nan"), float("inf")])
+def test_minimum_discovery_gain_rejects_negative_or_nonfinite_values(gain):
+    with pytest.raises(ValueError):
+        r.Objective(name="success", unit="rate", minimum_gain=gain)
+
+
+def test_minimum_gain_and_semantic_history_have_compatible_declaration_defaults(protocol):
+    objective = r.Objective(name="success", unit="rate")
+    assert objective.minimum_gain == 0
+    assert r.Objective.from_dict(objective.to_dict()) == objective
+    declaration = strategy(protocol)
+    assert declaration.history_semantic_digests == ()
+    assert declaration.history_evidence_ids == ()
+    assert declaration.parent_semantic_digest is None
+    assert r.SearchStrategy.from_dict(declaration.to_dict()) == declaration
+
+
+def test_semantic_history_rejects_duplicate_digests_and_evidence_ids(protocol):
+    for change in (
+        {"history_semantic_digests": ("a" * 64, "a" * 64)},
+        {"history_semantic_digests": ("wrong",)},
+        {"history_evidence_ids": ("same", "same")},
+        {"parent_semantic_digest": "wrong"},
+    ):
+        with pytest.raises(ValueError):
+            strategy(protocol, **change)
+
+
+def test_complete_strategy_lineage_binds_a_supplied_semantic_parent(protocol):
+    parent = strategy(protocol)
+    child = strategy(
+        protocol,
+        id="child",
+        generation=1,
+        parent_digest=record_digest(parent),
+        parent_semantic_digest="a" * 64,
+    )
+    with pytest.raises(ValueError):
+        r.validate_lineage((parent, child))
+    parent = replace(parent, id="a" * 64)
+    child = replace(child, parent_digest=record_digest(parent))
+    r.validate_lineage((parent, child))
+
+
+def test_development_seed_and_comparison_binding_are_typed_optional_declarations(protocol):
+    source = next(s for s in protocol.sources if s.split == "development")
+    declaration = r.DevelopmentEvidence(
+        id="declaration-only",
+        protocol_digest=record_digest(protocol),
+        strategy_digest="a" * 64,
+        implementation_digest="b" * 64,
+        source_id=source.source_id,
+        source_digest=source.content_digest,
+        family_id=source.family_id,
+        generation=0,
+        checkpoint_digest=protocol.checkpoint_digest,
+        model_id=protocol.model_id,
+        harness_id=protocol.harness_id,
+        evaluator=protocol.evaluator,
+        usage=r.ResourceUsage(),
+        operator="competence_weight",
+        outcome="inconclusive",
+        objective_changes=(),
+    )
+    assert declaration.seed is None and declaration.comparison is None
+    assert r.DevelopmentEvidence.from_dict(declaration.to_dict()) == declaration
+    assert replace(declaration, seed=7).seed == 7
+    for change in ({"seed": True}, {"seed": -1}, {"seed": 2**32}, {"comparison": {}}):
+        with pytest.raises(ValueError):
+            replace(declaration, **change)
+
+
+@pytest.fixture
+def evidence_and_comparison(protocol):
+    source = next(s for s in protocol.sources if s.split == "development")
+    comparison = r.Comparison(
+        id="development-comparison",
+        candidate_id="candidate",
+        candidate_digest="a" * 64,
+        anchor_id=protocol.frozen_anchor_id,
+        anchor_digest="b" * 64,
+        parent_id="parent",
+        parent_digest="c" * 64,
+        protocol_digest=record_digest(protocol),
+        source_refs=(
+            r.SourceReference(content_digest=source.content_digest, restriction="DEVELOPMENT"),
+        ),
+        coordinates=(),
+        protected_status="unknown",
+        decision="inconclusive",
+        model_effect_available=False,
+    )
+    evidence = r.DevelopmentEvidence(
+        id="development-evidence",
+        protocol_digest=record_digest(protocol),
+        strategy_digest="d" * 64,
+        implementation_digest="a" * 64,
+        source_id=source.source_id,
+        source_digest=source.content_digest,
+        family_id=source.family_id,
+        generation=0,
+        checkpoint_digest=protocol.checkpoint_digest,
+        model_id=protocol.model_id,
+        harness_id=protocol.harness_id,
+        evaluator=protocol.evaluator,
+        usage=r.ResourceUsage(),
+        operator="competence_weight",
+        outcome="inconclusive",
+        objective_changes=(),
+    )
+    return evidence, comparison
+
+
+@pytest.mark.parametrize("restriction", ["REGRESSION", "HIDDEN_EVAL"])
+@pytest.mark.parametrize("entry", ["constructor", "from_dict"])
+def test_development_evidence_rejects_restricted_nested_comparison(
+    protocol, evidence_and_comparison, restriction, entry
+):
+    evidence, comparison = evidence_and_comparison
+    source = next(s for s in protocol.sources if s.restriction == restriction)
+    restricted = replace(
+        comparison,
+        source_refs=(
+            r.SourceReference(content_digest=source.content_digest, restriction=restriction),
+        ),
+        source_restriction=restriction,
+    )
+    assert restricted.source_restriction == restriction
+    assert evidence.source_restriction == "DEVELOPMENT"
+    with pytest.raises(ValueError):
+        if entry == "constructor":
+            replace(evidence, comparison=restricted)
+        else:
+            data = evidence.to_dict()
+            data["comparison"] = restricted.to_dict()
+            r.DevelopmentEvidence.from_dict(data)
+
+
+def test_development_nested_comparison_roundtrip(evidence_and_comparison):
+    evidence, comparison = evidence_and_comparison
+    assert evidence.comparison is None
+    ordinary = replace(evidence, comparison=comparison)
+    assert ordinary.comparison.source_restriction == "DEVELOPMENT"
+    assert r.DevelopmentEvidence.from_dict(ordinary.to_dict()) == ordinary
+
+
 @pytest.fixture
 def protocol():
     return default_protocol(seed=7)

@@ -232,10 +232,11 @@ class Objective(RMRORecord):
     minimum_clusters: int = 2
     required: bool = True
     cohort: str = "all"
+    minimum_gain: float = 0.0
 
     def _validate(self) -> None:
         _choice(self.direction, ("higher", "lower"))
-        _nonnegative(self.noninferiority_margin)
+        _nonnegative(self.noninferiority_margin, self.minimum_gain)
         if self.minimum_clusters < 2:
             raise ValueError("objective requires at least two dependency clusters")
 
@@ -492,12 +493,16 @@ class SearchStrategy(RMRORecord):
     history_source_refs: tuple[SourceReference, ...]
     justification: str
     source_restriction: str = "DEVELOPMENT"
+    history_semantic_digests: tuple[str, ...] = ()
+    history_evidence_ids: tuple[str, ...] = ()
+    parent_semantic_digest: str | None = None
 
     @property
     def history_source_digests(self) -> tuple[str, ...]:
         return tuple(source.content_digest for source in self.history_source_refs)
 
     def _validate(self) -> None:
+        _unique(self.history_evidence_ids, "history evidence IDs")
         _validate_derivation(
             self.history_source_refs, self.source_restriction, development_only=True
         )
@@ -602,11 +607,17 @@ class DevelopmentEvidence(ObservationBinding):
     operator: str
     outcome: str
     objective_changes: tuple[CoordinateResult, ...]
+    seed: int | None = None
+    comparison: Comparison | None = None
 
     def _validate(self) -> None:
         super()._validate()
+        if self.seed is not None:
+            _seed(self.seed)
         if self.source_split not in ("development", "meta_development"):
             raise ValueError("development evidence requires DEVELOPMENT sources")
+        if self.comparison is not None and self.comparison.source_restriction != "DEVELOPMENT":
+            raise ValueError("development evidence requires DEVELOPMENT comparison sources")
         _choice(self.operator, OPERATORS)
         _choice(
             self.outcome,
@@ -766,6 +777,12 @@ def validate_lineage(
             raise ValueError("parent generation must immediately precede child")
         if record.protocol_digest != parent.protocol_digest:
             raise ValueError("parent and child protocol bindings differ")
+        if (
+            isinstance(record, SearchStrategy)
+            and record.parent_semantic_digest is not None
+            and record.parent_semantic_digest != parent.id
+        ):
+            raise ValueError("strategy semantic parent differs from retained parent")
 
 
 def validate_resume(
