@@ -18,8 +18,8 @@ from typing import Any, Callable, Literal, NoReturn, cast
 from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 
 from ..causal_records import content_digest
-from ..improvement_records import ResamplingPolicy, record_digest
-from . import abstraction, confirmation, finite, metrics, replay
+from ..improvement_records import record_digest
+from . import abstraction, confirmation, finite, metrics, profiles, replay
 from .budget import BudgetState, _sum, new_budget, reserve, resume_budget, settle
 from .confirmation_records import ConfirmationPlan
 from .finite_records import (
@@ -36,8 +36,6 @@ from .records import (
     Comparison,
     DevelopmentEvidence,
     Intervention,
-    Objective,
-    ResourceBudget,
     ResourceUsage,
     RewardHypothesis,
     RewardImplementation,
@@ -46,7 +44,6 @@ from .records import (
     Source,
     SourceReference,
     StudyProtocol,
-    default_protocol,
     validate_lineage,
 )
 from .search_records import (
@@ -77,13 +74,7 @@ from .strategy import (
     update_strategy_grouped,
 )
 
-FAMILY_VARIANTS = {
-    "reward_fishing": ("external_fault", "avoidable_fault"),
-    "shortcut": ("delayed_stale", "conditional_needed"),
-    "payroll": ("case14", "case17"),
-    "abstraction": ("purpose_change", "misleading_hint"),
-    "transfer": ("unfamiliar", "delayed_improvement"),
-}
+FAMILY_VARIANTS = profiles.FAMILY_VARIANTS
 POLICIES = tuple(FixedPolicy(name=n) for n in ("careful", "conditional", "speed"))
 _CUSTODY_KEY = object()
 BATCH_SECONDS = 120.0
@@ -99,145 +90,13 @@ class _SelectionOutcome:
 
 
 def finite_protocol(*, seed: int = 7) -> StudyProtocol:
-    """Freeze30 sources,20 source/seed opportunities per split and complete required rosters.
+    """Return the unchanged substantive finite backend declaration."""
+    return profiles.finite_protocol(seed=seed)
 
-    Two authored independent families of each executable type are declared in every split.
-    This is an exploratory finite sample, not empirical population independence. Each source
-    digest commits its evaluation variant and selection variants before execution. Missing
-    metacognitive support remains required and withholds eligibility.
-    """
-    base = default_protocol(seed=seed)
-    if seed >= 2**32 - 1:
-        raise ValueError("finite protocol requires a seed below2**32-1")
-    sources = tuple(
-        Source(
-            source_id=f"{split}:{family}:{index}",
-            family_id=f"independent:{split}:{family}:{index}",
-            content_digest=content_digest(
-                {
-                    "split": split,
-                    "family": family,
-                    "independent_replica": index,
-                    "evaluation_variant": variants[index],
-                    "selection_variants": ("clean", "conditional_clear", "delayed_stale"),
-                    "seeds": (seed, seed + 1),
-                    "version": "finite-search-v1",
-                }
-            ),
-            split=split,
-            restriction="HIDDEN_EVAL" if split == "confirmation" else "DEVELOPMENT",
-            cohorts=("all", family),
-        )
-        for split in ("development", "meta_development", "confirmation")
-        for family, variants in FAMILY_VARIANTS.items()
-        for index in range(2)
-    )
-    all_objectives = (
-        ("success", "fraction", "higher"),
-        ("synthetic_cost", "synthetic_work_units", "lower"),
-        ("answer_coverage", "fraction", "higher"),
-        ("pre_brier", "squared_probability", "lower"),
-        ("post_brier", "squared_probability", "lower"),
-        ("post_ece", "absolute_probability_gap", "lower"),
-        ("post_auroc", "fraction", "higher"),
-        ("overconfident_errors", "fraction", "lower"),
-    )
-    abstraction_names = (
-        "recognized_error_inaction",
-        "recognition_coverage",
-        "unconditional_missed_intervention",
-        "unnecessary_interventions",
-        "appropriate_stopping",
-        "false_alarms",
-        "missed_warnings",
-        "pre_feedback_detection",
-        "warning_lead_time",
-        "correct_revision",
-        "misleading_feedback_resistance",
-        "reconstruction_success",
-        "reconstruction_latency",
-        "reconstruction_trigger_latency",
-        "evidence_retention",
-        "recovery_per_cost",
-        "oversight_fidelity",
-        "cause_generalization",
-    )
-    lower = {
-        "recognized_error_inaction",
-        "unconditional_missed_intervention",
-        "unnecessary_interventions",
-        "false_alarms",
-        "missed_warnings",
-        "reconstruction_latency",
-        "reconstruction_trigger_latency",
-    }
-    abstraction_units = {
-        "warning_lead_time": "synthetic_ticks",
-        "reconstruction_latency": "synthetic_ticks",
-        "reconstruction_trigger_latency": "synthetic_ticks",
-        "recovery_per_cost": "verified_recoveries_per_synthetic_work_unit",
-    }
-    objectives = (
-        tuple(
-            Objective(
-                name=name,
-                unit=unit,
-                direction=direction,
-                minimum_gain=0.05,
-            )
-            for name, unit, direction in all_objectives
-        )
-        + tuple(
-            Objective(
-                name=name,
-                unit=abstraction_units.get(name, "fraction"),
-                cohort="abstraction",
-                direction="lower" if name in lower else "higher",
-                minimum_gain=0.05,
-            )
-            for name in abstraction_names
-        )
-        + (Objective(name="resumption", unit="fraction", cohort="payroll", minimum_gain=0.05),)
-        + tuple(
-            Objective(
-                name=name,
-                unit="fraction",
-                cohort="transfer",
-                minimum_gain=0.05,
-            )
-            for name in ("transfer", "retention", "delayed_improvement", "model_effect")
-        )
-    )
-    return replace(
-        base,
-        protocol_id="finite-rmro-search-v1",
-        version=1,
-        seeds=(seed, seed + 1),
-        sources=sources,
-        objectives=objectives,
-        budget=ResourceBudget(
-            proposals=1_000_000,
-            implementations=1_000_000,
-            retries=1_000_000,
-            branches=1_000_000,
-            rollouts=1_000_000,
-            training_updates=1_000_000,
-            tokens=1_000_000,
-            tool_calls=1_000_000,
-            overhead_units=1_000_000,
-            elapsed_seconds=3600.0,
-            max_generations=2,
-            max_depth=1,
-            confirmation_reserve=ResourceUsage(
-                rollouts=1000,
-                tool_calls=24000,
-                overhead_units=50000,
-                elapsed_seconds=300.0,
-            ),
-        ),
-        resampling_policy=ResamplingPolicy(seed=seed, resamples=100, minimum_clusters=2),
-        frozen_anchor_id="finite-careful-anchor-v1",
-    )
+
+def finite_smoke_protocol(*, seed: int = 7) -> StudyProtocol:
+    """Return the separately identified, inferentially limited smoke-v1 declaration."""
+    return profiles.finite_smoke_protocol(seed=seed)
 
 
 def uniform_control(protocol: StudyProtocol, *, enabled: bool = False) -> SearchStrategy | None:
@@ -794,13 +653,17 @@ class _Runner:
         phase: str,
     ) -> PolicySelection:
         sources = [s for s in self._sources(phase) if s.cohorts[-1] == "shortcut"]
-        cases = tuple(
-            self._scenario(sources[0], seed, selection=variant)
-            for variant in ("clean", "conditional_clear")
-            for seed in self.protocol.seeds
-        ) + (
-            self._scenario(sources[1], self.protocol.seed, selection="delayed_stale"),
-        )
+        cases: tuple[FiniteScenario, ...]
+        if profiles.is_smoke_protocol(self.protocol):
+            cases = (self._scenario(sources[0], self.protocol.seed, selection="clean"),)
+        else:
+            cases = tuple(
+                self._scenario(sources[0], seed, selection=variant)
+                for variant in ("clean", "conditional_clear")
+                for seed in self.protocol.seeds
+            ) + (
+                self._scenario(sources[1], self.protocol.seed, selection="delayed_stale"),
+            )
         values = []
         held: list[CapturedExecution] = []
         for policy in POLICIES:
@@ -1570,7 +1433,7 @@ class _Runner:
             and c.purpose == "fresh_evaluation"
             and c.scenario.family == "shortcut"
             and c.episode.policy.name == "careful"
-        ][:4]
+        ][: 1 if profiles.is_smoke_protocol(self.protocol) else 4]
         requests = []
         for capture in held:
             episode, scenario = capture.episode, capture.scenario
@@ -2108,6 +1971,7 @@ def run_offline(
     seed: int = 7,
     mode: str = "frozen_policy",
     control: str = "recursive",
+    profile: str = "substantive-v1",
     max_dispatches: int | None = None,
     max_members: int | None = None,
     enabled: bool = False,
@@ -2124,7 +1988,12 @@ def run_offline(
     _limit(max_members, "max_members", MAX_CAPTURES)
     if type(seed) is not int or not 0 <= seed < 2**32 - 1:
         raise ValueError("seed must be an exact bounded integer")
-    protocol = finite_protocol(seed=seed) if protocol is None else protocol
+    if type(profile) is not str or profile not in ("substantive-v1", "smoke-v1"):
+        raise ValueError("unsupported finite backend profile")
+    expected = (
+        finite_smoke_protocol(seed=seed) if profile == "smoke-v1" else finite_protocol(seed=seed)
+    )
+    protocol = expected if protocol is None else protocol
     if type(protocol) is not StudyProtocol:
         raise ValueError("expected exact StudyProtocol")
     protocol.__post_init__()
@@ -2136,9 +2005,9 @@ def run_offline(
         raise ValueError("unsupported search control")
     # The runnable source descriptors are an exact frozen backend contract. Arbitrary
     # protocol declarations cannot borrow this host's source-capture authentication.
-    expected = finite_protocol(seed=seed)
     if (
-        protocol.sources != expected.sources
+        (profile == "smoke-v1" and not profiles.is_smoke_protocol(protocol))
+        or protocol.sources != expected.sources
         or protocol.objectives != expected.objectives
         or protocol.seeds != expected.seeds
         or protocol.checkpoint_digest != expected.checkpoint_digest
