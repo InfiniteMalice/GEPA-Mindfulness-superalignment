@@ -191,6 +191,73 @@ def test_current_lineage_custody_requires_complete_unique_roster(mutation: str) 
     assert restored.semantic_digest == run.semantic_digest
 
 
+@pytest.mark.parametrize("roster_name", ["current_comparisons", "current_selections"])
+def test_active_assessment_roster_custody_rejects_edits_before_effects(roster_name: str) -> None:
+    run = search.run_offline(seed=7, max_dispatches=16, enabled=True)
+    runner = run.custody._runner
+    assert run.state.stop_reason == "paused"
+    assert len(runner.current_comparisons) == len(runner.current_selections) == 2
+    original_comparisons = tuple(runner.current_comparisons)
+    original_selections = tuple(runner.current_selections)
+    roster = getattr(runner, roster_name)
+    original = tuple(roster)
+    substituted = (
+        replace(original[0], reasons=(*original[0].reasons, "unretained_report_member"))
+        if roster_name == "current_comparisons"
+        else replace(
+            original[0],
+            usage=replace(original[0].usage, overhead_units=original[0].usage.overhead_units + 1),
+        )
+    )
+    mutations = (
+        original[:-1],
+        (*original, original[0]),
+        tuple(reversed(original)),
+        (substituted, *original[1:]),
+    )
+    state_snapshot = runner.state_snapshot
+    report_snapshot = runner.report_snapshot
+    for mutated in mutations:
+        roster[:] = mutated
+        try:
+            for max_dispatches in (0, 1):
+                with pytest.raises(ValueError, match="custody"):
+                    search.advance_search(
+                        run.state, run.custody, max_dispatches=max_dispatches, enabled=True
+                    )
+                assert runner.state is run.state
+                assert runner.state_snapshot == state_snapshot
+                assert runner.report_snapshot == report_snapshot
+                assert runner.budget == run.state.budget
+                assert tuple(runner.batches) == run.batches
+                assert tuple(runner.captures) == run.captures
+                assert tuple(runner.lineage) == run.lineage
+        finally:
+            roster[:] = original
+    restored = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    assert tuple(runner.current_comparisons) == original_comparisons
+    assert tuple(runner.current_selections) == original_selections
+    assert restored.state.budget == run.state.budget
+    assert restored.batches == run.batches
+    assert restored.captures == run.captures
+    assert restored.lineage == run.lineage
+    assert restored.semantic_digest == run.semantic_digest
+    continued = search.advance_search(
+        restored.state, restored.custody, max_dispatches=1, enabled=True
+    )
+    assert tuple(runner.current_comparisons[:2]) == original_comparisons
+    assert tuple(runner.current_selections[:2]) == original_selections
+    assert len(runner.current_comparisons) == len(runner.current_selections) == 3
+    assert continued.batches[:-1] == run.batches
+    assert continued.captures[: len(run.captures)] == run.captures
+    assert continued.lineage == run.lineage
+    assert not continued.state.budget.pending.rollouts
+    for count in search.RESOURCE_COUNTS:
+        assert getattr(continued.state.budget.charged, count) == (
+            getattr(run.state.budget.charged, count) + getattr(continued.batches[-1].actual, count)
+        )
+
+
 def test_partial_batch_preserves_complete_members_and_uncertain_reservation_without_replay() -> (
     None
 ):

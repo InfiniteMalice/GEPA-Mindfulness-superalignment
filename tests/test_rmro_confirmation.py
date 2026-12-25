@@ -10,7 +10,7 @@ import pytest
 # Local
 from evaluation.rmro import finite, metrics, search
 from evaluation.rmro.confirmation import _freeze_plan
-from evaluation.rmro.confirmation_records import ConfirmationPlan
+from evaluation.rmro.confirmation_records import ConfirmationPlan, ConfirmationResult
 from evaluation.rmro.records import Objective, OperationParameters, ResourceUsage
 from evaluation.rmro.selection import compare_candidate
 from evaluation.rmro.strategy import update_strategy
@@ -632,6 +632,49 @@ def test_first_effect_follows_whole_freeze_reservation_and_exposure(monkeypatch:
     run = search.advance_search(before.state, before.custody, enabled=True)
     assert len(effects) == 6
     assert run.confirmation[0].status == "confirmed"
+
+
+@pytest.mark.parametrize("status", ("confirmed", "rejected"))
+def test_confirmation_result_binds_comparison_to_its_exact_finalist(
+    executed: Any, status: str
+) -> None:
+    run, _ = executed
+    first, second = run.confirmation
+    assert first.plan_digest == second.plan_digest
+    assert first.finalist_digest != second.finalist_digest
+    for original, other in ((first, second), (second, first)):
+        comparison = original.comparison
+        assert comparison.candidate_digest == original.finalist_digest
+        if status == "rejected":
+            comparison = replace(comparison, decision="regression")
+        result = replace(original, status=status, comparison=comparison)
+        assert ConfirmationResult.from_dict(result.to_dict()) == result
+        fields = {
+            "finalist_digest": result.finalist_digest,
+            "status": result.status,
+            "reason": result.reason,
+            "usage": result.usage,
+            "plan_digest": result.plan_digest,
+            "comparison": result.comparison,
+        }
+        assert ConfirmationResult(**fields).comparison == comparison
+        with pytest.raises(ValueError, match="binding mismatch"):
+            ConfirmationResult(**{**fields, "finalist_digest": other.finalist_digest})
+        with pytest.raises(ValueError, match="binding mismatch"):
+            replace(result, finalist_digest=other.finalist_digest)
+        raw = result.to_dict()
+        raw["finalist_digest"] = other.finalist_digest
+        with pytest.raises(ValueError, match="binding mismatch"):
+            ConfirmationResult.from_dict(raw)
+
+
+@pytest.mark.parametrize("status", ("pending", "withheld"))
+def test_confirmation_result_without_comparison_remains_valid(executed: Any, status: str) -> None:
+    run, _ = executed
+    for original in run.confirmation:
+        result = replace(original, status=status, comparison=None)
+        assert result.comparison is None
+        assert ConfirmationResult.from_dict(result.to_dict()) == result
 
 
 def test_comparison_and_metric_strict_schema_migration(executed: Any) -> None:

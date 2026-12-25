@@ -148,6 +148,7 @@ class ConfirmationResult(RMRORecord):
             self.comparison.phase != "confirmation"
             or self.comparison.source_restriction != "HIDDEN_EVAL"
             or self.comparison.confirmation_plan_digest != self.plan_digest
+            or self.comparison.candidate_digest != self.finalist_digest
         ):
             raise ValueError("confirmation comparison/plan binding mismatch")
         if self.status == "confirmed" and (
