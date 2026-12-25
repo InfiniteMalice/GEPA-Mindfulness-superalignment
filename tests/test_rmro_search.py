@@ -863,7 +863,8 @@ def test_immediate_parent_actor_retains_exact_harness_and_unavailable_selection(
     assert runner._parent_actor(child) == (policy, parent)
     runner.mode = "matched_rescoring"
     assert runner._parent_actor(child) == (search.FixedPolicy(name="careful"), None)
-    runner.phase_selections[child.id] = search._SelectionOutcome(
+    runner.phase_selections[child.id] = search.SelectionOutcome(
+        implementation_id=child.id,
         selection=replace(selection, implementation_digest=record_digest(child)),
         usage=search.ResourceUsage(),
         failure_outcome=None,
@@ -970,8 +971,11 @@ def test_meta_parent_selection_refreshes_or_withholds_exact_child_reference(
     )
     assert selected is not None
     runner.phase_selections = {
-        child.id: search._SelectionOutcome(
-            selection=selected, usage=selection_cost, failure_outcome=None
+        child.id: search.SelectionOutcome(
+            implementation_id=child.id,
+            selection=selected,
+            usage=selection_cost,
+            failure_outcome=None,
         )
     }
     before = len(runner.captures)
@@ -1104,8 +1108,11 @@ def test_unsupported_compilation_retains_complete_missing_roster_and_literal_cos
     assert member.implementation_digest == record_digest(implementation)
     assert member.capture_digest is None
     assert selection_usage.overhead_units == 22
-    runner.phase_selections[implementation.id] = search._SelectionOutcome(
-        selection=None, usage=selection_usage, failure_outcome="unsupported_backend"
+    runner.phase_selections[implementation.id] = search.SelectionOutcome(
+        implementation_id=implementation.id,
+        selection=None,
+        usage=selection_usage,
+        failure_outcome="unsupported_backend",
     )
     result, assessment_usage = runner._work(
         "implementation",

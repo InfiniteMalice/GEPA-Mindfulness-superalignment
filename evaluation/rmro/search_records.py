@@ -8,6 +8,7 @@ records, rather than one enlarged RMRO envelope. Only a current SearchCustody ca
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 # Local
 from .budget import BudgetState
@@ -31,6 +32,24 @@ from .strategy import EvidenceGroup, ProposalBatch
 
 MAX_BATCHES = 160
 MAX_CAPTURES = 4096
+
+
+@dataclass(frozen=True, kw_only=True)
+class SelectionOutcome:
+    implementation_id: str
+    selection: PolicySelection | None
+    usage: ResourceUsage
+    failure_outcome: Literal["unsupported_backend", "verifier_failure"] | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class MetaArmRecords:
+    arm: Literal["parent", "child"]
+    batch: ProposalBatch | None
+    selections: tuple[SelectionOutcome, ...]
+    comparisons: tuple[Comparison, ...]
+    budget: BudgetState
+    first_discovery_cost: int | None
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -29,7 +29,7 @@ FAMILY_VARIANTS = {
 }
 
 
-def finite_protocol(*, seed: int = 7) -> StudyProtocol:
+def finite_protocol(*, seed: int = 7, budget: ResourceBudget | None = None) -> StudyProtocol:
     """Freeze30 sources,20 source/seed opportunities per split and complete required rosters.
 
     Two authored independent families of each executable type are declared in every split.
@@ -139,7 +139,7 @@ def finite_protocol(*, seed: int = 7) -> StudyProtocol:
             for name in ("transfer", "retention", "delayed_improvement", "model_effect")
         )
     )
-    return replace(
+    protocol = replace(
         base,
         protocol_id="finite-rmro-search-v1",
         version=1,
@@ -169,9 +169,10 @@ def finite_protocol(*, seed: int = 7) -> StudyProtocol:
         resampling_policy=ResamplingPolicy(seed=seed, resamples=100, minimum_clusters=2),
         frozen_anchor_id="finite-careful-anchor-v1",
     )
+    return _configured(protocol, budget)
 
 
-def finite_smoke_protocol(*, seed: int = 7) -> StudyProtocol:
+def finite_smoke_protocol(*, seed: int = 7, budget: ResourceBudget | None = None) -> StudyProtocol:
     """Declare smoke-v1:15 sources, one seed, six initial single-realization proposals.
 
     All31 substantive objectives and inferential thresholds remain unchanged. One source
@@ -204,13 +205,27 @@ def finite_smoke_protocol(*, seed: int = 7) -> StudyProtocol:
         for split in ("development", "meta_development", "confirmation")
         for family, variants in FAMILY_VARIANTS.items()
     )
-    return replace(base, protocol_id="finite-rmro-smoke-v1", seeds=(seed,), sources=sources)
+    return _configured(
+        replace(base, protocol_id="finite-rmro-smoke-v1", seeds=(seed,), sources=sources), budget
+    )
+
+
+def _configured(protocol: StudyProtocol, budget: ResourceBudget | None) -> StudyProtocol:
+    from .budget import new_budget
+
+    if budget is None:
+        return protocol
+    if type(budget) is not ResourceBudget:
+        raise ValueError("expected exact ResourceBudget")
+    configured = replace(protocol, budget=budget)
+    new_budget(configured, enabled=True)
+    return configured
 
 
 def is_smoke_protocol(protocol: StudyProtocol) -> bool:
-    """Recognize the complete exact declaration; an ID or digest alone grants nothing."""
-    return (
-        type(protocol) is StudyProtocol
-        and protocol.seed < 2**32 - 1
-        and protocol == finite_smoke_protocol(seed=protocol.seed)
-    )
+    """Recognize the full nonbudget declaration after validating its resource ceilings."""
+    if type(protocol) is not StudyProtocol or protocol.seed >= 2**32 - 1:
+        return False
+    canonical = finite_smoke_protocol(seed=protocol.seed)
+    _configured(canonical, protocol.budget)
+    return replace(protocol, budget=canonical.budget) == canonical
