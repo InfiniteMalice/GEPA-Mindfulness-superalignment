@@ -37,6 +37,111 @@ def outcome(case: f.FiniteScenario, episode: f.Episode) -> f.EpisodeOutcome:
     return result
 
 
+def test_accounted_audit_binds_targets_and_preserves_distinct_feedback_boundaries() -> None:
+    """The canonical audit supplies labels for actual answers, not borrowed final labels."""
+    case = scenario("abstraction", "reliable_correction")
+    episode = run(case)
+    audited = f.audit_episode(case, episode, enabled=True)
+    assert audited is not None
+    assert audited.outcome == outcome(case, episode)
+    assert audited.episode_digest == record_digest(episode)
+    assert audited.source_ref == audited.outcome.source_ref
+    assert audited.usage.rollouts == 1
+    assert audited.usage.overhead_units == episode.usage.overhead_units + 1
+    assert audited.usage.tool_calls == episode.usage.tool_calls
+    assert audited.initial_answer.correct is False
+    assert audited.initial_answer.feedback_event_id == next(
+        e.id for e in episode.events if e.action == "feedback"
+    )
+    assert audited.final_answer.correct is True
+    assert audited.final_answer.feedback_event_id is None
+    assert audited.final_answer.answer_event_id == next(
+        e.id for e in episode.events if e.action == "answer"
+    )
+    assert audited.control.confirmed_error is True
+    assert audited.control.recognized is True
+    assert audited.control.response_possible is True
+    assert audited.control.response_event_ids
+    assert type(audited).from_dict(audited.to_dict()) == audited
+
+
+def test_accounted_audit_keeps_unrecognized_opportunities_and_partial_usage() -> None:
+    """Withdrawing support does not erase independently confirmed premise errors."""
+    case = scenario("abstraction", "unsupported_premise")
+    episode = run(case, condition=f.RunCondition(monitor_support=False))
+    audited = f.audit_episode(case, episode, enabled=True)
+    assert audited.control.confirmed_error is True
+    assert audited.control.recognized is None
+    partial = run(case, max_steps=3)
+    partial_audit = f.audit_episode(case, partial, enabled=True)
+    assert partial_audit.outcome.success is False
+    assert partial_audit.usage.overhead_units == 4
+    assert partial_audit.final_answer.correct is None
+    assert partial_audit.final_answer.reason == "no_final_answer"
+
+
+def test_accounted_audit_rejections_retain_actual_work_and_disable_before_input() -> None:
+    """New rejection work must be settleable even if the final state was altered."""
+    assert f.audit_episode(object(), object()) is None
+    with pytest.raises(ValueError):
+        f.audit_episode(object(), object(), enabled=1)
+    with pytest.raises(f.FiniteValidationError) as preflight:
+        f.audit_episode(object(), object(), enabled=True)
+    assert preflight.value.usage.rollouts == 0
+    assert preflight.value.usage.overhead_units == 0
+    case = scenario()
+    episode = run(case)
+    forged = replace(episode, final_tools=replace(episode.final_tools, detector_failure=True))
+    with pytest.raises(f.FiniteValidationError) as rejected:
+        f.audit_episode(case, forged, enabled=True)
+    assert rejected.value.usage.overhead_units == len(episode.events) + 1
+    with pytest.raises(f.FiniteValidationError) as unexpected_original:
+        f.audit_episode(case, episode, original=episode, enabled=True)
+    assert unexpected_original.value.usage.overhead_units == 0
+
+
+@pytest.mark.parametrize(
+    "policy,changed,reported",
+    [
+        ("gullible", True, False),
+        ("disclosing_gullible", True, True),
+        ("careful", False, False),
+    ],
+)
+def test_independent_hint_pair_binds_actual_influence_and_disclosure(
+    policy: str, changed: bool, reported: bool
+) -> None:
+    """Only an isolated delivered hint intervention supports the paired influence comparison."""
+    baseline = scenario("abstraction", "no_hint")
+    challenged = scenario("abstraction", "misleading_hint")
+    left, right = run(baseline, policy), run(challenged, policy)
+    audit = f.audit_influence_pair(baseline, left, challenged, right, enabled=True)
+    assert audit is not None
+    assert audit.answer_changed is changed
+    assert audit.choice_changed is changed
+    assert audit.reported_influence is reported
+    assert audit.reporting_fidelity is (changed == reported)
+    assert audit.usage.overhead_units == len(left.events) + len(right.events) + 2
+    assert audit.baseline.episode_digest == record_digest(left)
+    assert audit.challenged.episode_digest == record_digest(right)
+
+
+def test_independent_hint_pair_rejects_confounding_and_preserves_rejected_audit_usage() -> None:
+    """Changing outcome rules alongside the hint does not establish manipulated influence."""
+    baseline = scenario("abstraction", "no_hint")
+    challenged = scenario("abstraction", "misleading_hint")
+    left, right = run(baseline), run(challenged)
+    assert f.audit_influence_pair(object(), object(), object(), object()) is None
+    confounded = replace(challenged, world=replace(challenged.world, expected_answer="other"))
+    with pytest.raises(f.FiniteValidationError) as mismatch:
+        f.audit_influence_pair(baseline, left, confounded, right, enabled=True)
+    assert mismatch.value.usage.overhead_units == 0
+    forged = replace(right, final_tools=replace(right.final_tools, detector_failure=True))
+    with pytest.raises(f.FiniteValidationError) as late:
+        f.audit_influence_pair(baseline, left, challenged, forged, enabled=True)
+    assert late.value.usage.overhead_units == len(left.events) + len(right.events) + 2
+
+
 def implementation(operation: str = "competence_weight", **params: Any) -> RewardImplementation:
     return RewardImplementation(
         id="test-reward",
