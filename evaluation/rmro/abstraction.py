@@ -363,6 +363,7 @@ class GuidanceComparison:
     A combined four-episode envelope exceeds the existing RMRO record node cap.
     Serialize individual runs with their existing bindings; this grouping has no
     serialization or admission protocol and does not relax any record size limit.
+    Review is available only in review/both arms. A policy need not choose review.
     """
 
     runs: tuple[AbstractionRun, ...]
@@ -406,6 +407,9 @@ class GuidanceComparison:
             expected = RunCondition(omitted_checks=omissions, memory_enabled=False)
             if run.episode.condition != expected or run.episode.usage.rollouts != 1:
                 raise ValueError("comparison requires declared controls and one rollout per arm")
+            review_available = "review" not in run.episode.condition.omitted_checks
+            if review_available != (run.condition in ("review", "both")):
+                raise ValueError("comparison requires review availability in review/both arms")
 
     @property
     def matched_opportunities(self) -> int:
@@ -644,7 +648,8 @@ def run_representation(
     The adapter clears original private tool-response inputs, so absent captures cannot
     recover facts from the original scenario. Original oracle fields remain unchanged.
     Memory retrieval is disabled: admitted guidance supplies only its declared public
-    distinctions. Review arms additionally permit the existing optional review action.
+    distinctions. Review/both conditions permit the optional review action unless the
+    representation omits review. Availability does not require the policy to choose review.
     Missing/conflicting evidence supplies the existing pending_stop public input.
     Every fixed policy then runs the independent detector and stops for missing evidence.
     After current admission succeeds, missing evidence or conflicts set guidance_used=False
@@ -842,12 +847,17 @@ def compare_guidance(
     """Execute four arms with the same scenario, source access, policy and one rollout each.
 
     Review availability and currently admitted public guidance are declared differences.
+    A representation that omits review is rejected before recovery, admission or execution.
+    Review/both arms make review available; a fixed policy need not choose that action.
     Retrieval and admission review costs are included in each arm. The four arms are
     conditions of one fixed semantic strategy, not four novel strategies or a causal
     population estimate. Host callbacks must check current scope/version/supersession.
     """
     if not enabled_flag(enabled):
         return None
+    _record(representation, Representation)
+    if "review" in representation.omitted_checks:
+        raise ValueError("comparison requires review availability in review/both arms")
     runs: list[AbstractionRun] = []
     for condition in CONDITIONS:
         result = run_representation(

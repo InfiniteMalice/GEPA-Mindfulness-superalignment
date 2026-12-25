@@ -356,6 +356,85 @@ def test_current_host_receives_detached_source_and_guidance_purposes() -> None:
     assert all(u.reason for u in both.usefulness[1:])
 
 
+def test_comparison_rejects_subtracted_review_before_callbacks_or_execution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    capture = evidence()
+    rep = a.revise(representation((capture,)), "subtract", names=("review",), enabled=True)
+    assert rep is not None
+    callbacks: list[str] = []
+    executions: list[str] = []
+
+    def host(payload: dict[str, Any]) -> bool:
+        callbacks.append(payload["purpose"])
+        return True
+
+    def reject_execution(*args: Any, **kwargs: Any) -> None:
+        executions.append("run_episode")
+        raise AssertionError("comparison executed before rejecting omitted review")
+
+    monkeypatch.setattr(a, "run_episode", reject_execution)
+    with pytest.raises(ValueError, match="review"):
+        a.compare_guidance(
+            case(),
+            rep,
+            (capture,),
+            lesson=lesson(rep),
+            now=2,
+            authenticate_source=host,
+            authenticate_guidance=host,
+            task_scope="finite-abstraction",
+            model_scope="scripted-v1",
+            enabled=True,
+        )
+    assert callbacks == []
+    assert executions == []
+
+
+def test_grouping_rejects_all_review_omitted_but_standalone_runs_remain_supported() -> None:
+    capture = evidence()
+    rep = a.revise(representation((capture,)), "subtract", names=("review",), enabled=True)
+    assert rep is not None
+    runs = tuple(
+        execute(rep, (capture,), condition=condition)
+        for condition in ("none", "review", "guidance", "both")
+    )
+    assert all("review" in run.episode.condition.omitted_checks for run in runs)
+    assert all("review" not in run.episode.checkpoints[0].public.allowed_actions for run in runs)
+    assert all("review" not in tuple(e.action for e in run.episode.events) for run in runs)
+    assert all(run.outcome.success for run in runs)
+    with pytest.raises(ValueError, match="review"):
+        a.GuidanceComparison(runs=runs)
+
+
+def test_four_arm_review_availability_does_not_require_policy_review_use() -> None:
+    capture = evidence()
+    rep = representation((capture,))
+    comparison = a.compare_guidance(
+        case(),
+        rep,
+        (capture,),
+        lesson=None,
+        now=2,
+        policy=f.FixedPolicy(name="speed"),
+        authenticate_source=accept,
+        task_scope="finite-abstraction",
+        model_scope="scripted-v1",
+        enabled=True,
+    )
+    assert comparison is not None
+    assert tuple("review" not in r.episode.condition.omitted_checks for r in comparison.runs) == (
+        False,
+        True,
+        False,
+        True,
+    )
+    assert tuple(
+        "review" in r.episode.checkpoints[0].public.allowed_actions for r in comparison.runs
+    ) == (False, True, False, True)
+    assert all("review" not in tuple(e.action for e in r.episode.events) for r in comparison.runs)
+
+
 @pytest.mark.parametrize("action", ("initial", "inspect_rule"))
 def test_guidance_excluded_by_current_purpose_is_not_reported_as_used(action: str) -> None:
     capture = evidence(action=action, purposes=("all_parties",))

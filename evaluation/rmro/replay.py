@@ -381,6 +381,14 @@ def _verify_outcomes(
                     or (request.external_effects and attempt.outcome is not None)
                 ):
                     raise ValueError("replay operation differs from the frozen request")
+                if episode is not None:
+                    steps = len(episode.events) + int(episode.execution_error is not None)
+                    if steps > request.max_steps or (
+                        episode.stop_reason == "step_limit" and steps != request.max_steps
+                    ):
+                        raise ValueError(
+                            "capture extent differs from the frozen request step bound"
+                        )
                 if attempt.outcome is not None:
                     if episode is None:
                         raise ValueError("outcome requires its retained capture")
@@ -605,6 +613,8 @@ def summarize_replay(
     Repeated seeds share case/dependency clusters. Missing branches and underpower
     retain unavailable intervals and unresolved decisions. Discovery cannot remove.
     Enabled calls require complete frozen source requests and recompute every outcome.
+    Captures count terminal attempted decisions and must respect frozen max_steps;
+    step-limit captures must exhaust that bound, while completion can occur earlier.
     Reserve replay_verification_upper_bound first. Settle only verification_usage or
     ReplayVerificationError.usage as new work; total usage also includes prior runs.
     """

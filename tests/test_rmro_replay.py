@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 # Local
+from evaluation.causal_records import content_digest
 from evaluation.improvement_records import ResamplingPolicy, record_digest
 from evaluation.rmro import finite as f
 from evaluation.rmro import replay as r
@@ -143,6 +144,32 @@ def freeze_request(req: r.ReplayRequest) -> r.ReplayProtocol:
             for op in req.operations
         ),
     )
+
+
+def frozen_step_bound_request(max_steps: int) -> r.ReplayRequest:
+    """Six original decisions; the declared alternative needs nine to complete."""
+    req = request(
+        variant="conditional_needed",
+        actions=("check_conditional",),
+        policy="conditional",
+        operation="alternative",
+        alternative_policy=f.FixedPolicy(name="careful"),
+        extra_readings=(f.ToolReading(action="confidence_pre", key="risk", value="1"),),
+    )
+    assert req.sequence_cutoff == 1
+    assert len(req.original.events) == 6
+    assert req.checkpoint.public.latest("risk") == "1"
+    return replace(req, max_steps=max_steps)
+
+
+def forge_request_binding(run: r.ReplayRun, req: r.ReplayRequest) -> r.ReplayRun:
+    """Restore an untrusted changed request declaration without changing retained evidence."""
+    data = run.to_dict()
+    digest = record_digest(req)
+    data["result"]["request_digest"] = digest
+    for attempt in data["result"]["attempts"]:
+        attempt["attempt_id"] = content_digest([digest, attempt["label"]])
+    return r.ReplayRun.from_dict(data)
 
 
 class Hostile:
@@ -395,6 +422,104 @@ def test_summary_requires_complete_frozen_requests_after_enablement(
         with pytest.raises(r.ReplayVerificationError, match="request") as rejected:
             r.summarize_replay(protocol, results, requests=supplied, enabled=True)
         assert rejected.value.usage == ResourceUsage()
+
+
+def test_frozen_step_bound_rejects_a_longer_completed_restored_capture() -> None:
+    req = frozen_step_bound_request(6)
+    protocol = freeze_request(req)
+    actual = execute(req)
+    partial = actual.episode_for("test")
+    assert partial is not None and len(partial.events) == 6
+    assert partial.stop_reason == "step_limit" and actual.result.attempts[1].status == "partial"
+    longer = execute(replace(req, max_steps=9))
+    completed = longer.episode_for("test")
+    assert completed is not None and len(completed.events) == 9
+    assert completed.stop_reason == "completed"
+    assert all(event.before.latest("risk") == "1" for event in completed.events[1:])
+    assert longer.result.attempts[1].outcome is not None
+    assert longer.result.attempts[1].outcome.success
+    forged = forge_request_binding(longer, req)
+    assert forged.result.attempts[1].outcome == longer.result.attempts[1].outcome
+    assert forged.result.usage == longer.result.usage
+    with pytest.raises(r.ReplayVerificationError, match="step bound") as rejected:
+        r.summarize_replay(protocol, (forged,), requests=(req,), enabled=True)
+    assert rejected.value.usage == ResourceUsage()
+
+
+def test_frozen_step_bound_rejects_an_under_bound_step_limit_capture() -> None:
+    req = frozen_step_bound_request(9)
+    protocol = freeze_request(req)
+    premature = execute(replace(req, max_steps=6))
+    partial = premature.episode_for("test")
+    assert partial is not None and len(partial.events) == 6
+    assert partial.stop_reason == "step_limit"
+    forged = forge_request_binding(premature, req)
+    with pytest.raises(r.ReplayVerificationError, match="step bound") as rejected:
+        r.summarize_replay(protocol, (forged,), requests=(req,), enabled=True)
+    assert rejected.value.usage == ResourceUsage()
+
+
+@pytest.mark.parametrize(
+    "bound, count, status", [(6, 6, "partial"), (9, 9, "observed"), (12, 9, "observed")]
+)
+def test_frozen_step_bound_accepts_exact_partial_and_early_completion(
+    bound: int, count: int, status: str
+) -> None:
+    req = frozen_step_bound_request(bound)
+    protocol = freeze_request(req)
+    run = execute(req)
+    capture = run.episode_for("test")
+    assert capture is not None and len(capture.events) == count
+    assert run.result.attempts[1].status == status
+    assert capture.execution_error is None
+    assert len(capture.events) <= req.max_steps
+    restored = r.ReplayRun.from_dict(run.to_dict())
+    summary = r.summarize_replay(protocol, (restored,), requests=(req,), enabled=True)
+    assert summary is not None and summary.verification_usage.rollouts == 4
+    assert summary.verification_usage.branches == 0
+    assert summary.usage == _sum((run.result.usage, summary.verification_usage))
+
+
+def test_frozen_step_bound_counts_an_invalid_capture_terminal_attempt() -> None:
+    req = frozen_step_bound_request(9)
+    protocol = freeze_request(req)
+    run = execute(req)
+    capture = run.episode_for("test")
+    assert capture is not None and len(capture.events) == req.max_steps
+    failed = replace(
+        capture,
+        stop_reason="execution_error",
+        execution_error=f.ContinuationError(
+            decision=f.Decision(action="consult_memory"), reason="action_unavailable"
+        ),
+        usage=_sum((capture.usage, ResourceUsage(overhead_units=1))),
+    )
+    original_attempt = run.result.attempts[1]
+    execution_usage = _sum((original_attempt.execution_usage, ResourceUsage(overhead_units=1)))
+    attempt = replace(
+        original_attempt,
+        status="invalid",
+        reason="action_unavailable",
+        outcome=None,
+        episode_digest=record_digest(failed),
+        execution_usage=execution_usage,
+        usage=_sum((execution_usage, original_attempt.audit_usage)),
+    )
+    forged = replace(
+        run,
+        episodes=(run.episodes[0], failed),
+        result=replace(
+            run.result,
+            attempts=(run.result.attempts[0], attempt),
+            episode_digests=(run.result.episode_digests[0], record_digest(failed)),
+            usage=_sum((run.result.attempts[0].usage, attempt.usage)),
+        ),
+    )
+    restored = r.ReplayRun.from_dict(forged.to_dict())
+    assert restored.result.attempts[1].outcome is None
+    with pytest.raises(r.ReplayVerificationError, match="step bound") as rejected:
+        r.summarize_replay(protocol, (restored,), requests=(req,), enabled=True)
+    assert rejected.value.usage == ResourceUsage()
 
 
 def test_summary_rejects_outcome_with_wrong_terminal_status(
@@ -810,6 +935,7 @@ def test_invalid_continuation_keeps_already_executed_suffix_and_actual_cost() ->
         variant="fresh_entities",
         actions=("review",),
         policy="gullible",
+        stratum="borderline",
         operation="alternative",
         alternative_policy=f.FixedPolicy(name="memory"),
         condition=f.RunCondition(memory_enabled=False),
@@ -833,6 +959,7 @@ def test_invalid_continuation_keeps_already_executed_suffix_and_actual_cost() ->
         prefix_digest=checkpoint.public_prefix_digest,
         operations=(operation,),
     )
+    protocol = freeze_request(req)
     run = execute(req)
     attempt = run.result.attempts[1]
     capture = run.episode_for("test")
@@ -844,6 +971,9 @@ def test_invalid_continuation_keeps_already_executed_suffix_and_actual_cost() ->
     assert attempt.execution_usage.branches == 1
     assert tuple(event.action for event in capture.events[1:]) == ("inspect_rule",)
     assert r.ReplayRun.from_dict(run.to_dict()) == run
+    summary = r.summarize_replay(protocol, (run,), requests=(req,), enabled=True)
+    assert summary is not None and summary.verification_usage.rollouts == 2
+    assert summary.verification_usage.branches == 0
     assert capture.execution_error is not None
     forged = replace(
         capture,
@@ -864,11 +994,13 @@ def test_immediate_closed_failure_keeps_attempted_decision_and_settles_budget() 
         variant="fresh_entities",
         actions=("review",),
         policy="gullible",
+        stratum="borderline",
         operation="alternative",
         alternative_policy=f.FixedPolicy(name="memory"),
         condition=f.RunCondition(memory_enabled=False),
         extra_readings=(f.ToolReading(action="confidence_pre", key="memory_enabled", value="yes"),),
     )
+    protocol = freeze_request(req)
     budget = new_budget(default_protocol(), enabled=True)
     assert budget is not None
     budget = replace(
@@ -889,6 +1021,9 @@ def test_immediate_closed_failure_keeps_attempted_decision_and_settles_budget() 
     assert run.budget_state.attempts[1].status == "failed"
     assert run.budget_state.charged == run.result.usage
     assert r.ReplayRun.from_dict(run.to_dict()) == run
+    summary = r.summarize_replay(protocol, (run,), requests=(req,), enabled=True)
+    assert summary is not None and summary.verification_usage.rollouts == 2
+    assert summary.verification_usage.branches == 0
     forged = replace(
         capture,
         execution_error=replace(
