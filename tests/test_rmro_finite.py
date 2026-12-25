@@ -768,3 +768,20 @@ def test_canonical_prediction_timestamps_reject_malformed_records(
     event = prediction_event(confidence)
     with pytest.raises(ValueError, match="prediction timing mismatch"):
         with_prediction_at(event, timestamp, entry)
+
+
+@pytest.mark.parametrize("reason", ["action_unavailable", "closed_execution_invalid"])
+def test_canonical_continuation_errors_accept_supported_reasons(reason: str) -> None:
+    error = f.ContinuationError(decision=f.Decision(action="consult_memory"), reason=reason)
+    assert f.ContinuationError.from_dict(error.to_dict()) == error
+
+
+@pytest.mark.parametrize("entry", ["constructor", "from_dict"])
+def test_canonical_continuation_errors_reject_unknown_reason(entry: str) -> None:
+    data = f.ContinuationError(decision=None, reason="action_unavailable").to_dict()
+    data["reason"] = "unknown_terminal_reason"
+    with pytest.raises(ValueError, match="unsupported choice"):
+        if entry == "constructor":
+            f.ContinuationError(decision=None, reason="unknown_terminal_reason")
+        else:
+            f.ContinuationError.from_dict(data)
