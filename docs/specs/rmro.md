@@ -215,6 +215,24 @@ and parameter grids, and equal subcaps, alongside the global ledger. Meta and co
 results never update L3. `control="frozen"`, `"no_memory"` and `"uniform"` use existing generator
 constructors; `uniform_control(protocol, enabled=True)` exposes fixed equal allocation for callers.
 
+The runner partitions each complete ordered reference roster into batches of at most 20 jobs.
+The same partition applies to both meta arms. A 40-job pool receives two separately admitted
+120-second batch opportunities; an 80-job pool receives four. The default global 3600-second cap
+and equal 1200-second meta-arm caps still apply, as do the unchanged count reservations and
+confirmation reserve. Each extra batch incurs one actual orchestration overhead unit, a separate ledger attempt
+and measured elapsed overhead. Work/member identities, semantic digests and cost-sensitive results
+can therefore change. Twenty jobs is a scheduling policy, not a runtime guarantee.
+
+After a completed reference batch, `phase_part="reference"`, `next_index=1` identifies job offset
+20. The runner admits comparisons only after the full reference roster completes. A later uncertain
+batch retains its whole request and actual members; prior chunks remain settled exactly once.
+Continuation requires exact current state and host custody under the same running code. Do not
+upgrade a live host or reinterpret saved cursors from the prior 64-job schedule. Old artifacts
+remain historical evidence of their original schedule; serialized records grant no continuation
+authority. Partition, pause, pending-cost and custody regressions are in
+`tests/test_rmro_search_reference_batches.py`; actual finite-owner checks remain in
+`tests/test_rmro_search.py`.
+
 `SearchRun` is a batch of separately bounded owner members: compact `SearchState`, `WorkBatch`
 and `MemberAttempt` declarations, complete finite scenarios/episodes, metrics, generation records,
 lineage, frozen replay requests/results, abstraction inputs/results, meta assessment and separate

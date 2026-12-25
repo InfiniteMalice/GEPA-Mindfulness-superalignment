@@ -1252,8 +1252,11 @@ def test_reference_plan_preserves_exact_conditions_and_splits_into_bounded_batch
         )
 
     monkeypatch.setattr(runner, "_evaluation", declared_reference)
-    run = runner.advance(max_dispatches=2, max_members=None)
-    assert tuple(len(b.members) for b in run.batches) == (64, 16)
+    run = runner.advance(max_dispatches=4, max_members=None)
+    assert tuple(len(b.members) for b in run.batches) == (20, 20, 20, 20)
+    assert calls == [
+        (s.source_id, seed, p.name, record_digest(runner._condition(i))) for s, seed, p, i in jobs
+    ]
     assert len(calls) == len(set(calls)) == 80
     assert not run.captures
     assert run.state.budget.pending.rollouts == 0
