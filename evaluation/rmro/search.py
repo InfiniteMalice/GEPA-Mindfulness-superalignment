@@ -510,6 +510,7 @@ class _Runner:
                     tuple(sorted(self.phase_selections.items())),
                     tuple(sorted(self.selections.items())),
                     tuple(sorted(self.meta_budgets.items())),
+                    tuple(sorted(self.meta_comparisons.items())),
                     self.reference_jobs,
                     self.meta,
                     self.requests,
