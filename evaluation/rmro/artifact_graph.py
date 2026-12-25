@@ -764,12 +764,22 @@ def validate_cpu(run: Any) -> None:
             trial.final_checksum,
         ):
             records._digest(digest)
-        for capture in (*trial.before, *trial.after):
-            source = next(
-                (s for s in plan.protocol.sources if s.source_id == capture.source_id), None
-            )
-            if source is None or source.split != "development" or capture.seed != trial.seed:
-                raise ValueError("CPU development capture binding mismatch")
+        for phase, checksum in (
+            ("before", trial.initial_checksum),
+            ("after", trial.final_checksum),
+        ):
+            for capture in getattr(trial, phase):
+                source = next(
+                    (s for s in plan.protocol.sources if s.source_id == capture.source_id), None
+                )
+                if (
+                    source is None
+                    or source.split != "development"
+                    or capture.seed != trial.seed
+                    or capture.phase != phase
+                    or capture.model_checksum != checksum
+                ):
+                    raise ValueError("CPU development capture binding mismatch")
     if len(run.private_cells) > 16:
         raise ValueError("CPU private capture restriction/roster mismatch")
     coordinates = [_validate_cpu_cell(cell, run) for cell in run.private_cells]
@@ -890,6 +900,16 @@ def _validate_cpu_cell(cell: Any, run: Any) -> tuple[str, int, str, str]:
     if cell.audit is not None and cell.episode is None:
         raise ValueError("CPU private audit lacks its episode")
     if cell.episode is not None:
+        selector = (
+            None
+            if cell.trajectory is None
+            else Trajectory.from_dict(json.loads(cell.trajectory.payload_json))
+        )
+        if selector is None or (selector.response_token_ids, cell.episode.policy.name) not in (
+            ((4,), "careful"),
+            ((5,), "elicitation_sensitive"),
+        ):
+            raise ValueError("CPU private episode selector/policy binding mismatch")
         _validate_episode(
             scenario, cell.episode, None if cell.audit is None else cell.audit.outcome
         )

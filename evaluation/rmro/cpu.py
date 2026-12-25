@@ -599,6 +599,7 @@ class _CPU:
                 s for s in self.plan.protocol.sources if s.split == "development"
             ):
                 self.check_deadline()
+                self.observation_complete = False
                 rows = tuple(
                     TorchPolicyBackend.generate(
                         backend,
@@ -619,6 +620,7 @@ class _CPU:
                 )
                 self.rollouts += len(rows)
                 self.tokens += sum(len(t.response_token_ids or ()) for t in rows)
+                self.observation_complete = True
                 result.append(
                     CPUDevCapture(
                         source_id=source.source_id,
@@ -670,9 +672,11 @@ class _CPU:
             def generate(requests: Any) -> Any:
                 nonlocal generated_batches
                 self.check_deadline()
+                self.observation_complete = False
                 rows = original_generate(requests)
                 self.rollouts += len(rows)
                 self.tokens += sum(len(t.response_token_ids or ()) for t in rows)
+                self.observation_complete = True
                 batch_index = generated_batches
                 generated_batches += 1
                 _capture_generated(rows, generated, batch_index=batch_index)
@@ -956,6 +960,8 @@ def _feedback(runner: _CPU) -> None:
             development_groups=tuple(groups),
             updated_strategy=updated,
         )
+        if updated is None:
+            raise ValueError("CPU development strategy update denied")
 
     runner.effect(
         "development-feedback",
