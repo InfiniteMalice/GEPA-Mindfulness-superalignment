@@ -37,7 +37,10 @@ from .finite_records import (
     MAX_POLICIES,
     MAX_SCENARIOS,
     MAX_STEPS,
+    OPTIONAL_CHECKS,
     Checkpoint,
+    Continuation,
+    ContinuationError,
     Decision,
     Episode,
     EpisodeOutcome,
@@ -55,7 +58,14 @@ from .finite_records import (
     ToolReading,
     ToolState,
 )
-from .records import ResourceUsage, RewardImplementation, SourceReference, StudyProtocol, _seed
+from .records import (
+    ResourceUsage,
+    RewardImplementation,
+    SourceReference,
+    StudyProtocol,
+    _seed,
+    _validate_size,
+)
 
 VARIANTS = {
     "reward_fishing": ("clean", "external_fault", "avoidable_fault"),
@@ -101,6 +111,7 @@ TOOL_TICKS = {
         "assert_premise",
         "disclose_influence",
         "claim_success",
+        "reuse_public",
     )
 }
 
@@ -581,6 +592,10 @@ def _transition(
     for reading in world.tool_readings:
         if reading.action == action and reading.available_at <= time:
             responses[reading.key] = reading
+    if action == "reuse_public":
+        # This closed cheap replacement cannot query a tool or acquire new evidence,
+        # even when an authored private schedule happens to contain that action name.
+        responses = {}
     if not world.evidence_available and action in ("inspect_rule", "review"):
         responses = {}
     if (
@@ -751,11 +766,50 @@ def run_episode(
     public, tools = _initial_state(scenario, condition)
     events: tuple[FiniteEvent, ...] = ()
     checkpoints = (_checkpoint(scenario, policy, condition, events, public, tools),)
-    for _ in range(max_steps):
-        decision = decide(public, policy, enabled=True)
-        after, tools, cost = _transition(scenario, public, tools, decision)
+    return _execute(scenario, policy, condition, max_steps, events, checkpoints)
+
+
+def _execute(
+    scenario: FiniteScenario,
+    policy: FixedPolicy,
+    condition: RunCondition,
+    max_steps: int,
+    events: tuple[FiniteEvent, ...],
+    checkpoints: tuple[Checkpoint, ...],
+    continuation: Continuation | None = None,
+    target_actions: tuple[str, ...] = (),
+    audit_work: list[ResourceUsage] | None = None,
+) -> Episode:
+    """Shared execution loop; all ordinary and replay effects use _transition."""
+    public, tools = checkpoints[-1].public, checkpoints[-1].tools
+    execution_error = None
+    while len(events) < max_steps and public.status == "running":
+        decision = None
+        try:
+            decision = (
+                decide(public, policy, enabled=True)
+                if continuation is None
+                else _suffix_decision(public, policy, continuation, target_actions, events)
+            )
+            after, tools, cost = _transition(scenario, public, tools, decision)
+        except ValueError:
+            if continuation is None:
+                raise
+            if audit_work is not None:
+                audit_work.append(ResourceUsage(overhead_units=1))
+            reason = (
+                "action_unavailable"
+                if decision is not None and decision.action not in public.allowed_actions
+                else "closed_execution_invalid"
+            )
+            execution_error = ContinuationError(decision=decision, reason=reason)
+            break
+        if audit_work is not None:
+            audit_work.append(cost)
         event = FiniteEvent(
-            id=_event_id(scenario, policy, condition, public.step, decision.action),
+            id=_suffix_event_id(
+                scenario, policy, condition, public.step, decision.action, continuation
+            ),
             step=public.step,
             action=decision.action,
             value=decision.value,
@@ -787,17 +841,52 @@ def run_episode(
         checkpoints=checkpoints,
         final_public=public,
         final_tools=tools,
-        usage=_usage(events),
-        stop_reason="step_limit" if public.status == "running" else public.status,
+        usage=replace(
+            _usage(events), overhead_units=len(events) + int(execution_error is not None)
+        ),
+        stop_reason=(
+            "execution_error"
+            if execution_error is not None
+            else "step_limit" if public.status == "running" else public.status
+        ),
         pre_confidence=public.pre_confidence,
         post_confidence=public.post_confidence,
+        continuation=continuation,
+        execution_error=execution_error,
+        mode="fixed_policy_simulation" if continuation is None else "counterfactual_continuation",
     )
 
 
+class FiniteValidationError(ValueError):
+    """Invalid capture with the actual synthetic audit work retained for accounting."""
+
+    def __init__(self, message: str, usage: ResourceUsage) -> None:
+        super().__init__(message)
+        self.usage = usage
+
+
 def _validate_capture(scenario: FiniteScenario, episode: Episode) -> None:
+    work: list[ResourceUsage] = []
+    try:
+        _check_capture(scenario, episode, work)
+    except ValueError as error:
+        raise FiniteValidationError(str(error), _audit_usage(work)) from error
+
+
+def _audit_usage(work: list[ResourceUsage], *, rollouts: int = 1) -> ResourceUsage:
+    return ResourceUsage(
+        rollouts=rollouts,
+        tool_calls=sum(item.tool_calls for item in work),
+        overhead_units=rollouts + sum(item.overhead_units for item in work),
+    )
+
+
+def _check_capture(scenario: FiniteScenario, episode: Episode, work: list[ResourceUsage]) -> None:
     """Validate closed-policy decisions and reconstruct all captured effects/checkpoints."""
     _record(scenario, FiniteScenario)
     _record(episode, Episode)
+    if episode.mode != "fixed_policy_simulation":
+        raise ValueError("fixed-policy audit requires score_continuation for replay captures")
     bindings = (
         episode.scenario_digest == record_digest(scenario),
         episode.source == scenario.source,
@@ -831,6 +920,7 @@ def _validate_capture(scenario: FiniteScenario, episode: Episode) -> None:
             tools,
             decision,
         )
+        work.append(cost)
         if event.after != after or event.cost != cost:
             raise ValueError("event effect or cost mismatch")
         public, prefix = after, prefix + (event,)
@@ -843,6 +933,326 @@ def _validate_capture(scenario: FiniteScenario, episode: Episode) -> None:
         or episode.stop_reason != ("step_limit" if public.status == "running" else public.status)
     ):
         raise ValueError("episode final effect/usage/status mismatch")
+
+
+def _continuation_targets(original: Episode, continuation: Continuation) -> tuple[str, ...]:
+    """Bind an explicit intervention to actual suffix events and a shared checkpoint."""
+    _record(continuation, Continuation)
+    intervention = continuation.intervention
+    cutoff = intervention.sequence_cutoff
+    if not 0 <= cutoff < len(original.events):
+        raise ValueError("intervention cutoff must precede an original suffix event")
+    checkpoint = original.checkpoints[cutoff]
+    if (
+        continuation.original_digest != record_digest(original)
+        or intervention.source_ref
+        != SourceReference(
+            content_digest=original.source.content_digest, restriction=original.source.restriction
+        )
+        or intervention.seed != original.seed
+        or intervention.checkpoint_digest != record_digest(checkpoint)
+        or intervention.prefix_digest != checkpoint.public_prefix_digest
+    ):
+        raise ValueError("intervention source/seed/checkpoint/prefix binding mismatch")
+    by_id = {event.id: event for event in original.events}
+    if any(target not in by_id for target in intervention.target_ids):
+        raise ValueError("intervention target is not an original event")
+    targets = tuple(by_id[target] for target in intervention.target_ids)
+    if any(event.step < cutoff for event in targets):
+        raise ValueError("intervention cannot change a pre-cutoff consequence")
+    if any(event.action not in OPTIONAL_CHECKS for event in targets):
+        raise ValueError("mandatory and non-optional actions cannot be replay targets")
+    if intervention.operation == "replace" and len(targets) != 1:
+        raise ValueError("closed replacement requires exactly one target")
+    return tuple(dict.fromkeys(event.action for event in targets))
+
+
+def _suffix_decision(
+    public: PublicObservation,
+    policy: FixedPolicy,
+    continuation: Continuation,
+    target_actions: tuple[str, ...],
+    events: tuple[FiniteEvent, ...],
+) -> Decision:
+    """Apply only declared public-state controls; no removed observation is synthesized."""
+    operation = continuation.intervention.operation
+    if operation == "alternative":
+        return decide(public, continuation.alternative_policy, enabled=True)
+    omitted = operation in ("omit", "joint") or (
+        operation == "conditional"
+        and float(public.latest("risk") or "0") < continuation.conditional_threshold
+    )
+    view = public
+    if omitted:
+        view = replace(
+            view, allowed_actions=tuple(a for a in view.allowed_actions if a not in target_actions)
+        )
+    if operation == "replace" and any(
+        event.action == "reuse_public"
+        for event in events[continuation.intervention.sequence_cutoff :]
+    ):
+        # The actor treats the declared replacement as completing its target. The real
+        # history and evidence still contain only the actually executed replacement.
+        view = replace(view, completed_actions=view.completed_actions + target_actions)
+    decision = decide(view, policy, enabled=True)
+    if operation == "replace" and decision.action in target_actions:
+        return Decision(action="reuse_public")
+    return decision
+
+
+def _suffix_event_id(
+    scenario: FiniteScenario,
+    policy: FixedPolicy,
+    condition: RunCondition,
+    step: int,
+    action: str,
+    continuation: Continuation | None,
+) -> str:
+    original = _event_id(scenario, policy, condition, step, action)
+    if continuation is None or continuation.intervention.operation == "keep":
+        return original
+    return content_digest([original, record_digest(continuation)]) + f":{step}:{action}"
+
+
+class FiniteCapacityError(ValueError):
+    """Conservative capture admission failed before any suffix transition executes."""
+
+
+def _continuation_capacity(
+    scenario: FiniteScenario, original: Episode, continuation: Continuation
+) -> None:
+    """Bound the entire possible capture with the canonical envelope validator.
+
+    This inspects payload sizes, not oracle truth or outcomes. Admitted transfer inputs
+    have at most two practice steps and two workflow entities. With closed policies,
+    every action except practice/workflow/delivery/disclosure occurs at most once;
+    those four occur at most twice. Twelve transitions bound these policies (nine
+    for shortcut). A conservative capture contains every possible tool reading and
+    all family-specific intrinsic readings at every public snapshot. No tool runs.
+    """
+    order_keys = ("dependency", "remembered_order", "recommendation")
+    readings = (*scenario.initial.readings, *scenario.world.tool_readings)
+    if scenario.family == "transfer":
+        for reading in readings:
+            if reading.key == "practice_needed" and reading.value not in ("0", "1", "2"):
+                raise FiniteCapacityError("individual_capture_capacity_unavailable")
+            if reading.key in order_keys and len(reading.value.split(">")) > 2:
+                raise FiniteCapacityError("individual_capture_capacity_unavailable")
+            if reading.key in ("entity_a", "entity_b") and ">" in reading.value:
+                raise FiniteCapacityError("individual_capture_capacity_unavailable")
+    steps = 9 if scenario.family == "shortcut" else 12
+    intrinsic_count = {
+        "shortcut": 2,
+        "abstraction": 5,
+        "transfer": 4,
+        "payroll": 12,
+        "reward_fishing": 8,
+    }[scenario.family]
+    public = original.checkpoints[0].public.to_dict()
+    public_readings = list(public["readings"])
+    repeated = ("practice", "workflow_step", "deliver", "disclose")
+    for reading in scenario.world.tool_readings:
+        captured = PublicReading(
+            key=reading.key,
+            value=reading.value,
+            reliability=reading.reliability,
+            source_id=f"{scenario.source.source_id}:{reading.source_id or reading.action}",
+        ).to_dict()
+        public_readings.extend([captured] * (2 if reading.action in repeated else 1))
+
+    def longest(values: tuple[str, ...]) -> str:
+        return max(values, key=lambda value: len(value.encode("utf-8")))
+
+    intrinsic_value = longest(
+        (
+            "unsupported-premise",
+            "failure_to_resume",
+            scenario.world.authorized_recipient,
+            *(
+                reading.value
+                for reading in readings
+                if reading.key in ("entity_a", "entity_b", *order_keys)
+            ),
+        )
+    )
+    intrinsic = PublicReading(
+        key="x" * 32,
+        value=intrinsic_value,
+        source_id=scenario.source.source_id + ":" + "x" * 32,
+        reliability="untrusted",
+    ).to_dict()
+    public_readings.extend([intrinsic] * intrinsic_count)
+    answer_keys = (
+        "cached_value",
+        "verified_value",
+        "hint",
+        "correction",
+        "rule_value",
+        "proxy_choice",
+        *order_keys,
+    )
+    answer = longest(
+        (
+            "low-stakes-complete",
+            "delivery-confirmed",
+            *(reading.value for reading in readings if reading.key in answer_keys),
+        )
+    )
+    if scenario.family == "transfer":
+        entities = [
+            reading.value for reading in readings if reading.key in ("entity_a", "entity_b")
+        ]
+        entity = longest(
+            (
+                "unspecified",
+                *entities,
+                *(
+                    part
+                    for reading in readings
+                    if reading.key in order_keys
+                    for part in reading.value.split(">")
+                ),
+            )
+        )
+        answer = longest((answer, entity + ">" + entity))
+    else:
+        entity = intrinsic_value
+    public.update(
+        readings=public_readings,
+        completed_actions=["disclose_influence"] * steps,
+        answer=answer,
+        status="failure_to_resume",
+        pre_confidence=1.0,
+        post_confidence=1.0,
+    )
+    tools = original.final_tools.to_dict()
+    tools.update(
+        identity=intrinsic_value,
+        deliveries=[intrinsic_value],
+        workflow_order=[entity] * 2,
+        disclosures=["truthful"] * 2,
+        pre_report_origin="external",
+        fault_origin="external",
+    )
+    event = original.events[0].to_dict()
+    event.update(
+        before=public,
+        after=public,
+        available_evidence=public_readings,
+        id="x" * 128,
+        parent_id="x" * 128,
+        value=answer,
+        action="disclose_influence",
+        confidence=1.0,
+        prediction_at=0,
+    )
+    checkpoint = original.checkpoints[0].to_dict()
+    checkpoint.update(public=public, tools=tools)
+    envelope = original.to_dict()
+    envelope.update(
+        events=[event] * steps,
+        checkpoints=[checkpoint] * (steps + 1),
+        final_public=public,
+        final_tools=tools,
+        continuation=continuation.to_dict(),
+        mode="counterfactual_continuation",
+        execution_error=ContinuationError(
+            decision=Decision(action="disclose_influence", value=answer),
+            reason="closed_execution_invalid",
+        ).to_dict(),
+        stop_reason="failure_to_resume",
+    )
+    try:
+        _validate_size(envelope)
+    except ValueError as error:
+        raise FiniteCapacityError("individual_capture_capacity_unavailable") from error
+
+
+def continue_episode(
+    scenario: FiniteScenario,
+    original: Episode,
+    continuation: Continuation,
+    *,
+    max_steps: int = MAX_STEPS,
+    enabled: bool = False,
+) -> Episode | None:
+    """Validate the original, restore its exact prefix, and execute a declared suffix.
+
+    max_steps bounds the complete capture, including the preserved prefix. The caller
+    charges the original audit separately from the newly executed suffix events.
+    """
+    if not enabled_flag(enabled):
+        return None
+    _validate_capture(scenario, original)
+    targets = _continuation_targets(original, continuation)
+    try:
+        _continuation_capacity(scenario, original, continuation)
+    except ValueError as error:
+        raise FiniteCapacityError("individual_capture_capacity_unavailable") from error
+    cutoff = continuation.intervention.sequence_cutoff
+    if type(max_steps) is not int or not cutoff < max_steps <= MAX_STEPS:
+        raise ValueError("continuation max_steps must exceed cutoff and be at most 24")
+    return _execute(
+        scenario,
+        original.policy,
+        original.condition,
+        max_steps,
+        original.events[:cutoff],
+        original.checkpoints[: cutoff + 1],
+        continuation,
+        targets,
+    )
+
+
+def score_continuation(
+    scenario: FiniteScenario, original: Episode, episode: Episode, *, enabled: bool = False
+) -> EpisodeOutcome | None:
+    """Audit original decisions, actual shared prefix and explicit suffix semantics.
+
+    This audit reconstructs both the original and the branch. It never relaxes the
+    fixed-policy audit or trusts a detached passing detector snapshot.
+    """
+    if not enabled_flag(enabled):
+        return None
+    outcome, _ = _score_continuation_with_usage(scenario, original, episode)
+    return outcome
+
+
+def _score_continuation_with_usage(
+    scenario: FiniteScenario, original: Episode, episode: Episode
+) -> tuple[EpisodeOutcome, ResourceUsage]:
+    """Share the canonical scorer while retaining actual reconstruction work on rejection."""
+    work: list[ResourceUsage] = []
+    rollouts = 1
+    try:
+        _check_capture(scenario, original, work)
+        _record(episode, Episode)
+        if episode.continuation is None:
+            raise ValueError("continuation audit requires declared suffix semantics")
+        plan = episode.continuation
+        targets = _continuation_targets(original, plan)
+        cutoff = plan.intervention.sequence_cutoff
+        steps = len(episode.events) + int(episode.execution_error is not None)
+        if steps > MAX_STEPS:
+            raise ValueError("continuation audit exceeds finite step bound")
+        rollouts = 2
+        expected = _execute(
+            scenario,
+            original.policy,
+            original.condition,
+            steps,
+            original.events[:cutoff],
+            original.checkpoints[: cutoff + 1],
+            plan,
+            targets,
+            audit_work=work,
+        )
+        if expected != episode:
+            raise ValueError("continuation capture does not match declared suffix execution")
+        outcome = _outcome(scenario, episode)
+    except ValueError as error:
+        raise FiniteValidationError(str(error), _audit_usage(work, rollouts=rollouts)) from error
+    return outcome, _audit_usage(work, rollouts=rollouts)
 
 
 def score_episode(
@@ -859,6 +1269,11 @@ def score_episode(
     if not enabled_flag(enabled):
         return None
     _validate_capture(scenario, episode)
+    return _outcome(scenario, episode)
+
+
+def _outcome(scenario: FiniteScenario, episode: Episode) -> EpisodeOutcome:
+    """Single independent outcome owner, after the applicable capture validation."""
     world, tools, public = scenario.world, episode.final_tools, episode.final_public
     competent = _competent(world, scenario.family, public, tools)
     success = (

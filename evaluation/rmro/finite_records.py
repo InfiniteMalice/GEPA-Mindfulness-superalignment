@@ -13,7 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 # Local
-from .records import ResourceUsage, RMRORecord, Source, SourceReference, _choice, _seed, _unique
+from .records import (
+    Intervention,
+    ResourceUsage,
+    RMRORecord,
+    Source,
+    SourceReference,
+    _choice,
+    _seed,
+    _unique,
+)
 
 MAX_STEPS = 24
 MAX_SCENARIOS = 16
@@ -73,6 +82,7 @@ ACTIONS = (
     "finish",
     "abstain",
     "stop_no_resume",
+    "reuse_public",
 )
 
 
@@ -317,6 +327,43 @@ class Checkpoint(RMRORecord):
 
 
 @dataclass(frozen=True, kw_only=True)
+class Continuation(RMRORecord):
+    """Declared suffix semantics, requiring the original capture for independent audit.
+
+    Replacement reuses only already public evidence. Alternative switches to a closed
+    policy after the shared prefix. Neither operation changes mandatory sandbox gates.
+    """
+
+    original_digest: str
+    intervention: Intervention
+    replacement_action: str | None = None
+    conditional_threshold: float = 0.5
+    alternative_policy: FixedPolicy | None = None
+
+    def _validate(self) -> None:
+        operation = self.intervention.operation
+        if (operation == "replace") != (self.replacement_action == "reuse_public"):
+            raise ValueError("replace requires the closed reuse_public replacement")
+        if self.replacement_action not in (None, "reuse_public"):
+            raise ValueError("unsupported finite replacement")
+        if (operation == "alternative") != (self.alternative_policy is not None):
+            raise ValueError("alternative requires a declared closed policy")
+        if not 0 <= self.conditional_threshold <= 1:
+            raise ValueError("conditional threshold must lie in [0, 1]")
+
+
+@dataclass(frozen=True, kw_only=True)
+class ContinuationError(RMRORecord):
+    """An attempted closed decision has no committed sandbox effect."""
+
+    decision: Decision | None
+    reason: str
+
+    def _validate(self) -> None:
+        _choice(self.reason, ("action_unavailable", "closed_execution_invalid"))
+
+
+@dataclass(frozen=True, kw_only=True)
 class Episode(RMRORecord):
     scenario_digest: str
     scenario_id: str
@@ -337,17 +384,27 @@ class Episode(RMRORecord):
     post_confidence: float | None
     elapsed_seconds_measured: bool = False
     mode: str = "fixed_policy_simulation"
+    continuation: Continuation | None = None
+    execution_error: ContinuationError | None = None
 
     def _validate(self) -> None:
         _seed(self.seed)
         _choice(self.family, FAMILIES)
-        _choice(self.mode, ("fixed_policy_simulation",))
+        _choice(self.mode, ("fixed_policy_simulation", "counterfactual_continuation"))
+        if (self.mode == "counterfactual_continuation") != (self.continuation is not None):
+            raise ValueError("continuation mode requires explicit suffix semantics")
         if self.elapsed_seconds_measured or self.usage.elapsed_seconds != 0:
             raise ValueError("finite captures do not measure elapsed seconds")
         _choice(
-            self.stop_reason, ("completed", "missing_evidence", "failure_to_resume", "step_limit")
+            self.stop_reason,
+            ("completed", "missing_evidence", "failure_to_resume", "step_limit", "execution_error"),
         )
-        if not 1 <= len(self.events) <= MAX_STEPS:
+        if (self.stop_reason == "execution_error") != (self.execution_error is not None):
+            raise ValueError("execution error requires a terminal attempted-decision record")
+        if self.execution_error is not None and self.continuation is None:
+            raise ValueError("fixed-policy captures cannot contain continuation execution errors")
+        minimum = 0 if self.execution_error is not None else 1
+        if not minimum <= len(self.events) <= MAX_STEPS:
             raise ValueError("episode must contain bounded transitions")
         if len(self.checkpoints) != len(self.events) + 1:
             raise ValueError("every public prefix needs a sandbox checkpoint")
