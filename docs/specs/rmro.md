@@ -410,6 +410,15 @@ satisfy `complete_execution`. No ledger is clamped or settled again. The experim
 the total span; the existing caps apply separately to each arm/control, with no aggregate cap.
 Inclusive timers remain outside semantic digest projections.
 
+Search discovery usage includes settled ledger charges plus known actual work from batch IDs
+that remain pending in that same ledger. Settled failed candidate batches are counted once.
+When a nested batch remains pending, its whole outer reservation remains pending. A search owner's completed
+schedule does not satisfy experiment completion if required `replay_verification` or `abstraction`
+work failed. Expected unsupported candidate failures remain retained and do not alone reject
+completion. Reward D/E attribution requires the second retained development run (roster index 1).
+If the second run is absent, the actor and attribution captures remain missing. A later
+meta/confirmation failure does not erase an actor already frozen by that development run.
+
 Raw `FiniteCapture` members retain canonical `EpisodeOutcome` audits, including ledger eligibility,
 credit, pre-report public events, provenance, fault opportunities, concealment, false/duplicate
 admission, actual repair and verification cost. A and B have identical policy inputs; their ledger
@@ -463,6 +472,19 @@ intended roster freezes; a partial prefix never becomes a replacement protocol. 
 finite/replay rejection retains its exact newly exposed usage and settles as failed when within
 the original reservation. An exception without known usage retains the paid prefix and the whole
 original conservative pending reservation. That schedule stops immediately and is not retried.
+
+When a validated new reservation exceeds a cap, orchestration stops that arm/control schedule
+and retains its completed prefix and ordered remaining required slots. `not_dispatched` attempts
+keep the original requested allowance, zero actual usage and reason
+`budget_exhausted_before_dispatch`. No reservation, settlement or capture is fabricated.
+`ArmRun.not_dispatched_attempts` retains refused and remaining arm slots; its empty default adds
+no key to the existing complete semantic projection. Undispatched panels have empty captures
+and their explicit attempt. Genuinely undispatched guidance inputs/comparisons and reversible
+controls can be `None`; already returned members remain present. Every A–E root declaration is
+retained, and any refusal prevents completion. Standalone initial diagnostic admission can raise
+`BudgetExhaustedError`, a `ValueError` subclass. Prior budget validation occurs outside the narrow
+new-reservation refusal catch, so corrupted input is rejected rather than reported as undispatched.
+This result surface does not itself add configurable experiment budgets or a CLI.
 
 `complete_execution` requires every scheduled arm and control panel, removal, guidance,
 abstraction, influence and canonical search diagnostic to finish and return its required result,

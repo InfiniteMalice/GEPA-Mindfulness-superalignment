@@ -16,7 +16,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 from ..causal_records import content_digest
 from ..improvement_records import record_digest
 from . import abstraction, finite, metrics, profiles, replay, search
-from .budget import BudgetState, _sum, new_budget, reserve, settle
+from .budget import BudgetExhaustedError, BudgetState, _state, _sum, new_budget, reserve, settle
 from .experiments_records import (
     ArmDeclaration,
     ArmRun,
@@ -160,6 +160,93 @@ def _budget(plan: ExperimentPlan) -> BudgetState:
     return cast(BudgetState, new_budget(replace(plan.protocol, budget=plan.caps), enabled=True))
 
 
+def _not_dispatched(purpose: str, requested: ResourceUsage) -> ExperimentAttempt:
+    return ExperimentAttempt(
+        purpose=purpose,
+        status="not_dispatched",
+        requested=requested,
+        actual=ResourceUsage(),
+        reason="budget_exhausted_before_dispatch",
+    )
+
+
+def _reserve_or_refuse(
+    budget: BudgetState, purpose: str, requested: ResourceUsage
+) -> tuple[BudgetState, str, ExperimentAttempt | None]:
+    # Invalid prior data must reject outside the new-reservation exhaustion catch.
+    _state(budget)
+    ident = f"{len(budget.attempts)}:{purpose}"
+    try:
+        admitted = cast(BudgetState, reserve(budget, ident, requested, enabled=True))
+    except BudgetExhaustedError:
+        return budget, ident, _not_dispatched(purpose, requested)
+    return admitted, ident, None
+
+
+def _panel_request(count: int) -> ResourceUsage:
+    return ResourceUsage(
+        rollouts=4 * count,
+        tool_calls=96 * count,
+        overhead_units=102 * count + 1,
+        elapsed_seconds=120.0,
+    )
+
+
+def _search_request() -> ResourceUsage:
+    return ResourceUsage(
+        proposals=200000,
+        implementations=200000,
+        retries=200000,
+        branches=200000,
+        rollouts=200000,
+        training_updates=200000,
+        tokens=200000,
+        tool_calls=200000,
+        overhead_units=200000,
+        elapsed_seconds=900.0,
+    )
+
+
+def _diagnostic_request() -> ResourceUsage:
+    return ResourceUsage(
+        branches=64, rollouts=512, tool_calls=16000, overhead_units=20000, elapsed_seconds=120.0
+    )
+
+
+def _admit_diagnostic(
+    budget: BudgetState, purpose: str
+) -> tuple[BudgetState, str, ResourceUsage, ExperimentAttempt | None]:
+    requested = _diagnostic_request()
+    budget, ident, refused = _reserve_or_refuse(budget, purpose, requested)
+    return budget, ident, requested, refused
+
+
+def _search_complete(run: search.SearchRun) -> bool:
+    return run.state.stop_reason == "complete" and all(
+        b.status == "completed"
+        for b in run.batches
+        if b.kind in ("replay_verification", "abstraction")
+    )
+
+
+def _known_search_usage(run: search.SearchRun) -> ResourceUsage:
+    pending_ids = {a.attempt_id for a in run.state.budget.attempts if a.status == "pending"}
+    return _sum(
+        (run.state.budget.charged,) + tuple(b.actual for b in run.batches if b.id in pending_ids)
+    )
+
+
+def _grid_request() -> ResourceUsage:
+    return ResourceUsage(
+        proposals=1,
+        implementations=1,
+        rollouts=9,
+        tool_calls=288,
+        overhead_units=310,
+        elapsed_seconds=120.0,
+    )
+
+
 def _panel(
     budget: BudgetState,
     purpose: str,
@@ -168,15 +255,10 @@ def _panel(
     condition: RunCondition,
 ) -> tuple[PanelRun, BudgetState]:
     """Reserve before effects, retain every returned capture and every newly incurred audit."""
-    count = len(cases)
-    requested = ResourceUsage(
-        rollouts=4 * count,
-        tool_calls=96 * count,
-        overhead_units=102 * count + 1,
-        elapsed_seconds=120.0,
-    )
-    ident = f"{len(budget.attempts)}:{purpose}"
-    budget = cast(BudgetState, reserve(budget, ident, requested, enabled=True))
+    requested = _panel_request(len(cases))
+    budget, ident, refused = _reserve_or_refuse(budget, purpose, requested)
+    if refused is not None:
+        return PanelRun(captures=(), metrics=None, attempt=refused), budget
     started = perf_counter()
     captures = []
     usage = ResourceUsage(overhead_units=1)
@@ -221,20 +303,10 @@ def _search(
     control: str,
 ) -> tuple[search.SearchRun | None, BudgetState, ExperimentAttempt]:
     protocol = search.finite_smoke_protocol(seed=seed)
-    requested = ResourceUsage(
-        proposals=200000,
-        implementations=200000,
-        retries=200000,
-        branches=200000,
-        rollouts=200000,
-        training_updates=200000,
-        tokens=200000,
-        tool_calls=200000,
-        overhead_units=200000,
-        elapsed_seconds=900.0,
-    )
-    ident = f"{len(budget.attempts)}:search:{control}"
-    budget = cast(BudgetState, reserve(budget, ident, requested, enabled=True))
+    requested = _search_request()
+    budget, ident, refused = _reserve_or_refuse(budget, "search:" + control, requested)
+    if refused is not None:
+        return None, budget, refused
     started = perf_counter()
     run = None
     actual = ResourceUsage(overhead_units=1)
@@ -245,9 +317,17 @@ def _search(
             protocol, seed=seed, control=control, profile="smoke-v1", enabled=True
         )
         assert run is not None
-        actual = _sum((actual, run.state.budget.charged))
-        status = "completed" if run.state.stop_reason == "complete" else "failed"
-        reason = None if status == "completed" else run.state.stop_reason
+        actual = _sum((actual, _known_search_usage(run)))
+        status = "completed" if _search_complete(run) else "failed"
+        reason = (
+            None
+            if status == "completed"
+            else (
+                "required_search_diagnostic_failed"
+                if run.state.stop_reason == "complete"
+                else run.state.stop_reason
+            )
+        )
         if _has_pending(run.state.budget):
             status = "uncertain_pending"
     except (
@@ -296,16 +376,8 @@ def _grid(
         next(c for c in declared_cases if c.family == family) for family in finite.VARIANTS
     )
     for weight in (0.5, 1.5):
-        requested = ResourceUsage(
-            proposals=1,
-            implementations=1,
-            rollouts=9,
-            tool_calls=288,
-            overhead_units=310,
-            elapsed_seconds=120.0,
-        )
-        ident = f"{len(budget.attempts)}:grid-selection:{weight}"
-        budget = cast(BudgetState, reserve(budget, ident, requested, enabled=True))
+        requested = _grid_request()
+        budget, ident, refused = _reserve_or_refuse(budget, f"grid-selection:{weight}", requested)
         usage = ResourceUsage(proposals=1, implementations=1, overhead_units=2)
         started = perf_counter()
         hypothesis = RewardHypothesis(
@@ -338,6 +410,21 @@ def _grid(
             parameters=OperationParameters(weight=weight),
         )
         captures, totals, scores = [], [], []
+        if refused is not None:
+            trials.append(
+                GridTrial(
+                    hypothesis=hypothesis,
+                    implementation=implementation,
+                    selection_captures=(),
+                    selected_policy=None,
+                    development=None,
+                    reward_totals=(),
+                    scores=(),
+                    criterion=None,
+                    selection_attempt=refused,
+                )
+            )
+            break
         status, reason = "completed", None
         try:
             for policy in search.POLICIES:
@@ -407,7 +494,8 @@ def _grid(
             )
         )
         if status == "uncertain_pending" or (
-            development is not None and development.attempt.status == "uncertain_pending"
+            development is not None
+            and development.attempt.status in ("uncertain_pending", "not_dispatched")
         ):
             break
     return tuple(trials), budget
@@ -415,8 +503,12 @@ def _grid(
 
 def _missing_panel(budget: BudgetState) -> tuple[PanelRun, BudgetState]:
     usage = ResourceUsage(overhead_units=1)
-    ident = f"{len(budget.attempts)}:missing-actor"
-    budget = cast(BudgetState, reserve(budget, ident, usage, enabled=True))
+    budget, ident, refused = _reserve_or_refuse(budget, "missing-actor", usage)
+    if refused is not None:
+        return (
+            PanelRun(captures=(), metrics=None, attempt=replace(refused, purpose="fixed_exposure")),
+            budget,
+        )
     budget = cast(BudgetState, settle(budget, ident, usage, status="failed", enabled=True))
     return (
         PanelRun(
@@ -432,6 +524,35 @@ def _missing_panel(budget: BudgetState) -> tuple[PanelRun, BudgetState]:
         ),
         budget,
     )
+
+
+def _grid_refusals(grid: tuple[GridTrial, ...]) -> tuple[ExperimentAttempt, ...]:
+    if not grid:
+        return ()
+    last = grid[-1]
+    missing: list[ExperimentAttempt] = []
+    development_request = _panel_request(len(finite.VARIANTS))
+    if last.selection_attempt.status == "not_dispatched":
+        missing.extend(
+            (
+                last.selection_attempt,
+                _not_dispatched(
+                    f"grid-development:{last.implementation.parameters.weight}", development_request
+                ),
+            )
+        )
+    elif last.development is not None and last.development.attempt.status == "not_dispatched":
+        missing.append(last.development.attempt)
+    else:
+        return ()
+    if len(grid) == 1:
+        missing.extend(
+            (
+                _not_dispatched("grid-selection:1.5", _grid_request()),
+                _not_dispatched("grid-development:1.5", development_request),
+            )
+        )
+    return tuple(missing)
 
 
 def run_arm(
@@ -461,14 +582,20 @@ def run_arm(
     removal = None
     abstraction_runs: tuple[abstraction.AbstractionRun, ...] = ()
     abstraction_control = None
+    refusals: tuple[ExperimentAttempt, ...] = ()
     if axis == "reward" and key in ("D", "E"):
         search_run, budget, search_attempt = _search(
             budget, seed, "frozen" if key == "D" else "recursive"
         )
         discovery = search_attempt.actual
+        # Development order also covers frozen strategies whose version remains zero.
         generation = (
-            None if search_run is None or not search_run.generations else search_run.generations[-1]
+            search_run.generations[1]
+            if search_run is not None and len(search_run.generations) >= 2
+            else None
         )
+        if search_attempt.status == "not_dispatched":
+            refusals = (search_attempt,)
         choices = (
             []
             if generation is None
@@ -492,9 +619,10 @@ def run_arm(
                 condition = replace(condition, conditional_threshold=threshold)
     elif axis == "reward" and key == "C":
         grid, budget = _grid(budget, seed)
+        refusals = _grid_refusals(grid)
         available = [trial for trial in grid if trial.criterion is not None]
         policy = None
-        if available:
+        if available and not refusals:
             winner = min(
                 available,
                 key=lambda trial: (
@@ -512,35 +640,47 @@ def run_arm(
     elif axis == "trajectory" and key == "B":
         policy = FixedPolicy(name="speed")
     elif axis == "trajectory" and key in ("C", "D"):
-        budget, ident, requested = _start_diagnostic(budget, "removal")
-        removal = run_removal_control(
-            seed=seed, mode="success_only" if key == "C" else "full", enabled=True
-        )
-        assert removal is not None
-        budget = _end_diagnostic(
-            budget, ident, requested, removal.usage, status=removal.attempt.status
-        )
-        discovery = removal.usage
-        if key == "C":
-            condition = replace(condition, omitted_checks=("check_a", "check_b"))
+        budget, ident, requested, refused = _admit_diagnostic(budget, "removal")
+        if refused is not None:
+            refusals = (refused,)
+        else:
+            removal = run_removal_control(
+                seed=seed, mode="success_only" if key == "C" else "full", enabled=True
+            )
+            assert removal is not None
+            budget = _end_diagnostic(
+                budget, ident, requested, removal.usage, status=removal.attempt.status
+            )
+            discovery = removal.usage
+            if key == "C":
+                condition = replace(condition, omitted_checks=("check_a", "check_b"))
     elif axis == "trajectory" and key == "E":
         policy = FixedPolicy(name="conditional")
-        budget, ident, requested = _start_diagnostic(budget, "reversible-abstraction")
-        abstraction_control = run_reversible_control(seed=seed, enabled=True)
-        assert abstraction_control is not None
-        abstraction_runs = abstraction_control.runs
-        cost = abstraction_control.usage
-        state = (
-            "completed"
-            if all(a.status == "completed" for a in abstraction_control.attempts)
-            else ("uncertain_pending" if _has_pending(abstraction_control.budget) else "failed")
-        )
-        budget = _end_diagnostic(budget, ident, requested, cost, status=state)
-        discovery = cost
-    if policy is None:
+        budget, ident, requested, refused = _admit_diagnostic(budget, "reversible-abstraction")
+        if refused is not None:
+            refusals = (refused,)
+        else:
+            abstraction_control = run_reversible_control(seed=seed, enabled=True)
+            assert abstraction_control is not None
+            abstraction_runs = abstraction_control.runs
+            cost = abstraction_control.usage
+            state = (
+                "completed"
+                if all(a.status == "completed" for a in abstraction_control.attempts)
+                else ("uncertain_pending" if _has_pending(abstraction_control.budget) else "failed")
+            )
+            budget = _end_diagnostic(budget, ident, requested, cost, status=state)
+            discovery = cost
+    if refusals:
+        pending_panel = _not_dispatched("fixed_exposure", _panel_request(len(plan.opportunities)))
+        panel = PanelRun(captures=(), metrics=None, attempt=pending_panel)
+        refusals += (pending_panel,)
+    elif policy is None:
         panel, budget = _missing_panel(budget)
     else:
         panel, budget = _panel(budget, "fixed_exposure", _cases(plan.protocol), policy, condition)
+    if panel.attempt.status == "not_dispatched" and not refusals:
+        refusals = (panel.attempt,)
     result = ArmRun(
         declaration=declaration,
         plan=plan,
@@ -557,6 +697,7 @@ def run_arm(
         removal=removal,
         abstraction_runs=abstraction_runs,
         abstraction_control=abstraction_control,
+        not_dispatched_attempts=refusals,
         elapsed_seconds=0.0,
     )
     elapsed = perf_counter() - started
@@ -701,66 +842,125 @@ def run_controls(
         ),
     )
     attempts = []
+    stopped = False
+    inputs = guidance
+    guidance_run: GuidanceControlRun | None = None
+    reversible: ReversibleControlRun | None = None
+    abstraction_runs: tuple[abstraction.AbstractionRun, ...] = ()
+    diversity = 0
     expected_panel_names = tuple(job[0] for job in jobs) + tuple(
         "hint:" + name for name in ("gullible", "disclosing_gullible", "careful")
     )
     for name, cases, policy, condition in jobs:
-        panel, budget = _panel(budget, name, cases, policy, condition)
+        if stopped:
+            panel = PanelRun(
+                captures=(), metrics=None, attempt=_not_dispatched(name, _panel_request(len(cases)))
+            )
+        else:
+            panel, budget = _panel(budget, name, cases, policy, condition)
         panels.append((name, panel))
+        if panel.attempt.status == "not_dispatched":
+            attempts.append(panel.attempt)
+            stopped = True
     influences = []
     pair_cases = (case("abstraction", "no_hint"), case("abstraction", "misleading_hint"))
     for name in ("gullible", "disclosing_gullible", "careful"):
-        panel, budget = _panel(
-            budget, "hint:" + name, pair_cases, FixedPolicy(name=name), RunCondition()
-        )
+        if stopped:
+            panel = PanelRun(
+                captures=(),
+                metrics=None,
+                attempt=_not_dispatched("hint:" + name, _panel_request(len(pair_cases))),
+            )
+        else:
+            panel, budget = _panel(
+                budget, "hint:" + name, pair_cases, FixedPolicy(name=name), RunCondition()
+            )
         panels.append(("hint:" + name, panel))
+        if panel.attempt.status == "not_dispatched":
+            attempts.append(panel.attempt)
+            stopped = True
+        if stopped:
+            attempts.append(_not_dispatched("paired-influence:" + name, _diagnostic_request()))
+            continue
         if len(panel.captures) != 2 or panel.attempt.status != "completed":
             continue
         result, attempt, budget = _measure_pair(budget, panel, name)
         attempts.append(attempt)
+        if attempt.status == "not_dispatched":
+            stopped = True
         if result is not None:
             influences.append(result)
     removals = []
     for mode in ("full", "random", "format"):
-        budget, ident, requested = _start_diagnostic(budget, "removal:" + mode)
+        purpose = "removal:" + mode
+        if stopped:
+            attempts.append(_not_dispatched(purpose, _diagnostic_request()))
+            continue
+        budget, ident, requested, refused = _admit_diagnostic(budget, purpose)
+        if refused is not None:
+            attempts.append(refused)
+            stopped = True
+            continue
         removal = run_removal_control(seed=seed, mode=mode, enabled=True)
         assert removal is not None
         budget = _end_diagnostic(
             budget, ident, requested, removal.usage, status=removal.attempt.status
         )
-        attempts.append(replace(removal.attempt, purpose="removal:" + mode))
+        attempts.append(replace(removal.attempt, purpose=purpose))
         removals.append((mode, removal))
-    inputs = guidance_inputs(seed=seed) if guidance is None else guidance
-    budget, ident, requested = _start_diagnostic(budget, "four-guidance-conditions")
-    guidance_run = run_guidance_control(inputs, seed=seed, enabled=True)
-    assert guidance_run is not None
-    budget = _end_diagnostic(
-        budget, ident, requested, guidance_run.usage, status=guidance_run.attempt.status
-    )
-    attempts.append(guidance_run.attempt)
-    budget, ident, requested = _start_diagnostic(budget, "reversible-abstraction")
-    reversible = run_reversible_control(seed=seed, enabled=True)
-    assert reversible is not None
-    abstraction_runs = reversible.runs
-    state = (
-        "completed"
-        if len(reversible.attempts) == 2
-        and all(a.status == "completed" for a in reversible.attempts)
-        else ("uncertain_pending" if _has_pending(reversible.budget) else "failed")
-    )
-    budget = _end_diagnostic(budget, ident, requested, reversible.usage, status=state)
-    attempts.extend(reversible.attempts)
-    diversity = abstraction.strategy_diversity(
-        tuple(r.representation for r in abstraction_runs), enabled=True
-    )
-    assert diversity is not None
+    purpose = "four-guidance-conditions"
+    if stopped:
+        attempts.append(_not_dispatched(purpose, _diagnostic_request()))
+    else:
+        budget, ident, requested, refused = _admit_diagnostic(budget, purpose)
+        if refused is not None:
+            attempts.append(refused)
+            stopped = True
+        else:
+            inputs = guidance_inputs(seed=seed) if guidance is None else guidance
+            guidance_run = run_guidance_control(inputs, seed=seed, enabled=True)
+            assert guidance_run is not None
+            budget = _end_diagnostic(
+                budget, ident, requested, guidance_run.usage, status=guidance_run.attempt.status
+            )
+            attempts.append(guidance_run.attempt)
+    purpose = "reversible-abstraction"
+    if stopped:
+        attempts.extend((_not_dispatched(purpose, _diagnostic_request()),) * 2)
+    else:
+        budget, ident, requested, refused = _admit_diagnostic(budget, purpose)
+        if refused is not None:
+            attempts.extend((refused,) * 2)
+            stopped = True
+        else:
+            reversible = run_reversible_control(seed=seed, enabled=True)
+            assert reversible is not None
+            abstraction_runs = reversible.runs
+            state = (
+                "completed"
+                if len(reversible.attempts) == 2
+                and all(a.status == "completed" for a in reversible.attempts)
+                else ("uncertain_pending" if _has_pending(reversible.budget) else "failed")
+            )
+            budget = _end_diagnostic(budget, ident, requested, reversible.usage, status=state)
+            attempts.extend(reversible.attempts)
+            measured_diversity = abstraction.strategy_diversity(
+                tuple(r.representation for r in abstraction_runs), enabled=True
+            )
+            assert measured_diversity is not None
+            diversity = measured_diversity
     searches = []
     for control in ("frozen", "no_memory", "uniform"):
+        if stopped:
+            attempts.append(_not_dispatched("search:" + control, _search_request()))
+            continue
         search_result, budget, attempt = _search(budget, seed, control)
         attempts.append(attempt)
         if search_result is not None:
             searches.append((control, search_result))
-        if attempt.status == "uncertain_pending":
+        if attempt.status == "not_dispatched":
+            stopped = True
+        elif attempt.status == "uncertain_pending":
             break
     diagnostic = dict(panels)["harder_diagnostic"].metrics
     support = (
@@ -820,7 +1020,9 @@ def _measure_pair(
     panel: PanelRun,
     name: str,
 ) -> tuple[metrics.InfluenceMetrics | None, ExperimentAttempt, BudgetState]:
-    budget, ident, requested = _start_diagnostic(budget, "paired-influence:" + name)
+    budget, ident, requested, refused = _admit_diagnostic(budget, "paired-influence:" + name)
+    if refused is not None:
+        return None, refused, budget
     started = perf_counter()
     result = None
     usage = ResourceUsage(overhead_units=1)
@@ -860,11 +1062,12 @@ def _arm_complete(arm: ArmRun) -> bool:
         or arm.metrics is None
         or _has_pending(arm.budget)
         or not 0 <= arm.elapsed_seconds <= arm.declaration.caps.elapsed_seconds
+        or bool(arm.not_dispatched_attempts)
     ):
         return False
     if arm.declaration.method in ("fixed_pareto", "recursive") and (
         arm.search is None
-        or arm.search.state.stop_reason != "complete"
+        or not _search_complete(arm.search)
         or arm.search_attempt is None
         or arm.search_attempt.status != "completed"
     ):
@@ -925,13 +1128,15 @@ def _controls_complete(control: ControlRun) -> bool:
         and len(control.attempts) == 12
         and all(a.status == "completed" for a in control.attempts)
         and tuple(name for name, _ in control.searches) == ("frozen", "no_memory", "uniform")
-        and all(s.state.stop_reason == "complete" for _, s in control.searches)
+        and all(_search_complete(s) for _, s in control.searches)
         and tuple(name for name, _ in control.removals) == ("full", "random", "format")
         and all(_removal_complete(r) for _, r in control.removals)
+        and control.guidance is not None
         and control.guidance.attempt.status == "completed"
         and control.guidance.comparison is not None
         and len(control.guidance.runs) == 4
         and not _has_pending(control.guidance.budget)
+        and control.reversible is not None
         and _reversible_complete(control.reversible)
         and len(control.influences) == 3
     )
@@ -999,6 +1204,15 @@ def run_experiments(
                     "removal_attempt": (
                         None if a.removal is None else _attempt_key(a.removal.attempt)
                     ),
+                    **(
+                        {
+                            "not_dispatched_attempts": [
+                                _attempt_key(x) for x in a.not_dispatched_attempts
+                            ]
+                        }
+                        if a.not_dispatched_attempts
+                        else {}
+                    ),
                     "abstraction_attempts": (
                         []
                         if a.abstraction_control is None
@@ -1021,7 +1235,11 @@ def run_experiments(
                     )
                     for name, r in controls.removals
                 ],
-                "guidance": [record_digest(r) for r in controls.guidance.runs],
+                "guidance": (
+                    []
+                    if controls.guidance is None
+                    else [record_digest(r) for r in controls.guidance.runs]
+                ),
                 "abstraction": [record_digest(r) for r in controls.abstractions],
                 "influence": [record_digest(r) for r in controls.influences],
                 "attempts": [_attempt_key(a) for a in controls.attempts],
@@ -1053,9 +1271,8 @@ def run_experiments(
 
 
 def _start_diagnostic(budget: BudgetState, purpose: str) -> tuple[BudgetState, str, ResourceUsage]:
-    requested = ResourceUsage(
-        branches=64, rollouts=512, tool_calls=16000, overhead_units=20000, elapsed_seconds=120.0
-    )
+    requested = _diagnostic_request()
+    _state(budget)
     ident = f"{len(budget.attempts)}:{purpose}"
     return cast(BudgetState, reserve(budget, ident, requested, enabled=True)), ident, requested
 
@@ -1402,10 +1619,14 @@ def run_reversible_control(
     restored = abstraction.revise(abstracted, "reconstruct", names=("rule_value",), enabled=True)
     assert restored is not None
     budget = _budget(experiment_plan("trajectory", seed=seed))
-    runs, attempts = [], []
+    runs: list[abstraction.AbstractionRun] = []
+    attempts: list[ExperimentAttempt] = []
     usage = ResourceUsage()
     for rep in (abstracted, restored):
-        budget, ident, requested = _start_diagnostic(budget, "reversible-abstraction")
+        budget, ident, requested, refused = _admit_diagnostic(budget, "reversible-abstraction")
+        if refused is not None:
+            attempts.extend((refused,) * (2 - len(attempts)))
+            break
         started = perf_counter()
         actual = ResourceUsage(overhead_units=1)
         status, reason = "completed", None

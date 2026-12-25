@@ -66,8 +66,12 @@ class ExperimentAttempt(RMRORecord):
     reason: str | None = None
 
     def _validate(self) -> None:
-        if self.status not in ("completed", "failed", "uncertain_pending"):
+        if self.status not in ("completed", "failed", "uncertain_pending", "not_dispatched"):
             raise ValueError("unknown experiment attempt status")
+        if self.status == "not_dispatched" and (
+            self.actual != ResourceUsage() or self.reason != "budget_exhausted_before_dispatch"
+        ):
+            raise ValueError("undispatched work requires zero actual usage and its refusal reason")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -156,6 +160,7 @@ class ArmRun:
     removal: RemovalRun | None = None
     abstraction_runs: tuple[abstraction.AbstractionRun, ...] = ()
     abstraction_control: ReversibleControlRun | None = None
+    not_dispatched_attempts: tuple[ExperimentAttempt, ...] = ()
     inferential_decision: str = "withheld"
     claim_limits: tuple[str, ...] = (
         "authored_fixed_policy_simulation_not_model_training",
@@ -177,9 +182,9 @@ class ArmRun:
 class ControlRun:
     panels: tuple[tuple[str, PanelRun], ...]
     removals: tuple[tuple[str, RemovalRun], ...]
-    guidance_inputs: GuidanceInputs
-    guidance: GuidanceControlRun
-    reversible: ReversibleControlRun
+    guidance_inputs: GuidanceInputs | None
+    guidance: GuidanceControlRun | None
+    reversible: ReversibleControlRun | None
     abstractions: tuple[abstraction.AbstractionRun, ...]
     influences: tuple[metrics.InfluenceMetrics, ...]
     searches: tuple[tuple[str, search.SearchRun], ...]
