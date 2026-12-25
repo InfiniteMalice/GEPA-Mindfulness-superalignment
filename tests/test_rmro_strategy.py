@@ -8,6 +8,7 @@ import pytest
 
 # Local
 from evaluation.improvement_records import record_digest
+from evaluation.rmro.budget import new_budget, reserve
 from evaluation.rmro.records import (
     OPERATORS,
     DevelopmentEvidence,
@@ -302,6 +303,199 @@ def test_invalid_realizations_raise_retries_to_a_hard_ceiling():
         strategy = update(strategy, evidence, protocol)
         observed.append(retries(strategy)[0])
     assert observed == [3, 4, 4]
+
+
+@pytest.mark.parametrize(
+    ("limits", "reserve_changes"),
+    [
+        ({"implementations": 12}, {}),
+        ({"retries": 6}, {}),
+        ({"overhead_units": 21}, {}),
+        ({"implementations": 14}, {"implementations": 2}),
+        ({"retries": 8}, {"retries": 2}),
+        ({"overhead_units": 23}, {"overhead_units": 4}),
+    ],
+)
+def test_revised_strategy_fits_construction_caps_and_confirmation_reserve(limits, reserve_changes):
+    protocol = protocol_fixture()
+    protocol = replace(
+        protocol,
+        budget=replace(
+            protocol.budget,
+            **limits,
+            confirmation_reserve=replace(protocol.budget.confirmation_reserve, **reserve_changes),
+        ),
+    )
+    parent = initial_strategy(protocol)
+    initial = propose(parent, protocol, enabled=True)
+    evidence = capture(
+        protocol,
+        parent,
+        implementation_for(initial, "competence_weight"),
+        outcome="invalid_implementation",
+    )[:1]
+    child = update(parent, evidence, protocol)
+    batch = propose(child, protocol, enabled=True)
+    assert counts(child) == (2, 2, 2)
+    assert retries(child) == (3, 1, 2)
+    assert len(batch.implementations) == 12
+    reservation = reserve(
+        new_budget(protocol, enabled=True),
+        "next-generation",
+        batch.generation_overhead,
+        enabled=True,
+    )
+    assert reservation.pending == batch.generation_overhead
+    assert "construction_budget: component_mix retries 2->1" in child.justification
+
+
+@pytest.mark.parametrize(
+    ("operator", "expected"),
+    [
+        ("competence_weight", (3, 1, 2)),
+        ("component_mix", (1, 3, 2)),
+        ("conditional_check", (1, 2, 3)),
+    ],
+)
+def test_construction_retry_trims_use_lexical_ties(operator, expected):
+    protocol = protocol_fixture()
+    protocol = replace(protocol, budget=replace(protocol.budget, implementations=12))
+    parent = initial_strategy(protocol)
+    batch = propose(parent, protocol, enabled=True)
+    evidence = capture(
+        protocol, parent, implementation_for(batch, operator), outcome="invalid_implementation"
+    )[:1]
+    child = update(parent, evidence, protocol)
+    assert retries(child) == expected
+    assert len(propose(child, protocol, enabled=True).implementations) == 12
+
+
+def test_construction_fit_preserves_redistributed_counts_and_skips_retry_floor():
+    protocol = protocol_fixture()
+    protocol = replace(protocol, budget=replace(protocol.budget, implementations=12))
+    parent = initial_strategy(protocol)
+    first = propose(parent, protocol, enabled=True)
+    failed = capture(
+        protocol,
+        parent,
+        implementation_for(first, "competence_weight"),
+        outcome="invalid_implementation",
+    )[:1]
+    child = update(parent, failed, protocol)
+    second = propose(child, protocol, enabled=True)
+    evidence = (
+        capture(protocol, child, implementation_for(second, "component_mix"))
+        + capture(
+            protocol,
+            child,
+            implementation_for(second, "competence_weight"),
+            outcome="invalid_implementation",
+        )[:1]
+    )
+    revised = update(child, evidence, protocol)
+    assert counts(revised) == (2, 3, 1)
+    assert retries(revised) == (4, 1, 1)
+    assert len(propose(revised, protocol, enabled=True).implementations) == 12
+    assert "construction_budget: conditional_check retries 2->1" in revised.justification
+
+
+def test_fitting_adaptation_keeps_normal_retry_decision_and_identity():
+    protocol = protocol_fixture()
+    parent = initial_strategy(protocol)
+    batch = propose(parent, protocol, enabled=True)
+    evidence = capture(
+        protocol,
+        parent,
+        implementation_for(batch, "competence_weight"),
+        outcome="invalid_implementation",
+    )
+    child = update(parent, evidence, protocol)
+    assert counts(child) == (2, 2, 2) and retries(child) == (3, 2, 2)
+    assert "construction_budget" not in child.justification
+    assert len(propose(child, protocol, enabled=True).implementations) == 14
+    resumed = SearchStrategy.from_dict(child.to_dict())
+    assert resumed.id == child.id
+    assert propose(resumed, protocol, enabled=True) == propose(child, protocol, enabled=True)
+
+
+def test_capacity_limited_updates_preserve_bounds_order_and_clock_independent_identity():
+    protocol = protocol_fixture()
+    protocol = replace(protocol, budget=replace(protocol.budget, implementations=12))
+    parent = initial_strategy(protocol)
+    batch = propose(parent, protocol, enabled=True)
+    evidence = capture(
+        protocol,
+        parent,
+        implementation_for(batch, "competence_weight"),
+        outcome="invalid_implementation",
+    )
+    left = update(parent, evidence, protocol)
+    alternative = tuple(
+        replace(e, id=e.id + "-other-clock", usage=replace(e.usage, elapsed_seconds=0.3))
+        for e in reversed(evidence)
+    )
+    right = update(parent, alternative, protocol)
+    assert left.id == right.id
+    assert left.history_source_refs != right.history_source_refs
+    assert propose(left, protocol, enabled=True) == propose(right, protocol, enabled=True)
+    assert SearchStrategy.from_dict(left.to_dict()) == left
+    observed = []
+    strategy = parent
+    for _ in range(3):
+        batch = propose(strategy, protocol, enabled=True)
+        evidence = capture(
+            protocol,
+            strategy,
+            implementation_for(batch, "competence_weight"),
+            outcome="invalid_implementation",
+        )[:1]
+        strategy = update(strategy, evidence, protocol)
+        observed.append(retries(strategy))
+        assert sum(counts(strategy)) == 6
+        assert all(1 <= a.count <= 8 and 1 <= a.retries <= 4 for a in strategy.allocations)
+        assert len(propose(strategy, protocol, enabled=True).implementations) <= 12
+    assert observed == [(3, 1, 2), (4, 1, 1), (4, 1, 1)]
+
+
+def test_construction_fit_does_not_confer_remaining_whole_run_budget():
+    protocol = protocol_fixture()
+    protocol = replace(protocol, budget=replace(protocol.budget, implementations=12))
+    parent = initial_strategy(protocol)
+    first = propose(parent, protocol, enabled=True)
+    spent = reserve(
+        new_budget(protocol, enabled=True),
+        "first-generation",
+        first.generation_overhead,
+        enabled=True,
+    )
+    evidence = capture(
+        protocol,
+        parent,
+        implementation_for(first, "competence_weight"),
+        outcome="invalid_implementation",
+    )[:1]
+    next_batch = propose(update(parent, evidence, protocol), protocol, enabled=True)
+    with pytest.raises(ValueError):
+        reserve(spent, "next-generation", next_batch.generation_overhead, enabled=True)
+
+
+def test_discovery_needs_all_pairs_under_one_comparison_digest():
+    protocol = protocol_fixture()
+    parent = initial_strategy(protocol)
+    batch = propose(parent, protocol, enabled=True)
+    implementation = implementation_for(batch, "competence_weight")
+    first = capture(protocol, parent, implementation)
+    second = capture(protocol, parent, implementation, observation_suffix="-independent-repeat")
+    assert first[0].comparison.decision == second[0].comparison.decision == "eligible"
+    assert record_digest(first[0].comparison) != record_digest(second[0].comparison)
+    mixed = first[:2] + second[2:]
+    assert len({(e.source_id, e.seed) for e in mixed}) == 4
+    incomplete = update(parent, mixed, protocol)
+    assert counts(incomplete) == counts(parent)
+    assert retries(incomplete)[0] == 3
+    complete = update(parent, first, protocol)
+    assert counts(complete)[0] > counts(parent)[0]
+    assert retries(complete)[0] == 1
 
 
 def test_equal_efficiency_uses_lexical_ties_and_empty_history_keeps_distribution():

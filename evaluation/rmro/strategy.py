@@ -8,7 +8,7 @@ instead bind semantic history and charged operation counts. Neither identity gra
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Any, Callable
 
@@ -598,6 +598,29 @@ def _allocate(
     )
 
 
+def _fit_construction(
+    allocations: tuple[OperatorAllocation, ...], protocol: StudyProtocol
+) -> tuple[tuple[OperatorAllocation, ...], tuple[str, ...]]:
+    """Keep count allocation; trim the lowest eligible retry setting, with lexical ties."""
+    trims = []
+    while True:
+        try:
+            _reserve_generation(protocol, _generation_usage(allocations))
+        except ValueError:
+            eligible = [a for a in allocations if a.retries > 1]
+            if not eligible:
+                raise
+            chosen = min(eligible, key=lambda a: (a.retries, a.operator))
+            allocations = tuple(
+                replace(a, retries=a.retries - 1) if a.operator == chosen.operator else a
+                for a in allocations
+            )
+            trims.append(f"{chosen.operator} retries {chosen.retries}->{chosen.retries - 1}")
+        else:
+            # This fresh preflight grants no capacity in the runner's accumulated BudgetState.
+            return allocations, tuple(trims)
+
+
 def update_strategy(
     strategy: SearchStrategy,
     evidence: tuple[DevelopmentEvidence, ...],
@@ -636,7 +659,7 @@ def update_strategy(
     if not unchanged:
         return None
     results = _results(strategy, evidence, protocol, batch)
-    allocations = _allocate(strategy, results)
+    allocations, trims = _fit_construction(_allocate(strategy, results), protocol)
     occurrences = Counter(_semantic_evidence(e, strategy.id) for e in evidence)
     history = tuple(
         sorted(
@@ -670,6 +693,8 @@ def update_strategy(
         f"retries {old.retries}->{new.retries}"
         for old, new in zip(strategy.allocations, allocations)
     )
+    if trims:
+        justification += "; construction_budget: " + ", ".join(trims)
     return SearchStrategy(
         id=_semantic_id(strategy.protocol_digest, generation, allocations, history, strategy.id),
         protocol_digest=strategy.protocol_digest,

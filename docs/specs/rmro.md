@@ -100,6 +100,10 @@ coordinate, and a lower confidence bound above `minimum_gain + 1e-12` against bo
 parent on at least one required objective. The small absolute tolerance conservatively withholds
 roundoff at the threshold. A caller's `supported` string alone cannot qualify. Repeated source
 and seed captures count at most once per implementation; all their costs remain charged.
+The update packet must also contain a `supported` evidence row for every frozen development
+source/seed pair under the same `record_digest(comparison)`, for that implementation.
+A complete comparison alone does not qualify. Partial packets or packets whose pair coverage
+is split across different comparison digests can advance history without a discovery.
 
 The allocation cost is the sum of all nine `ResourceUsage` count fields, with unit weight per
 count. Construction charges `P` proposals, `I` implementations, `I-P` retries, and `P+I`
@@ -108,9 +112,24 @@ positive charged overhead and passes the existing accounting caps, together with
 overhead. Elapsed seconds, dollars, and peak memory remain retained telemetry. Allocation uses
 supported implementations per charged count, preserves one extra exploration ticket for an
 uncertain operator or a later successful realization, and resolves exact ties lexically.
-Retries increase for implementation invalidity or uncertainty, decrease for resolved valid
-trials or insufficient budget, and remain unchanged for unobserved operators. With no qualifying
-discovery, counts stay unchanged while generation and admitted history advance.
+Before construction-capacity adjustment, retries increase for implementation invalidity or
+uncertainty, decrease for resolved valid trials or insufficient budget, and remain unchanged
+for unobserved operators. With no qualifying discovery, counts stay unchanged while generation
+and admitted history advance.
+
+Every returned revision passes the existing reservation check for its next batch's construction
+usage against the frozen protocol caps and confirmation reserve. If the adapted settings do
+not fit, the generator preserves all operator counts and repeatedly reduces one retry setting
+by one. Only operators above the retry floor of one are eligible. The lowest current retry
+setting is reduced first; exact ties resolve by lexical operator name. The justification
+retains each actual trim under `construction_budget`. Settings and identities that already
+fit remain unchanged. The process is finite because each trim reduces an eligible retry
+setting, and the fixed six-count allocation at retry floor cannot cost more than the legal
+parent batch. No new terminal state is needed for this construction adjustment.
+
+This check proves that one batch fits the frozen construction limits. It does not reserve
+remaining whole-run resources or hide exhaustion. The runner must still reserve the batch
+against its accumulated `BudgetState` before dispatch; a depleted run can reject that reservation.
 
 `record_digest` remains the canonical byte binding, including elapsed telemetry, raw parent
 digests, and receipt IDs. `history_source_refs` retains actual admitted evidence digests with
