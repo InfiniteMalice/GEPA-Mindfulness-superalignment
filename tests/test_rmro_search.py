@@ -258,6 +258,88 @@ def test_active_assessment_roster_custody_rejects_edits_before_effects(roster_na
         )
 
 
+@pytest.mark.parametrize("arm", ["parent", "child"])
+def test_meta_comparison_roster_custody_rejects_edits_before_effects(arm: str) -> None:
+    initial = search.run_offline(seed=7, max_dispatches=1, enabled=True)
+    runner = initial.custody._runner
+    # Isolate each real meta arm using the retained gen0 roster, without a full search pair.
+    runner.stage = "meta_" + arm
+    run = runner.advance(max_dispatches=15, max_members=None)
+    assert run.state.stage == "meta_" + arm
+    assert run.state.stop_reason == "paused"
+    original = {name: tuple(rows) for name, rows in runner.meta_comparisons.items()}
+    other = "child" if arm == "parent" else "parent"
+    assert len(original[arm]) == 2
+    assert original[other] == ()
+    global_comparisons = tuple(runner.comparisons)
+    assert global_comparisons == original[arm]
+    assert all(c.phase == "meta_development" for c in global_comparisons)
+    assert {c.phase for c in run.captures} == {"meta_development"}
+    arm_budgets = dict(runner.meta_budgets)
+    state_snapshot = runner.state_snapshot
+    report_snapshot = runner.report_snapshot
+    substituted = replace(original[arm][0], reasons=("unretained_meta_member",))
+    without_arm = {name: rows for name, rows in original.items() if name != arm}
+    mutations = (
+        {**original, arm: original[arm][:-1]},
+        {**original, arm: (*original[arm], original[arm][0])},
+        {**original, arm: tuple(reversed(original[arm]))},
+        {**original, arm: (substituted, *original[arm][1:])},
+        without_arm,
+        {arm: original[arm]},
+        {**without_arm, "renamed_" + arm: original[arm]},
+        {**original, "unexpected": ()},
+    )
+    for mutated in mutations:
+        runner.meta_comparisons = {name: list(rows) for name, rows in mutated.items()}
+        try:
+            for max_dispatches in (0, 1):
+                with pytest.raises(ValueError, match="custody"):
+                    search.advance_search(
+                        run.state, run.custody, max_dispatches=max_dispatches, enabled=True
+                    )
+                assert runner.state is run.state
+                assert runner.state_snapshot == state_snapshot
+                assert runner.report_snapshot == report_snapshot
+                assert runner.meta is None
+                assert runner.meta_budgets == arm_budgets
+                assert runner.budget == run.state.budget
+                assert tuple(runner.comparisons) == global_comparisons
+                assert tuple(runner.batches) == run.batches
+                assert tuple(runner.captures) == run.captures
+                assert tuple(runner.lineage) == run.lineage
+        finally:
+            runner.meta_comparisons = {name: list(rows) for name, rows in original.items()}
+    restored = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    assert restored.state.budget == run.state.budget
+    assert restored.batches == run.batches
+    assert restored.captures == run.captures
+    assert restored.lineage == run.lineage
+    assert restored.semantic_digest == run.semantic_digest
+    assert runner.meta_budgets == arm_budgets
+    continued = search.advance_search(
+        restored.state, restored.custody, max_dispatches=1, enabled=True
+    )
+    assert tuple(runner.meta_comparisons[arm][:2]) == original[arm]
+    assert len(runner.meta_comparisons[arm]) == 3
+    assert tuple(runner.meta_comparisons[other]) == original[other]
+    assert tuple(runner.comparisons[:2]) == global_comparisons
+    assert len(runner.comparisons) == 3
+    assert continued.batches[:-1] == run.batches
+    assert continued.captures[: len(run.captures)] == run.captures
+    assert continued.lineage == run.lineage
+    assert runner.meta_budgets[other] == arm_budgets[other]
+    assert continued.state.budget.pending == search.ResourceUsage()
+    for count in search.RESOURCE_COUNTS:
+        newly_charged = getattr(continued.batches[-1].actual, count)
+        assert getattr(continued.state.budget.charged, count) == (
+            getattr(run.state.budget.charged, count) + newly_charged
+        )
+        assert getattr(runner.meta_budgets[arm].charged, count) == (
+            getattr(arm_budgets[arm].charged, count) + newly_charged
+        )
+
+
 def test_partial_batch_preserves_complete_members_and_uncertain_reservation_without_replay() -> (
     None
 ):
