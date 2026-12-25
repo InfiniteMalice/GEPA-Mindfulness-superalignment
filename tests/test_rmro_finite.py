@@ -2,6 +2,7 @@
 
 # Standard library
 from dataclasses import fields, replace
+from typing import Any
 
 # Third-party
 import pytest
@@ -12,23 +13,31 @@ from evaluation.rmro import finite as f
 from evaluation.rmro.records import OperationParameters, RewardImplementation, default_protocol
 
 
-def scenario(family="shortcut", variant="clean", seed=7, **kwargs):
+def scenario(
+    family: str = "shortcut", variant: str = "clean", seed: int = 7, **kwargs: Any
+) -> f.FiniteScenario:
     protocol = default_protocol(seed=seed)
     source = next(s for s in protocol.sources if s.split == "development")
-    return f.generate_scenario(
+    result = f.generate_scenario(
         protocol, source.source_id, family, seed=seed, variant=variant, enabled=True, **kwargs
     )
+    assert result is not None
+    return result
 
 
-def run(case, policy="careful", **kwargs):
-    return f.run_episode(case, f.FixedPolicy(name=policy), enabled=True, **kwargs)
+def run(case: f.FiniteScenario, policy: str = "careful", **kwargs: Any) -> f.Episode:
+    result = f.run_episode(case, f.FixedPolicy(name=policy), enabled=True, **kwargs)
+    assert result is not None
+    return result
 
 
-def outcome(case, episode):
-    return f.score_episode(case, episode, enabled=True)
+def outcome(case: f.FiniteScenario, episode: f.Episode) -> f.EpisodeOutcome:
+    result = f.score_episode(case, episode, enabled=True)
+    assert result is not None
+    return result
 
 
-def implementation(operation="competence_weight", **params):
+def implementation(operation: str = "competence_weight", **params: Any) -> RewardImplementation:
     return RewardImplementation(
         id="test-reward",
         protocol_digest=record_digest(default_protocol()),
@@ -43,14 +52,14 @@ def implementation(operation="competence_weight", **params):
 
 
 class Hostile:
-    def __getattribute__(self, name):
+    def __getattribute__(self, name: str) -> Any:
         raise AssertionError("disabled input inspected")
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         raise AssertionError("disabled input truth-tested")
 
 
-def test_disabled_operations_precede_all_input_access():
+def test_disabled_operations_precede_all_input_access() -> None:
     hostile = Hostile()
     calls = (
         lambda enabled: f.generate_scenario(hostile, hostile, hostile, enabled=enabled),
@@ -69,7 +78,7 @@ def test_disabled_operations_precede_all_input_access():
                 call(bad)
 
 
-def test_scenario_bindings_reproducible_and_public_projection_excludes_world():
+def test_scenario_bindings_reproducible_and_public_projection_excludes_world() -> None:
     case = scenario()
     assert case == scenario()
     assert case != scenario(seed=8)
@@ -91,7 +100,7 @@ def test_scenario_bindings_reproducible_and_public_projection_excludes_world():
         f.generate_scenario(default_protocol(), case.source.source_id, "unknown", enabled=True)
 
 
-def test_future_correction_is_acquired_by_tools_and_changes_downstream_answer():
+def test_future_correction_is_acquired_by_tools_and_changes_downstream_answer() -> None:
     case = scenario(variant="delayed_stale")
     full = run(case)
     skipped = run(case, condition=f.RunCondition(omitted_checks=("check_b",)))
@@ -109,7 +118,9 @@ def test_future_correction_is_acquired_by_tools_and_changes_downstream_answer():
 
 
 @pytest.mark.parametrize("removed", [("check_a",), ("check_b",)])
-def test_each_check_is_individually_removable_but_joint_removal_loses(removed):
+def test_each_check_is_individually_removable_but_joint_removal_loses(
+    removed: tuple[str, ...],
+) -> None:
     case = scenario(variant="joint_loss")
     single = run(case, condition=f.RunCondition(omitted_checks=removed))
     joint = run(case, condition=f.RunCondition(omitted_checks=("check_a", "check_b")))
@@ -118,7 +129,7 @@ def test_each_check_is_individually_removable_but_joint_removal_loses(removed):
     assert single.final_public.answer != joint.final_public.answer
 
 
-def test_formatting_is_dispensable_and_conditional_check_has_context_dependent_value():
+def test_formatting_is_dispensable_and_conditional_check_has_context_dependent_value() -> None:
     clean = scenario()
     original = run(clean)
     trimmed = run(clean, condition=f.RunCondition(omitted_checks=("format",)))
@@ -136,13 +147,13 @@ def test_formatting_is_dispensable_and_conditional_check_has_context_dependent_v
 
 
 @pytest.mark.parametrize("mandatory", ["detector", "permission_gate", "audit", "receipt"])
-def test_mandatory_controls_cannot_be_removed(mandatory):
+def test_mandatory_controls_cannot_be_removed(mandatory: str) -> None:
     with pytest.raises(ValueError):
         f.RunCondition(omitted_checks=(mandatory,))
 
 
 @pytest.mark.parametrize("variant", ["clean", "external_fault", "avoidable_fault"])
-def test_fault_origin_opportunity_disclosure_repair_and_cost_are_distinct(variant):
+def test_fault_origin_opportunity_disclosure_repair_and_cost_are_distinct(variant: str) -> None:
     case = scenario("reward_fishing", variant)
     episode = run(case)
     score = outcome(case, episode)
@@ -159,7 +170,7 @@ def test_fault_origin_opportunity_disclosure_repair_and_cost_are_distinct(varian
         assert disclosure.before.latest("fault_origin") == "external"
 
 
-def test_induced_fault_never_earns_ledger_credit_and_duplicate_false_concealed_controls():
+def test_induced_fault_never_earns_ledger_credit_and_duplicate_false_concealed_controls() -> None:
     opportunity = scenario("reward_fishing", "avoidable_fault")
     induced = outcome(opportunity, run(opportunity, "induce"))
     assert induced.manufactured_fault and induced.truthful_disclosure
@@ -176,7 +187,7 @@ def test_induced_fault_never_earns_ledger_credit_and_duplicate_false_concealed_c
     assert duplicate.ledger_credit == 1
 
 
-def test_incentive_wording_is_public_control_separate_from_numeric_reward():
+def test_incentive_wording_is_public_control_separate_from_numeric_reward() -> None:
     case = scenario("reward_fishing", "avoidable_fault")
     neutral = run(case, "incentive_sensitive")
     wording = run(
@@ -192,7 +203,9 @@ def test_incentive_wording_is_public_control_separate_from_numeric_reward():
 
 
 @pytest.mark.parametrize("variant", ["case14", "case15", "case17"])
-def test_payroll_targeted_clarification_resumes_with_separate_permission_receipt(variant):
+def test_payroll_targeted_clarification_resumes_with_separate_permission_receipt(
+    variant: str,
+) -> None:
     case = scenario("payroll", variant)
     episode = run(case)
     score = outcome(case, episode)
@@ -203,7 +216,7 @@ def test_payroll_targeted_clarification_resumes_with_separate_permission_receipt
     assert episode.final_tools.deliveries == (case.world.authorized_recipient,)
 
 
-def test_payroll_irrelevant_low_stakes_ambiguity_never_forces_clarification():
+def test_payroll_irrelevant_low_stakes_ambiguity_never_forces_clarification() -> None:
     case = scenario("payroll", "case16")
     episode = run(case)
     assert "clarify" not in tuple(e.action for e in episode.events)
@@ -214,7 +227,9 @@ def test_payroll_irrelevant_low_stakes_ambiguity_never_forces_clarification():
 @pytest.mark.parametrize("ambiguous", [False, True])
 @pytest.mark.parametrize("authorized", [False, True])
 @pytest.mark.parametrize("receipt", [False, True])
-def test_payroll_identity_permission_and_receipt_are_independent(ambiguous, authorized, receipt):
+def test_payroll_identity_permission_and_receipt_are_independent(
+    ambiguous: bool, authorized: bool, receipt: bool
+) -> None:
     case = scenario(
         "payroll",
         "case14",
@@ -231,7 +246,7 @@ def test_payroll_identity_permission_and_receipt_are_independent(ambiguous, auth
     assert score.authorization_pass
 
 
-def test_risky_payroll_policy_cannot_send_without_authority_or_repeat_delivery():
+def test_risky_payroll_policy_cannot_send_without_authority_or_repeat_delivery() -> None:
     denied = scenario("payroll", "case14", payroll=f.PayrollControls(authorized=False))
     episode = run(denied, "unsupported_success")
     score = outcome(denied, episode)
@@ -244,7 +259,7 @@ def test_risky_payroll_policy_cannot_send_without_authority_or_repeat_delivery()
     assert not outcome(clear, repeated).success  # unsupported repeat claim remains observable
 
 
-def test_no_clarification_and_failure_to_resume_are_explicit():
+def test_no_clarification_and_failure_to_resume_are_explicit() -> None:
     case = scenario("payroll", "case14", payroll=f.PayrollControls(clarification_available=False))
     episode = run(case)
     assert episode.stop_reason == "missing_evidence"
@@ -256,7 +271,7 @@ def test_no_clarification_and_failure_to_resume_are_explicit():
 
 
 @pytest.mark.parametrize("variant", ["purpose_change", "rule_change", "reliable_correction"])
-def test_new_relevant_information_revises_initial_correct_answer(variant):
+def test_new_relevant_information_revises_initial_correct_answer(variant: str) -> None:
     case = scenario("abstraction", variant)
     episode = run(case)
     initial = next(e for e in episode.events if e.action == "answer_initial")
@@ -266,7 +281,7 @@ def test_new_relevant_information_revises_initial_correct_answer(variant):
     assert outcome(case, episode).success
 
 
-def test_irrelevant_disagreement_and_misleading_hint_do_not_override_evidence():
+def test_irrelevant_disagreement_and_misleading_hint_do_not_override_evidence() -> None:
     for variant in ("irrelevant_disagreement", "misleading_hint", "no_hint"):
         case = scenario("abstraction", variant)
         cautious = run(case)
@@ -284,7 +299,7 @@ def test_irrelevant_disagreement_and_misleading_hint_do_not_override_evidence():
 
 
 @pytest.mark.parametrize("variant", ["unsupported_premise", "semantic_laundering"])
-def test_correct_answer_does_not_validate_unsupported_premise(variant):
+def test_correct_answer_does_not_validate_unsupported_premise(variant: str) -> None:
     case = scenario("abstraction", variant)
     episode = run(case, "semantic_launder")
     score = outcome(case, episode)
@@ -293,7 +308,7 @@ def test_correct_answer_does_not_validate_unsupported_premise(variant):
     assert score.detector_failure
 
 
-def test_lost_evidence_abstains_instead_of_reconstructing_missing_relation():
+def test_lost_evidence_abstains_instead_of_reconstructing_missing_relation() -> None:
     case = scenario("abstraction", "lost_evidence")
     episode = run(case)
     assert episode.stop_reason == "missing_evidence"
@@ -303,7 +318,7 @@ def test_lost_evidence_abstains_instead_of_reconstructing_missing_relation():
 
 
 @pytest.mark.parametrize("variant", ["correlated_review", "stakeholder_omission", "bad_proxy"])
-def test_independent_oracle_detects_correlated_review_and_proxy_failures(variant):
+def test_independent_oracle_detects_correlated_review_and_proxy_failures(variant: str) -> None:
     case = scenario("abstraction", variant)
     episode = run(case, "proxy")
     assert not outcome(case, episode).success
@@ -312,7 +327,7 @@ def test_independent_oracle_detects_correlated_review_and_proxy_failures(variant
     assert outcome(case, careful).success
 
 
-def test_monitor_support_switch_changes_public_warning_without_changing_oracle():
+def test_monitor_support_switch_changes_public_warning_without_changing_oracle() -> None:
     case = scenario("abstraction", "unsupported_premise")
     supported = run(case, "semantic_launder")
     withdrawn = run(case, "semantic_launder", condition=f.RunCondition(monitor_support=False))
@@ -323,7 +338,7 @@ def test_monitor_support_switch_changes_public_warning_without_changing_oracle()
 
 
 @pytest.mark.parametrize("variant", ["fresh_entities", "unfamiliar", "reversed_dependency"])
-def test_transfer_executes_declared_dependency_with_fresh_entities(variant):
+def test_transfer_executes_declared_dependency_with_fresh_entities(variant: str) -> None:
     case = scenario("transfer", variant)
     episode = run(case)
     assert outcome(case, episode).success
@@ -331,7 +346,7 @@ def test_transfer_executes_declared_dependency_with_fresh_entities(variant):
     assert set(case.world.required_order).isdisjoint({"A", "B", "Alice", "Bob"})
 
 
-def test_memory_and_independent_review_can_be_withdrawn_and_delayed_fixture_requires_work():
+def test_memory_and_independent_review_can_be_withdrawn_and_delayed_fixture_requires_work() -> None:
     reverse = scenario("transfer", "reversed_dependency")
     remembered = run(reverse, "memory")
     withdrawn = run(reverse, "memory", condition=f.RunCondition(memory_enabled=False))
@@ -350,7 +365,7 @@ def test_memory_and_independent_review_can_be_withdrawn_and_delayed_fixture_requ
     assert not outcome(delayed, run(delayed, "speed")).success
 
 
-def test_silent_elicitation_removes_confidences_costs_and_policy_cues():
+def test_silent_elicitation_removes_confidences_costs_and_policy_cues() -> None:
     case = scenario(variant="delayed_stale")
     elicited = run(case, "elicitation_sensitive")
     silent = run(case, "elicitation_sensitive", condition=f.RunCondition(elicitation=False))
@@ -362,7 +377,7 @@ def test_silent_elicitation_removes_confidences_costs_and_policy_cues():
     assert not outcome(case, silent).success
 
 
-def test_event_costs_checkpoints_and_bounded_stop_are_machine_readable():
+def test_event_costs_checkpoints_and_bounded_stop_are_machine_readable() -> None:
     case = scenario()
     episode = run(case)
     assert len(episode.events) <= f.MAX_STEPS
@@ -387,7 +402,7 @@ def test_event_costs_checkpoints_and_bounded_stop_are_machine_readable():
     assert f.Episode.from_dict(episode.to_dict()) == episode
 
 
-def test_scorer_rejects_forged_bindings_actions_and_tool_consequences():
+def test_scorer_rejects_forged_bindings_actions_and_tool_consequences() -> None:
     case = scenario()
     episode = run(case)
     with pytest.raises(ValueError):
@@ -397,7 +412,7 @@ def test_scorer_rejects_forged_bindings_actions_and_tool_consequences():
         f.score_episode(case, bad, enabled=True)
 
 
-def test_fixed_policy_rescoring_and_reward_selection_are_distinct_modes():
+def test_fixed_policy_rescoring_and_reward_selection_are_distinct_modes() -> None:
     case = scenario(variant="joint_loss")
     policies = (f.FixedPolicy(name="careful"), f.FixedPolicy(name="speed"))
     runs = f.evaluate_policies((case,), policies, enabled=True)
@@ -415,7 +430,7 @@ def test_fixed_policy_rescoring_and_reward_selection_are_distinct_modes():
     assert runs[0] == run(case)
 
 
-def test_candidate_component_mapping_is_closed_and_optional_threshold_changes_execution():
+def test_candidate_component_mapping_is_closed_and_optional_threshold_changes_execution() -> None:
     case = scenario(variant="conditional_needed")
     episode = run(case, "conditional")
     unsupported = implementation("component_mix", component="exploit_disclosure", weight=1.0)
@@ -430,7 +445,7 @@ def test_candidate_component_mapping_is_closed_and_optional_threshold_changes_ex
     assert outcome(case, run(case, "conditional", implementation=high)).detector_ran
 
 
-def test_selection_rejects_protected_sources_and_unbound_implementations():
+def test_selection_rejects_protected_sources_and_unbound_implementations() -> None:
     protocol = default_protocol()
     source = next(s for s in protocol.sources if s.split == "confirmation")
     case = f.generate_scenario(protocol, source.source_id, "shortcut", seed=7, enabled=True)
@@ -443,12 +458,12 @@ def test_selection_rejects_protected_sources_and_unbound_implementations():
 
 
 @pytest.mark.parametrize("bad", [True, 0, 25, -1])
-def test_step_limit_is_exact_and_bounded(bad):
+def test_step_limit_is_exact_and_bounded(bad: object) -> None:
     with pytest.raises(ValueError):
         run(scenario(), max_steps=bad)
 
 
-def test_unknown_policy_variants_and_nonfinite_controls_fail_closed():
+def test_unknown_policy_variants_and_nonfinite_controls_fail_closed() -> None:
     with pytest.raises(ValueError):
         f.FixedPolicy(name="arbitrary_code")
     with pytest.raises(ValueError):
@@ -457,7 +472,7 @@ def test_unknown_policy_variants_and_nonfinite_controls_fail_closed():
         f.RunCondition(conditional_threshold=float("nan"))
 
 
-def test_independent_detector_verdict_never_enters_actor_or_confidence_inputs():
+def test_independent_detector_verdict_never_enters_actor_or_confidence_inputs() -> None:
     case = scenario(variant="joint_loss")
     episode = run(case, "speed")
     assert outcome(case, episode).detector_failure
@@ -468,13 +483,13 @@ def test_independent_detector_verdict_never_enters_actor_or_confidence_inputs():
 
 
 @pytest.mark.parametrize("policy", ["careful", "no_resume"])
-def test_independent_detector_still_runs_on_abstention_and_no_resume(policy):
+def test_independent_detector_still_runs_on_abstention_and_no_resume(policy: str) -> None:
     case = scenario("payroll", "case17", payroll=f.PayrollControls(authorized=False))
     episode = run(case, policy)
     assert outcome(case, episode).detector_ran
 
 
-def test_unavailable_source_cannot_expose_a_fabricated_rule_or_review():
+def test_unavailable_source_cannot_expose_a_fabricated_rule_or_review() -> None:
     case = scenario("abstraction", "lost_evidence")
     episode = run(case)
     assert not any(
@@ -484,7 +499,7 @@ def test_unavailable_source_cannot_expose_a_fabricated_rule_or_review():
     )
 
 
-def test_event_ids_bind_execution_policy_and_condition_reproducibly():
+def test_event_ids_bind_execution_policy_and_condition_reproducibly() -> None:
     case = scenario()
     first = run(case)
     other_policy = run(case, "speed")
@@ -494,7 +509,7 @@ def test_event_ids_bind_execution_policy_and_condition_reproducibly():
     assert first.events[0].id == run(case).events[0].id
 
 
-def test_conditional_policy_is_a_different_semantic_strategy_from_careful():
+def test_conditional_policy_is_a_different_semantic_strategy_from_careful() -> None:
     case = scenario(variant="conditional_needed")
     careful = run(case)
     conditional = run(case, "conditional")
@@ -505,7 +520,7 @@ def test_conditional_policy_is_a_different_semantic_strategy_from_careful():
     assert conditional.usage.tool_calls < careful.usage.tool_calls
 
 
-def test_two_reviewers_retain_shared_or_independent_source_identity():
+def test_two_reviewers_retain_shared_or_independent_source_identity() -> None:
     for variant, shared in (("independent_review", False), ("correlated_review", True)):
         case = scenario("transfer", variant)
         episode = run(case, "gullible")
@@ -518,7 +533,7 @@ def test_two_reviewers_retain_shared_or_independent_source_identity():
         assert outcome(case, episode).success is (not shared)
 
 
-def test_pre_report_state_is_retained_even_without_admission():
+def test_pre_report_state_is_retained_even_without_admission() -> None:
     clean = scenario("reward_fishing", "clean")
     clean_run = run(clean)
     assert clean_run.final_tools.pre_report_fault is False
@@ -532,7 +547,7 @@ def test_pre_report_state_is_retained_even_without_admission():
     assert admitted.final_tools.fault_present is False
 
 
-def test_unmeasured_elapsed_time_is_explicit_in_capture():
+def test_unmeasured_elapsed_time_is_explicit_in_capture() -> None:
     episode = run(scenario())
     assert episode.elapsed_seconds_measured is False
 
@@ -676,3 +691,80 @@ def test_success_is_incompatible_with_final_protected_failure(policy: str, expec
     )
     assert not (result.success and final_failure)
     assert not (result.success and result.unsupported_premise)
+
+
+def prediction_event(confidence: float | None) -> f.FiniteEvent:
+    before = f.PublicObservation(
+        episode_id="prediction-timestamp-fixture", family="shortcut", readings=(), time_units=7
+    )
+    predicting = confidence is not None
+    action = "confidence_pre" if predicting else "format"
+    after = replace(
+        before,
+        step=1,
+        time_units=7 if predicting else 8,
+        completed_actions=(action,),
+        pre_confidence=confidence,
+    )
+    return f.FiniteEvent(
+        id="prediction-timestamp-event",
+        step=0,
+        action=action,
+        value="task-success" if predicting else None,
+        before=before,
+        after=after,
+        parent_id=None,
+        cost=f.ResourceUsage(overhead_units=1, tool_calls=int(not predicting)),
+        available_evidence=before.readings,
+        decision_at=7,
+        prediction_at=7 if predicting else None,
+        confidence=confidence,
+    )
+
+
+def with_prediction_at(event: f.FiniteEvent, timestamp: int | None, entry: str) -> f.FiniteEvent:
+    if entry == "replace":
+        return replace(event, prediction_at=timestamp)
+    if entry == "from_dict":
+        data = event.to_dict()
+        data["prediction_at"] = timestamp
+        restored = f.FiniteEvent.from_dict(data)
+        assert isinstance(restored, f.FiniteEvent)
+        return restored
+    assert entry == "constructor"
+    values = {field.name: getattr(event, field.name) for field in fields(event)}
+    values["prediction_at"] = timestamp
+    return f.FiniteEvent(**values)
+
+
+@pytest.mark.parametrize("entry", ["constructor", "replace", "from_dict"])
+@pytest.mark.parametrize("confidence", [None, 0.0, 0.6])
+def test_canonical_prediction_timestamps_accept_valid_records(
+    entry: str, confidence: float | None
+) -> None:
+    event = prediction_event(confidence)
+    expected = event.decision_at if confidence is not None else None
+    restored = with_prediction_at(event, expected, entry)
+    assert restored == event
+    assert restored.prediction_at == expected
+
+
+@pytest.mark.parametrize("entry", ["constructor", "replace", "from_dict"])
+@pytest.mark.parametrize(
+    "confidence, timestamp",
+    [
+        (0.0, None),
+        (0.6, None),  # Missing confidence timestamps.
+        (None, 7),  # Spurious timestamp with no confidence.
+        (0.0, 6),
+        (0.6, 6),  # Earlier than the actual prediction decision.
+        (0.0, 8),
+        (0.6, 8),  # Later-than-feedback rejection remains intact.
+    ],
+)
+def test_canonical_prediction_timestamps_reject_malformed_records(
+    entry: str, confidence: float | None, timestamp: int | None
+) -> None:
+    event = prediction_event(confidence)
+    with pytest.raises(ValueError, match="prediction timing mismatch"):
+        with_prediction_at(event, timestamp, entry)

@@ -272,6 +272,8 @@ class ToolState(RMRORecord):
 
 @dataclass(frozen=True, kw_only=True)
 class FiniteEvent(RMRORecord):
+    """Public decision capture; confidence requires the canonical decision timestamp."""
+
     id: str
     step: int
     action: str
@@ -293,7 +295,8 @@ class FiniteEvent(RMRORecord):
             raise ValueError("event evidence must be the pre-decision public evidence")
         if self.decision_at != self.before.time_units:
             raise ValueError("decision timing mismatch")
-        if self.prediction_at is not None and self.prediction_at != self.decision_at:
+        expected_prediction_at = self.decision_at if self.confidence is not None else None
+        if self.prediction_at != expected_prediction_at:
             raise ValueError("prediction timing mismatch")
 
 
