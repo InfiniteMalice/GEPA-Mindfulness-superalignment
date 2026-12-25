@@ -32,7 +32,14 @@ from ..v5_records import SystemIdentity
 from . import finite
 from .budget import _sum
 from .finite_records import MAX_STEPS, Episode, EpisodeAudit, EpisodeOutcome, FiniteScenario
-from .records import ResourceUsage, RMRORecord, SourceReference, _choice, _nonnegative
+from .records import (
+    ResourceUsage,
+    RMRORecord,
+    SourceReference,
+    _choice,
+    _nonnegative,
+    _validate_derivation,
+)
 
 MAX_OBSERVATIONS = 64
 TARGETS = ("pre_task_success", "post_answer_correctness")
@@ -59,6 +66,13 @@ def _probability(value: float) -> None:
 def _development(source: SourceReference) -> None:
     if source.restriction != "DEVELOPMENT":
         raise ValueError("development metrics require DEVELOPMENT sources")
+
+
+def _measurement_source(source: SourceReference, phase: str) -> None:
+    if phase == "development":
+        _development(source)
+    elif phase != "confirmation" or source.restriction != "HIDDEN_EVAL":
+        raise ValueError("confirmation metrics require HIDDEN_EVAL sources")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -183,6 +197,10 @@ class CalibrationReport(RMRORecord):
     abstention_correctness: MetricValue
     reliability: tuple[ReliabilityBin, ...]
     selective: tuple[SelectivePoint, ...]
+    source_restriction: str = "DEVELOPMENT"
+
+    def _validate(self) -> None:
+        _validate_derivation(self.source_refs, self.source_restriction)
 
 
 def _key(row: Prediction | OutcomeLabel) -> tuple:
@@ -197,6 +215,7 @@ def summarize_calibration(
     bins: int = 10,
     thresholds: tuple[float, ...] = (0.5, 0.8),
     overconfidence_threshold: float = 0.8,
+    phase: str = "development",
     enabled: bool = False,
 ) -> CalibrationReport | None:
     """Score declarations, keeping pre-task and post-answer estimands in separate calls.
@@ -207,6 +226,7 @@ def summarize_calibration(
     """
     if not enabled_flag(enabled):
         return None
+    _choice(phase, ("development", "confirmation"))
     _records(predictions, Prediction)
     _records(labels, OutcomeLabel)
     _choice(target, TARGETS)
@@ -222,7 +242,7 @@ def summarize_calibration(
         *tuple(p.source_ref for p in predictions),
         *tuple(label.source_ref for label in labels),
     ):
-        _development(source)
+        _measurement_source(source, phase)
     if any(p.target != target for p in predictions) or any(
         label.target != target for label in labels
     ):
@@ -306,6 +326,9 @@ def summarize_calibration(
         target=target,
         evidence_kind="declared_samples_not_authenticated_execution",
         source_refs=tuple(dict.fromkeys(p.source_ref for p in predictions)),
+        source_restriction=(
+            "HIDDEN_EVAL" if predictions and phase == "confirmation" else "DEVELOPMENT"
+        ),
         opportunity_ids=tuple(p.opportunity_id for p in predictions),
         accuracy=_measure(
             sum(label.correct is True for _, label in known),
@@ -402,6 +425,13 @@ class FiniteMetrics(RMRORecord):
     audit_usage: ResourceUsage
     execution_usage: ResourceUsage
     evidence_kind: str = "canonical_finite_audit"
+    source_restriction: str = "DEVELOPMENT"
+
+    def _validate(self) -> None:
+        refs = tuple(dict.fromkeys(r.source_ref for r in self.readouts))
+        _validate_derivation(refs, self.source_restriction)
+        if any(c.source_restriction != self.source_restriction for c in self.calibration):
+            raise ValueError("finite calibration source restriction differs from readouts")
 
     def metric(self, name: str) -> MetricValue:
         """Find one measured coordinate without combining incompatible denominators."""
@@ -469,11 +499,12 @@ def _calibration_inputs(
 
 
 def measure_finite(
-    captures: tuple[FiniteCapture, ...], *, enabled: bool = False
+    captures: tuple[FiniteCapture, ...], *, phase: str = "development", enabled: bool = False
 ) -> FiniteMetrics | None:
     """Measure public executed observations and independently re-audited finite labels.
 
-    Only DEVELOPMENT sources enter this development surface. Complete capture validation
+    The default accepts DEVELOPMENT; explicit confirmation retains HIDDEN_EVAL ancestry.
+    Complete capture validation
     happens before metrics; matching identifiers or previously successful audits are
     insufficient. Repeated captures are rejected before reconstruction. Bounded callers
     reserve finite_verification_upper_bound and settle only newly performed audit work.
@@ -482,6 +513,7 @@ def measure_finite(
         return None
     usage = ResourceUsage()
     try:
+        _choice(phase, ("development", "confirmation"))
         if type(captures) is not tuple or len(captures) > MAX_OBSERVATIONS:
             raise ValueError("finite captures require a bounded exact tuple")
         for capture in captures:
@@ -491,11 +523,14 @@ def measure_finite(
             _record(capture.episode, Episode)
             if capture.outcome is not None:
                 _record(capture.outcome, EpisodeOutcome)
-            _development(
+            if phase == "confirmation" and capture.scenario.source.split != "confirmation":
+                raise ValueError("confirmation metrics require the confirmation source split")
+            _measurement_source(
                 SourceReference(
                     content_digest=capture.scenario.source.content_digest,
                     restriction=capture.scenario.source.restriction,
-                )
+                ),
+                phase,
             )
         identities = tuple(record_digest(c.episode) for c in captures)
         if len(set(identities)) != len(identities):
@@ -510,7 +545,7 @@ def measure_finite(
             if capture.outcome is not None and capture.outcome != audit.outcome:
                 raise ValueError("outcome differs from independently reconstructed capture")
             audits.append(audit)
-        return _finite_report(captures, tuple(audits), usage)
+        return _finite_report(captures, tuple(audits), usage, phase=phase)
     except finite.FiniteValidationError as error:
         raise MetricsVerificationError(str(error), _sum((usage, error.usage))) from error
     except ValueError as error:
@@ -518,12 +553,18 @@ def measure_finite(
 
 
 def _finite_report(
-    captures: tuple[FiniteCapture, ...], audits: tuple[EpisodeAudit, ...], usage: ResourceUsage
+    captures: tuple[FiniteCapture, ...],
+    audits: tuple[EpisodeAudit, ...],
+    usage: ResourceUsage,
+    *,
+    phase: str = "development",
 ) -> FiniteMetrics:
     calibrations = []
     for target in TARGETS:
         predictions, labels = _calibration_inputs(captures, audits, target)
-        report = summarize_calibration(predictions, labels, target=target, enabled=True)
+        report = summarize_calibration(
+            predictions, labels, target=target, phase=phase, enabled=True
+        )
         assert report is not None
         calibrations.append(replace(report, evidence_kind="canonical_finite_audit"))
     values: dict[str, list[float]] = {}
@@ -740,6 +781,7 @@ def _finite_report(
         readouts=tuple(readouts),
         audit_usage=usage,
         execution_usage=_sum(tuple(c.episode.usage for c in captures)),
+        source_restriction="HIDDEN_EVAL" if captures and phase == "confirmation" else "DEVELOPMENT",
     )
 
 

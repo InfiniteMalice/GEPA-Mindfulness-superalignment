@@ -239,14 +239,67 @@ feedback history, work/usage records, exact retained finite/metric captures, fro
 replay captures and abstraction captures. A restored `SearchState` is a declaration and cannot
 advance by supplying identifiers or matching serialized bytes. A new process needs an existing
 host to independently reestablish custody, pending-effect status and panel exposure; this module
-provides no restoration-to-authority API. Confirmation finalization freezes finalists before panel
-exposure. The current comparison owner has no `HIDDEN_EVAL` confirmation phase. For each frozen
-finalist, this stage returns `ConfirmationResult(status="withheld",
-reason="required_confirmation_comparison_unavailable")` before exposure. The runner charges
-declaration overhead only; it performs no confirmation execution and claims no confirmation pass.
-Actual candidate/anchor/parent confirmation, complete captures, required coordinates and one-way
-panel exposure remain a required separate stage. Empty finalist rosters expose no panel and retain
-zero discoveries/unknown frontier gain.
+provides no restoration-to-authority API. The final development-generation finalizer freezes a
+`ConfirmationPlan` before diagnostics or meta evaluation. The plan retains each candidate's exact
+implementation, selected policy, effective `RunCondition`, frozen anchor and immediate parent.
+Later meta selections cannot change these actors. An unavailable parent remains missing. In
+`matched_rescoring` mode every available arm retains the declared careful policy and matched
+condition. No confirmation result enters strategy history or the development comparison list.
+
+The plan freezes the protocol identity, original confirmation sources, seeds, required objectives,
+thresholds, resampling policy, whole resource allowance and familywise policy. The stable rule
+`ascending_implementation_digest` tests at most two finalists; every omitted finalist receives
+`withheld/predeclared_finalist_limit`. Before exposure, the adapter checks the whole remaining
+schedule against current global capacity, the existing confirmation reserve, and member/record/
+batch limits. Each tested finalist uses at most 64 members in one separately reserved batch.
+There is no behavior reuse: candidate, anchor and parent each execute and incur their own audits.
+Production rosters, generator settings and statistical thresholds remain unchanged.
+
+The comparator's explicit `phase="confirmation"` route requires `confirmation_plan=` and current
+review of the exact complete plan and matched observations. Bonferroni correction covers every
+required objective/cohort, both references, and the actual frozen tested finalist family. Paired
+condition identity is `confirmation`; source identity remains the original `confirmation` split,
+native `final_test` dataset purpose and `HIDDEN_EVAL` restriction. `Comparison` retains
+`confirmation_plan_digest` and `familywise_divisor`. There is no confirmation frontier API.
+
+`metrics.measure_finite(captures, *, phase="development", enabled=False)` and
+`metrics.summarize_calibration(..., phase="development", enabled=False)` preserve their numerical
+computation and default development gate. The explicit confirmation route validates protected
+source restrictions; finite captures also require the confirmation source split. Mixed or invalid
+phase/source combinations reject. Complete canonical audit, calibration and behavioral members
+retain protected source references. `FiniteMetrics.source_restriction` and
+`CalibrationReport.source_restriction` retain the strictest actual source restriction; direct
+constructors default to development, and strict serialized reports require regeneration for the
+new field. L3 inputs and their descendants remain development-only.
+
+`SearchRun.confirmation_plan` and `confirmation_observations` retain the separate frozen plan and
+per-finalist matched members. Each `ConfirmationResult` reports `pending`, `confirmed`, `rejected`
+or `withheld`, full newly incurred usage, missing reasons, comparison and actual capture references.
+`confirmed` means complete noninferiority under that frozen protocol; it grants no improvement,
+promotion or model-learning claim. Missing measurements, inadequate clusters, absent labels,
+failed authentication and adverse protected outcomes cannot confirm preservation.
+
+The host records exposure after reservation and before the first protected execution. Sequential
+batches complete one predeclared exposure event. A bounded pause may resume only its undispatched
+batch under identical current custody. Terminal and uncertain work never replays or settles twice;
+known failed work remains charged, and an unreturned effect retains its entire reservation.
+Canonical validity also requires the returned policy and effective condition to match the
+frozen requested actor. A mismatch retains the real capture and usage, marks the member failed,
+and withholds that arm's statistical support.
+Changing a plan, matched observation or confirmation result invalidates current report custody.
+A later confirmation requires a fresh independent panel; the host does not clear exposure.
+Empty finalist rosters retain the prior declaration batch and overhead charge and expose no panel.
+
+The former withholding-only `search_records.ConfirmationResult` import remains an alias to the
+new record. Its additional required bindings require regeneration of strict serialized records.
+Direct legacy `Comparison` constructors retain nullable confirmation defaults. Strict serialized
+comparisons require the two new fields, so comparison and semantic digests change after
+regeneration. Development feedback omits both nullable confirmation fields from its semantic
+projection when both are `None`; raw custody retains them. This preserves admissible development
+history semantics and resulting proposal identities/settings. These declarations never restore
+execution authority. Authored small-protocol
+positive and adverse fixtures verify the pipeline; they establish no production discovery or
+population generalization. Tests are in `tests/test_rmro_confirmation.py`.
 
 ### Grouped feedback and phase compatibility
 

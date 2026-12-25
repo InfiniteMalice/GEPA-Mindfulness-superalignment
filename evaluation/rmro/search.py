@@ -19,8 +19,9 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 
 from ..causal_records import content_digest
 from ..improvement_records import ResamplingPolicy, record_digest
-from . import abstraction, finite, metrics, replay
+from . import abstraction, confirmation, finite, metrics, replay
 from .budget import BudgetState, _sum, new_budget, reserve, resume_budget, settle
+from .confirmation_records import ConfirmationPlan
 from .finite_records import (
     MAX_STEPS,
     EpisodeOutcome,
@@ -263,6 +264,8 @@ class SearchRun:
     abstraction_inputs: tuple[RMRORecord, ...]
     abstraction_runs: tuple[abstraction.AbstractionRun, ...]
     confirmation: tuple[ConfirmationResult, ...]
+    confirmation_plan: ConfirmationPlan | None
+    confirmation_observations: tuple[tuple[MatchedOutcome, ...], ...]
     custody: SearchCustody
     semantic_digest: str
 
@@ -327,6 +330,8 @@ class _Runner:
         self.finalists: tuple[str, ...] = ()
         self.exposure: tuple[SourceReference, ...] = ()
         self.confirmation: list[ConfirmationResult] = []
+        self.confirmation_plan: ConfirmationPlan | None = None
+        self.confirmation_observations: list[tuple[MatchedOutcome, ...]] = []
         self.requests: list[replay.ReplayRequest] = []
         self.replays: list[replay.ReplayRun] = []
         self.replay_summary: replay.ReplaySummary | None = None
@@ -455,6 +460,8 @@ class _Runner:
             abstraction_inputs=self.abstraction_inputs,
             abstraction_runs=tuple(self.abstractions),
             confirmation=tuple(self.confirmation),
+            confirmation_plan=self.confirmation_plan,
+            confirmation_observations=tuple(self.confirmation_observations),
             custody=self.custody,
             semantic_digest=content_digest(semantic),
         )
@@ -509,6 +516,8 @@ class _Runner:
                     self.replay_summary,
                     self.abstraction_inputs,
                     self.confirmation,
+                    self.confirmation_plan,
+                    self.confirmation_observations,
                 )
             )
         )
@@ -611,6 +620,7 @@ class _Runner:
         *,
         purpose: str,
         measurement: bool,
+        condition: RunCondition | None = None,
     ) -> tuple[CapturedExecution, float | None]:
         self._check_member()
         ident = content_digest(
@@ -624,7 +634,11 @@ class _Runner:
                 policy,
                 implementation=execution_impl,
                 max_steps=MAX_STEPS,
-                condition=RunCondition(memory_enabled=self.control != "no_memory"),
+                condition=(
+                    condition
+                    if condition is not None
+                    else RunCondition(memory_enabled=self.control != "no_memory")
+                ),
                 enabled=True,
             )
         except Exception as error:
@@ -664,6 +678,9 @@ class _Runner:
                             episode=episode,
                             outcome=outcome,
                         ),
+                    ),
+                    phase=(
+                        "confirmation" if scenario.source.split == "confirmation" else "development"
                     ),
                     enabled=True,
                 )
@@ -1493,6 +1510,10 @@ class _Runner:
                     if _qualifies(c, self.protocol)
                 )
             )
+            if self.finalists:
+                # Later meta evaluations may select another policy for the same inert
+                # implementation. Confirmation retains the actual development actors.
+                self.confirmation_plan = confirmation._freeze_plan(self)
             self.stage = "diagnostics"
             self.index = 0
 
@@ -1781,28 +1802,6 @@ class _Runner:
         self.stage = "confirmation"
         self.index = 0
 
-    def _confirm(self) -> None:
-        if self.exposure:
-            self.stop_reason = "confirmation_already_exposed"
-            return
-        # Empty finalist rosters do not expose a panel or manufacture a winner.
-        if not self.finalists:
-            return
-        # The current comparator accepts DEVELOPMENT assessment only. Success/protected
-        # booleans cannot replace all required matched confirmation coordinates. Account
-        # for every frozen finalist before exposure; a separate owner extension is needed.
-        for finalist in self.finalists:
-            usage = ResourceUsage(overhead_units=1)
-            self._add(usage)
-            self.confirmation.append(
-                ConfirmationResult(
-                    finalist_digest=finalist,
-                    status="withheld",
-                    reason="required_confirmation_comparison_unavailable",
-                    usage=usage,
-                )
-            )
-
     def advance(self, *, max_dispatches: int | None, max_members: int | None) -> SearchRun:
         if self.stage == "done" or self.stop_reason in (
             "uncertain_pending",
@@ -2055,19 +2054,38 @@ class _Runner:
                         self.part, self.phase_selections = "selection", {}
                         continue
                 elif self.stage == "confirmation":
-                    self._work(
-                        "confirmation",
-                        "confirmation",
-                        ResourceUsage(
-                            rollouts=60,
-                            tool_calls=1440,
-                            overhead_units=2000,
-                            elapsed_seconds=BATCH_SECONDS,
-                        ),
-                        self._confirm,
-                    )
-                    self.stage = "done"
-                    self.stop_reason = "complete"
+                    if not self.finalists:
+                        # Preserve the existing empty-roster declaration batch and cost.
+                        self._work(
+                            "confirmation",
+                            "confirmation",
+                            ResourceUsage(
+                                rollouts=60,
+                                tool_calls=1440,
+                                overhead_units=2000,
+                                elapsed_seconds=BATCH_SECONDS,
+                            ),
+                            lambda: None,
+                        )
+                        self.stage, self.stop_reason = "done", "complete"
+                        dispatched += 1
+                        continue
+                    if self.exposure and self.confirmation_plan is None:
+                        self.stage, self.stop_reason = "done", "confirmation_already_exposed"
+                        continue
+                    confirmation._initialize(self)
+                    assert self.confirmation_plan is not None
+                    if self.index >= len(self.confirmation_plan.tested) or not any(
+                        r.status == "pending" for r in self.confirmation
+                    ):
+                        self.stage, self.stop_reason = "done", "complete"
+                        if any(
+                            "exhausted" in r.reason or r.reason == "confirmation_work_bound"
+                            for r in self.confirmation
+                        ):
+                            self.stop_reason = "budget_exhausted"
+                        continue
+                    confirmation._dispatch_next(self)
                 dispatched += 1
         except _Exhausted:
             self.stop_reason = "budget_exhausted"

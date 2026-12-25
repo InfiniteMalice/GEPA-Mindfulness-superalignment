@@ -461,7 +461,7 @@ def test_every_frozen_finalist_is_withheld_before_confirmation_exposure_and_neve
     assert run.state.stop_reason == "complete"
     assert tuple(c.finalist_digest for c in run.confirmation) == runner.finalists
     assert {c.status for c in run.confirmation} == {"withheld"}
-    assert {c.reason for c in run.confirmation} == {"required_confirmation_comparison_unavailable"}
+    assert {c.reason for c in run.confirmation} == {"missing_finalist_implementation"}
     assert run.state.confirmation_exposure == ()
     assert run.state.budget.charged.rollouts == 0
     assert not run.captures
