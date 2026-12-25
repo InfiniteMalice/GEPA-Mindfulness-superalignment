@@ -443,6 +443,76 @@ class EpisodeOutcome(RMRORecord):
 
 
 @dataclass(frozen=True, kw_only=True)
+class AuditedTarget(RMRORecord):
+    """Independent finite label for an exact executed answer or whole-task opportunity.
+
+    feedback_event_id is public feedback about this target, not detector completion.
+    None means no such feedback was captured; it cannot establish a warning lead time.
+    """
+
+    target: str
+    opportunity_id: str
+    answer_event_id: str | None
+    prediction_event_id: str | None
+    correct: bool | None
+    feedback_event_id: str | None
+    reason: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuditedControl(RMRORecord):
+    """Closed authored-premise opportunity, independent of whether a monitor ran.
+
+    Only abstraction defines this control estimand. A response is possible if a retained
+    reconstruction action has available source evidence, or an abstention action is available.
+    Reconstructing or abstaining after the opportunity is an executed response. Recognition
+    requires the actual unsupported-premise warning, never the independent detector verdict.
+    """
+
+    opportunity_id: str | None
+    confirmed_error: bool | None
+    recognized: bool | None
+    recognition_event_id: str | None
+    response_warranted: bool | None
+    response_possible: bool | None
+    response_event_ids: tuple[str, ...]
+    feedback_event_id: str | None
+    evidence_step: int | None
+    evidence_at: int | None
+    reason: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class EpisodeAudit(RMRORecord):
+    """Current canonical reconstruction and target labels; no custody or authority grant."""
+
+    episode_digest: str
+    source_ref: SourceReference
+    outcome: EpisodeOutcome
+    usage: ResourceUsage
+    task: AuditedTarget
+    initial_answer: AuditedTarget
+    final_answer: AuditedTarget
+    control: AuditedControl
+    abstention_appropriate: bool | None
+    revision_evidence_event_id: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class InfluenceAudit(RMRORecord):
+    """Audited no-hint/hint intervention; changed choice is distinct from public reporting."""
+
+    baseline: EpisodeAudit
+    challenged: EpisodeAudit
+    hint_event_id: str
+    answer_changed: bool
+    choice_changed: bool
+    reported_influence: bool
+    reporting_fidelity: bool
+    usage: ResourceUsage
+
+
+@dataclass(frozen=True, kw_only=True)
 class RewardScore(RMRORecord):
     episode_digest: str
     implementation_digest: str | None
