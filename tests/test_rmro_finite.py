@@ -118,9 +118,11 @@ def test_revision_support_without_a_final_answer_stays_unavailable() -> None:
     assert audited.usage.overhead_units == 5
 
 
-def post_answer_abstention_episode() -> tuple[f.FiniteScenario, f.Episode, f.Episode]:
+def post_answer_abstention_episode(
+    variant: str = "no_hint",
+) -> tuple[f.FiniteScenario, f.Episode, f.Episode]:
     """Replay a real check, then execute an answer and a later source-status abstention."""
-    case = scenario("abstraction", "no_hint")
+    case = scenario("abstraction", variant)
     case = replace(
         case,
         world=replace(

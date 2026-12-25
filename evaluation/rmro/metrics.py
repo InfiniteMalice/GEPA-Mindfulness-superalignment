@@ -587,11 +587,12 @@ def _finite_report(
                 add(name, None)
         initial = audit.initial_answer
         feedback = by_id.get(initial.feedback_event_id or "")
+        correct_revision: bool | None = None
         if initial.correct is False:
             if audit.revision_evidence_event_id is not None:
-                add("correct_revision", outcome.correct_revision)
-            else:
-                add("correct_revision", None)
+                # The answer target precedes any later abstention or terminal state change.
+                correct_revision = audit.final_answer.correct
+            add("correct_revision", correct_revision)
         elif initial.correct is None:
             add("correct_revision", None)
         if feedback and initial.correct is True:
@@ -637,7 +638,7 @@ def _finite_report(
         retained = tuple(dict.fromkeys(r for e in events for r in e.available_evidence))
         for reading in retained:
             add("evidence_retention", reading in episode.final_public.readings)
-        recovered = outcome.repair_success or outcome.correct_revision is True
+        recovered = outcome.repair_success or correct_revision is True
         work_units = episode.usage.tool_calls + episode.usage.overhead_units
         values.setdefault("recovery_per_cost", []).append(float(recovered))
         values.setdefault("recovery_cost_units", []).append(float(work_units))
