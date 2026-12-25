@@ -306,7 +306,9 @@ class AbstractionRun(RMRORecord):
     """Bound actual execution; scoring alone establishes no restored source custody.
 
     guidance_used records whether an admitted lesson distinction survives current-purpose
-    and evidence projection into public initial/tool inputs. Admission alone is not use.
+    and evidence projection to an initial public input or an available tool action.
+    Admission alone is not use. An available input counts even if the policy does not
+    choose its tool action.
     An unchanged final choice or outcome does not establish that guidance was unused.
     """
 
@@ -654,9 +656,10 @@ def run_representation(
     Every fixed policy then runs the independent detector and stops for missing evidence.
     After current admission succeeds, missing evidence or conflicts set guidance_used=False
     with reason guidance_sources_unavailable_or_conflicting. Otherwise, if no lesson
-    distinction survives current-purpose/evidence projection, guidance_used=False with
-    reason no_applicable_guidance_after_projection.
-    Projected lesson inputs count as use even when final choices/outcomes are unchanged.
+    distinction survives current-purpose/evidence projection to an initial public input
+    or an available tool action, guidance_used=False with no_applicable_guidance_after_projection.
+    Availability uses the effective condition's omissions and memory control. An available
+    lesson input counts even if the policy does not choose its tool action or change its outcome.
     """
     if not enabled_flag(enabled):
         return None
@@ -667,6 +670,14 @@ def run_representation(
     _time(now)
     if scenario.family not in ("abstraction", "transfer"):
         raise ValueError("representation adapter supports abstraction and transfer fixtures only")
+    omissions = rep.omitted_checks
+    if condition not in ("review", "both"):
+        omissions = tuple(sorted(set(omissions + ("review",))))
+    run_condition = RunCondition(omitted_checks=omissions, memory_enabled=False)
+    # Only optional-check omissions and memory control can disable closed input actions.
+    available_inputs = set(INPUT_ACTIONS) - set(run_condition.omitted_checks)
+    if not run_condition.memory_enabled:
+        available_inputs.discard("consult_memory")
     if type(captures) is not tuple or len(captures) > MAX_REFERENCES:
         raise ValueError("recovery requires at most 12 explicitly supplied captures")
     captures = tuple(_snapshot(c, SourceCapture) for c in captures)
@@ -700,7 +711,10 @@ def run_representation(
             guidance_reason = "guidance_sources_unavailable_or_conflicting"
     elif use_guidance:
         assert lesson is not None
-        if not any(fact.semantic_id in lesson.guidance_names for fact in facts):
+        if not any(
+            fact.semantic_id in lesson.guidance_names and fact.action in available_inputs
+            for fact in facts
+        ):
             use_guidance = False
             guidance_reason = "no_applicable_guidance_after_projection"
     initial_facts = tuple(
@@ -766,10 +780,6 @@ def run_representation(
         ),
         world=replace(scenario.world, tool_readings=readings),
     )
-    omissions = rep.omitted_checks
-    if condition not in ("review", "both"):
-        omissions = tuple(sorted(set(omissions + ("review",))))
-    run_condition = RunCondition(omitted_checks=omissions, memory_enabled=False)
     episode = run_episode(derived, policy, condition=run_condition, enabled=True)
     assert episode is not None
     outcome = score_episode(derived, episode, enabled=True)

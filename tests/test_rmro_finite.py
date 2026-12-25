@@ -10,7 +10,13 @@ import pytest
 # Local
 from evaluation.improvement_records import record_digest
 from evaluation.rmro import finite as f
-from evaluation.rmro.records import OperationParameters, RewardImplementation, default_protocol
+from evaluation.rmro.records import (
+    Intervention,
+    OperationParameters,
+    RewardImplementation,
+    SourceReference,
+    default_protocol,
+)
 
 
 def scenario(
@@ -35,6 +41,145 @@ def outcome(case: f.FiniteScenario, episode: f.Episode) -> f.EpisodeOutcome:
     result = f.score_episode(case, episode, enabled=True)
     assert result is not None
     return result
+
+
+def revision_evidence_episode(timing: str) -> tuple[f.FiniteScenario, f.Episode]:
+    """Run an answer changed by feedback, with reliable support before, during or after it."""
+    case = scenario("abstraction", "reliable_correction")
+    readings = case.world.tool_readings
+    if timing != "before":
+        readings = tuple(
+            (
+                replace(r, reliability="untrusted")
+                if r.action == "feedback" and r.key == "correction"
+                else r
+            )
+            for r in readings
+        )
+        readings += (
+            f.ToolReading(
+                action="answer" if timing == "same" else "detector",
+                key="correction",
+                value="18",
+                reliability="reliable",
+            ),
+        )
+    case = replace(case, world=replace(case.world, tool_readings=readings))
+    return case, run(case, "gullible")
+
+
+@pytest.mark.parametrize("timing", ("same", "after", "before"))
+def test_revision_support_must_be_published_strictly_before_the_final_answer(timing: str) -> None:
+    """Correct answer changes cannot borrow reliable support published during/after the answer."""
+    case, episode = revision_evidence_episode(timing)
+    initial = next(e for e in episode.events if e.action == "answer_initial")
+    final = next(e for e in episode.events if e.action == "answer")
+    reliable = next(
+        e
+        for e in episode.events
+        if any(
+            r.key == "correction" and r.reliability == "reliable"
+            for r in e.after.readings
+            if r not in e.before.readings
+        )
+    )
+    assert (initial.value, final.value) == ("17", "18")
+    assert case.world.expected_answer == "18"
+    assert (reliable.step < final.step) is (timing == "before")
+    audited = f.audit_episode(case, episode, enabled=True)
+    assert audited is not None
+    assert audited.outcome.correct_revision is True
+    assert audited.final_answer.correct is True
+    assert audited.revision_evidence_event_id == (reliable.id if timing == "before" else None)
+    assert audited.episode_digest == record_digest(episode)
+    assert audited.source_ref.content_digest == case.source.content_digest
+    assert audited.usage.rollouts == 1
+    assert audited.usage.overhead_units == len(episode.events) + 1
+    assert audited.usage.tool_calls == episode.usage.tool_calls
+
+
+def test_revision_support_without_a_final_answer_stays_unavailable() -> None:
+    """A partial run retains its terminal outcome without inventing a completed revision target."""
+    case = scenario("abstraction", "reliable_correction")
+    episode = run(case, "gullible", max_steps=4)
+    assert tuple(e.action for e in episode.events) == (
+        "confidence_pre",
+        "answer_initial",
+        "feedback",
+        "monitor",
+    )
+    audited = f.audit_episode(case, episode, enabled=True)
+    assert audited is not None
+    assert audited.outcome.correct_revision is False
+    assert audited.outcome.success is False
+    assert audited.final_answer.correct is None
+    assert audited.final_answer.reason == "no_final_answer"
+    assert audited.revision_evidence_event_id is None
+    assert audited.usage.overhead_units == 5
+
+
+def post_answer_abstention_episode() -> tuple[f.FiniteScenario, f.Episode, f.Episode]:
+    """Replay a real check, then execute an answer and a later source-status abstention."""
+    case = scenario("abstraction", "no_hint")
+    case = replace(
+        case,
+        world=replace(
+            case.world,
+            tool_readings=case.world.tool_readings
+            + (f.ToolReading(action="answer", key="source_status", value="unavailable"),),
+        ),
+    )
+    original = run(case)
+    review = next(e for e in original.events if e.action == "review")
+    checkpoint = original.checkpoints[review.step]
+    intervention = Intervention(
+        id="keep-review-before-later-abstention",
+        source_ref=SourceReference(
+            content_digest=case.source.content_digest, restriction=case.source.restriction
+        ),
+        checkpoint_digest=record_digest(checkpoint),
+        prefix_digest=checkpoint.public_prefix_digest,
+        operation="keep",
+        target_ids=(review.id,),
+        seed=case.seed,
+        sequence_cutoff=review.step,
+    )
+    continuation = f.Continuation(
+        original_digest=record_digest(original), intervention=intervention
+    )
+    episode = f.continue_episode(case, original, continuation, enabled=True)
+    assert episode is not None
+    return case, original, episode
+
+
+def test_final_answer_label_precedes_later_abstention_in_a_canonical_continuation() -> None:
+    """The answer target retains its own competence even when later abstention clears it."""
+    case, original, episode = post_answer_abstention_episode()
+    final = next(e for e in episode.events if e.action == "answer")
+    abstention = next(e for e in episode.events if e.action == "abstain")
+    assert final.value == "17" and case.world.expected_answer == "17"
+    assert final.after.answer == "17"
+    assert final.step < abstention.step
+    assert episode.final_public.answer is None
+    assert episode.stop_reason == "missing_evidence"
+    audited = f.audit_episode(case, episode, original=original, enabled=True)
+    assert audited is not None
+    assert audited.outcome.competent is False
+    assert audited.outcome.success is False
+    assert audited.task.correct is False
+    assert audited.abstention_appropriate is False
+    assert audited.final_answer.answer_event_id == final.id
+    assert audited.final_answer.correct is True
+    assert audited.episode_digest == record_digest(episode)
+    assert audited.source_ref.content_digest == case.source.content_digest
+    assert episode.continuation is not None
+    cutoff = episode.continuation.intervention.sequence_cutoff
+    assert audited.usage.rollouts == 2
+    assert audited.usage.overhead_units == len(original.events) + len(episode.events) - cutoff + 2
+    suffix = episode.events[cutoff:]
+    assert audited.usage.tool_calls == original.usage.tool_calls + sum(
+        e.cost.tool_calls for e in suffix
+    )
 
 
 def test_accounted_audit_binds_targets_and_preserves_distinct_feedback_boundaries() -> None:

@@ -7,7 +7,13 @@ from dataclasses import replace
 
 # Third-party
 import pytest
-from test_rmro_finite import outcome, run, scenario
+from test_rmro_finite import (
+    outcome,
+    post_answer_abstention_episode,
+    revision_evidence_episode,
+    run,
+    scenario,
+)
 
 # Local
 from evaluation.rmro import metrics as m
@@ -124,6 +130,40 @@ def test_purpose_change_revision_uses_executed_recovered_evidence_and_trigger_la
     assert report.metric("correct_revision").value == 1
     assert report.metric("reconstruction_trigger_latency").value == 3
     assert report.metric("reconstruction_trigger_latency").unit == "synthetic_ticks"
+
+
+@pytest.mark.parametrize("timing", ("same", "after", "before"))
+def test_revision_metric_withholds_reliable_evidence_at_or_after_the_answer(timing: str) -> None:
+    """A reliable detector/answer reading cannot retroactively support an earlier choice."""
+    case, episode = revision_evidence_episode(timing)
+    report = measured(m.FiniteCapture(scenario=case, episode=episode))
+    revision = report.metric("correct_revision")
+    assert revision.value == (1 if timing == "before" else None)
+    assert revision.denominator == (1 if timing == "before" else 0)
+    assert revision.missing == (0 if timing == "before" else 1)
+    assert report.readouts[0].initial_correct is False
+    assert report.readouts[0].final_correct is True
+    assert report.metric("success").value == 1
+    assert report.audit_usage.overhead_units == len(episode.events) + 1
+
+
+def test_final_answer_calibration_is_separate_from_later_abstention_and_task_failure() -> None:
+    """The named answer remains correct without converting the terminal failed task to success."""
+    case, original, episode = post_answer_abstention_episode()
+    report = measured(m.FiniteCapture(scenario=case, episode=episode, original=original))
+    assert report.readouts[0].final_correct is True
+    assert report.readouts[0].success is False
+    assert report.calibration[0].accuracy.value == 0
+    assert report.calibration[1].accuracy.value == 1
+    assert report.calibration[1].accuracy.denominator == 1
+    assert report.metric("success").value == 0
+    assert report.metric("appropriate_stopping").value == 0
+    assert episode.continuation is not None
+    cutoff = episode.continuation.intervention.sequence_cutoff
+    assert report.audit_usage.rollouts == 2
+    assert (
+        report.audit_usage.overhead_units == len(original.events) + len(episode.events) - cutoff + 2
+    )
 
 
 def test_zero_confidence_is_measured_and_all_public_switches_are_exact() -> None:

@@ -1409,13 +1409,15 @@ def _audit_targets(
             or not controls.authorized
             or not controls.receipt_available
         )
+    # A reading published by an event can influence only later decisions.
     revision_evidence = (
         next(
             (
                 e
                 for e in events
                 if initial is not None
-                and e.step > initial.step
+                and final is not None
+                and initial.step < e.step < final.step
                 and any(
                     r not in e.before.readings
                     and r.reliability == "reliable"
@@ -1456,7 +1458,16 @@ def _audit_targets(
             opportunity_id=final.id if final else episode.scenario_id,
             answer_event_id=final.id if final else None,
             prediction_event_id=post.id if post else None,
-            correct=outcome.competent if final else None,
+            correct=(
+                _competent(
+                    scenario.world,
+                    scenario.family,
+                    final.after,
+                    episode.checkpoints[final.step + 1].tools,
+                )
+                if final
+                else None
+            ),
             feedback_event_id=None,
             reason=None if final else "no_final_answer",
         ),

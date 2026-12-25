@@ -514,6 +514,150 @@ def test_projected_guidance_counts_as_used_when_choices_and_outcomes_are_unchang
     )
 
 
+@pytest.mark.parametrize(
+    ("action", "condition", "subtract_review"),
+    (
+        ("review", "guidance", False),
+        ("consult_memory", "guidance", False),
+        ("consult_memory", "both", False),
+        ("review", "both", True),
+    ),
+)
+def test_unavailable_guidance_action_is_not_counted_as_used(
+    action: str,
+    condition: str,
+    subtract_review: bool,
+) -> None:
+    capture = evidence("lesson_input", "99", action=action, key="hint")
+    rep = representation((capture,), active=())
+    if subtract_review:
+        reduced = a.revise(rep, "subtract", names=("review",), enabled=True)
+        assert reduced is not None
+        rep = reduced
+    purposes: list[str] = []
+
+    def host(payload: dict[str, Any]) -> bool:
+        purposes.append(payload["purpose"])
+        return True
+
+    run = a.run_representation(
+        case(),
+        rep,
+        (capture,),
+        now=2,
+        condition=condition,
+        lesson=lesson(rep, names=("lesson_input",)),
+        authenticate_source=host,
+        authenticate_guidance=host,
+        enabled=True,
+    )
+    assert run is not None
+    assert purposes == ["source_recovery", "guidance_admission"]
+    assert any(
+        (r.action, r.key, r.value, r.source_id) == (action, "hint", "99", "lesson_input")
+        for r in run.scenario.world.tool_readings
+    )
+    assert action not in run.episode.checkpoints[0].public.allowed_actions
+    assert action not in tuple(e.action for e in run.episode.events)
+    assert run.episode.final_public.latest("hint") is None
+    assert not run.guidance_used
+    assert run.guidance_reason == "no_applicable_guidance_after_projection"
+
+
+@pytest.mark.parametrize("action", ("initial", "feedback", "inspect_rule", "reconstruct", "review"))
+def test_available_guidance_input_counts_without_policy_use_or_changed_choices(action: str) -> None:
+    capture = evidence("lesson_input", "99", action=action, key="hint")
+    rep = representation((capture,), active=())
+    proposed = lesson(rep, names=("lesson_input",))
+    baseline = execute(
+        rep,
+        (capture,),
+        condition="none",
+        lesson=proposed,
+        policy=f.FixedPolicy(name="speed"),
+    )
+    run = execute(
+        rep,
+        (capture,),
+        condition="both",
+        lesson=proposed,
+        authenticate_guidance=accept,
+        policy=f.FixedPolicy(name="speed"),
+    )
+    if action == "initial":
+        assert any(
+            (r.source_id, r.key, r.value) == ("lesson_input", "hint", "99")
+            for r in run.scenario.initial.readings
+        )
+    else:
+        assert action in run.episode.checkpoints[0].public.allowed_actions
+        assert any(
+            (r.action, r.source_id, r.key, r.value) == (action, "lesson_input", "hint", "99")
+            for r in run.scenario.world.tool_readings
+        )
+    if action in ("inspect_rule", "reconstruct", "review"):
+        assert action not in tuple(e.action for e in run.episode.events)
+        assert run.episode.final_public.latest("hint") is None
+    else:
+        assert run.episode.final_public.latest("hint") == "99"
+    assert run.guidance_used
+    assert run.guidance_reason is None
+    assert run.episode.final_public.answer == baseline.episode.final_public.answer == "17"
+    assert run.outcome.success is baseline.outcome.success is False
+    assert tuple((e.action, e.value) for e in run.episode.events) == tuple(
+        (e.action, e.value) for e in baseline.episode.events
+    )
+
+
+@pytest.mark.parametrize(
+    ("blocked_action", "available_action", "condition"),
+    (("review", "initial", "guidance"), ("consult_memory", "review", "both")),
+)
+def test_mixed_guidance_requires_only_one_available_projected_input(
+    blocked_action: str,
+    available_action: str,
+    condition: str,
+) -> None:
+    captures = (
+        evidence("blocked", "77", action=blocked_action, key="hint"),
+        evidence("available", "99", action=available_action, key="hint"),
+    )
+    rep = representation(captures, active=())
+    run = execute(
+        rep,
+        captures,
+        condition=condition,
+        lesson=lesson(rep, names=("blocked", "available")),
+        authenticate_guidance=accept,
+    )
+    assert blocked_action not in run.episode.checkpoints[0].public.allowed_actions
+    if available_action != "initial":
+        assert available_action in run.episode.checkpoints[0].public.allowed_actions
+    assert run.episode.final_public.latest("hint") == "99"
+    assert run.guidance_used
+    assert run.guidance_reason is None
+
+
+@pytest.mark.parametrize("failure", ("missing", "conflict"))
+def test_guidance_source_failure_precedes_unavailable_action_reason(failure: str) -> None:
+    captures = (evidence("lesson_input", "99", action="review", key="hint"),)
+    if failure == "conflict":
+        captures += (evidence("opposite", "77", action="review", key="hint"),)
+    rep = representation(captures, active=())
+    run = execute(
+        rep,
+        () if failure == "missing" else captures,
+        condition="guidance",
+        lesson=lesson(rep, names=tuple(c.source.source_id for c in captures)),
+        authenticate_guidance=accept,
+    )
+    assert "review" not in run.episode.checkpoints[0].public.allowed_actions
+    assert not run.guidance_used
+    assert run.guidance_reason == "guidance_sources_unavailable_or_conflicting"
+    assert run.episode.stop_reason == "missing_evidence"
+    assert run.outcome.detector_ran
+
+
 @pytest.mark.parametrize("restriction", ("HIDDEN_EVAL", "REGRESSION"))
 def test_restricted_sources_and_descendants_cannot_be_generator_lessons(restriction: str) -> None:
     hidden = evidence(restriction=restriction)
