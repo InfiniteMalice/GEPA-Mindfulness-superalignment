@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from . import artifact_graph as graph
 from . import artifact_io as io
 from . import artifact_summary as public
 from . import profiles, records, search
+from .cpu_records import NativeFile
 
 MAX_EPOCHS = 161
 MAX_CHUNK_MEMBERS = 256
@@ -68,6 +70,9 @@ def declaration(run: Any, kind: str) -> tuple[records.StudyProtocol, str]:
     elif kind == "experiment":
         graph.validate_experiment(run)
         protocol, profile = run.plan.protocol, run.plan.profile
+    elif kind == "cpu":
+        graph.validate_cpu(run)
+        protocol, profile = run.plan.protocol, "native-cpu-v1"
     else:
         raise ValueError("unknown artifact root kind")
     return protocol, profile
@@ -106,11 +111,13 @@ class Writer:
         operation: str,
         max_dispatches: int | None,
         max_members: int | None,
+        native_commitments: tuple[NativeFile, ...] = (),
     ) -> None:
         if not 0 <= sequence < MAX_EPOCHS:
             raise ValueError("artifact snapshot bound exceeded")
         self.root, self.sequence, self.previous, self.header = root, sequence, previous, header
         self.keys, self.stats, self.total = keys, stats, total
+        self.native_commitments = native_commitments
         private = os.open("private", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
         try:
             self.epoch = io.mkdir(private, f"epoch-{sequence:06d}")
@@ -167,6 +174,8 @@ class Writer:
         protocol, profile = declaration(run, self.header["kind"])
         if manifest(protocol, self.header["kind"], profile) != self.header:
             raise ValueError("manifest/root declaration binding mismatch")
+        if self.header["kind"] == "cpu":
+            require_cpu_native_extension(self.native_commitments, run.native_files)
         buffers: dict[str, tuple[list[dict[str, Any]], int]] = {}
         references: list[list[str]] = []
         index = 0
@@ -266,6 +275,9 @@ def begin(
         io.write(root, "manifest.json", graph.canonical(header))
         private = io.mkdir(root, "private")
         os.close(private)
+        if kind == "cpu":
+            native = io.mkdir(root, "native")
+            os.close(native)
         stats: dict[str, dict[str, int]] = {}
         _account(stats, "outer", len(graph.canonical(header)), 0)
         return Writer(
@@ -333,6 +345,7 @@ class ReadRun:
             raise ValueError("artifact requires a bounded committed epoch sequence")
         expected_root = {"manifest.json", "private"}
         previous = None
+        native_commitments: tuple[NativeFile, ...] = ()
         snapshot = None
         for sequence, name in enumerate(epochs):
             if name != f"epoch-{sequence:06d}":
@@ -471,6 +484,9 @@ class ReadRun:
                 raise ValueError("manifest/root declaration binding mismatch")
             if run.semantic_digest != checkpoint["semantic_digest"]:
                 raise ValueError("checkpoint semantic binding mismatch")
+            if self.header["kind"] == "cpu":
+                require_cpu_native_extension(native_commitments, run.native_files)
+                native_commitments = run.native_files
             stem = f"summary-{sequence:06d}"
             for suffix, expected in (
                 ("json", graph.canonical(public.summarize(run, self.header["kind"], profile))),
@@ -502,6 +518,10 @@ class ReadRun:
                     "files": len(reader.files),
                 },
             )
+        if self.header["kind"] == "cpu" and snapshot is not None:
+            expected_root.add("native")
+            if _native_inventory(reader) != snapshot.run.native_files:
+                raise ValueError("native immutable inventory mismatch")
         if set(reader.names()) != expected_root or snapshot is None:
             raise ValueError("unexpected artifact root entries")
         reader.recheck()
@@ -522,7 +542,102 @@ class ReadRun:
                 "resume",
                 max_dispatches,
                 max_members,
+                self.snapshot.run.native_files if self.header["kind"] == "cpu" else (),
             )
         except BaseException:
             os.close(root)
             raise
+
+
+def require_cpu_native_extension(
+    previous: tuple[NativeFile, ...], current: tuple[NativeFile, ...]
+) -> None:
+    """A later snapshot may add names but cannot change an earlier named commitment."""
+    for inventory in (previous, current):
+        if type(inventory) is not tuple or len(inventory) > io.MAX_FILES:
+            raise ValueError("native inventory tuple bound exceeded")
+        for entry in inventory:
+            if type(entry) is not NativeFile:
+                raise ValueError("native inventory requires exact named file records")
+            entry.__post_init__()
+        names = tuple(entry.relative_name for entry in inventory)
+        # Match the existing sorted directory traversal, including directory/file
+        # names whose punctuation orders differently as a joined path string.
+        if names != tuple(sorted(set(names), key=lambda name: tuple(name.split("/")))):
+            raise ValueError("native inventory requires sorted unique paths")
+    by_name = {entry.relative_name: entry for entry in current}
+    if any(by_name.get(entry.relative_name) != entry for entry in previous):
+        raise ValueError("native immutable commitment changed or removed")
+
+
+def _native_inventory(reader: io.Reader) -> tuple[NativeFile, ...]:
+
+    result = []
+
+    def visit(parts: tuple[str, ...]) -> None:
+        if len(parts) > 10:
+            raise ValueError("native directory depth exceeded")
+        descriptor = reader.directory(parts)
+        try:
+            for name in reader.names(parts):
+                io.safe_name(name)
+                metadata = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
+                if stat.S_ISDIR(metadata.st_mode):
+                    visit(parts + (name,))
+                elif stat.S_ISREG(metadata.st_mode):
+                    data = reader.read(parts + (name,))
+                    result.append(
+                        NativeFile(
+                            relative_name="/".join(parts + (name,)),
+                            sha256=sha(data),
+                            size=len(data),
+                        )
+                    )
+                else:
+                    raise ValueError("native inventory requires regular files/directories")
+        finally:
+            os.close(descriptor)
+
+    visit(("native",))
+    return tuple(result)
+
+
+def cpu_native_inventory(path: Path) -> tuple[NativeFile, ...]:
+    reader = io.Reader(path)
+    try:
+        result = _native_inventory(reader)
+        reader.recheck()
+        return result
+    finally:
+        reader.close()
+
+
+def cpu_native_directory(path: Path, name: str) -> None:
+    if not name.startswith("invocation-") or len(name) != 15 or not name[11:].isdigit():
+        raise ValueError("native invocation requires its bounded fixed name")
+    root = io._directory(path)
+    try:
+        native = os.open("native", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        try:
+            child = io.mkdir(native, name)
+            os.close(child)
+        finally:
+            os.close(native)
+    finally:
+        os.close(root)
+
+
+def cpu_write_inputs(path: Path, payload: bytes) -> None:
+    root = io._directory(path)
+    try:
+        native = os.open("native", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        try:
+            child = io.mkdir(native, "inputs")
+            try:
+                io.write(child, "pairs.jsonl", payload)
+            finally:
+                os.close(child)
+        finally:
+            os.close(native)
+    finally:
+        os.close(root)

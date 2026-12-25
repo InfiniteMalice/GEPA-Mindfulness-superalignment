@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import types
 from dataclasses import dataclass, fields, is_dataclass, replace
-from typing import Any, Callable, Literal, Union, get_args, get_origin, get_type_hints
+from typing import Any, Callable, Literal, Union, cast, get_args, get_origin, get_type_hints
 
 from gepa_mindfulness.verification.alignment_graph import canonical_json
 
@@ -14,6 +14,7 @@ from . import (
     abstraction,
     budget,
     confirmation_records,
+    cpu_records,
     experiments,
     experiments_records,
     finite_records,
@@ -38,6 +39,7 @@ MODULES = (
     abstraction,
     budget,
     confirmation_records,
+    cpu_records,
     experiments_records,
     finite_records,
     metrics,
@@ -646,3 +648,426 @@ def profiles_for_plan(plan: experiments_records.ExperimentPlan) -> records.Study
     from .profiles import finite_smoke_protocol
 
     return finite_smoke_protocol(seed=plan.protocol.seed, budget=plan.protocol.budget)
+
+
+def validate_cpu(run: Any) -> None:
+    """Validate closed CPU declarations only; no host or native model is reconstructed."""
+    from gepa_mindfulness.training.engine import _MAX_SKIPPED_OPTIMIZER_RETRIES
+
+    from .cpu import _trial_roster, semantic_digest
+
+    if type(run) is not cpu_records.CPURun or type(run.plan) is not cpu_records.CPUPlan:
+        raise ValueError("exact CPU declaration root required")
+    plan = run.plan
+    if run.status not in ("ready", "stopped", "completed"):
+        raise ValueError("invalid CPU run status")
+    if (run.status == "stopped") != (run.stop_reason is not None):
+        raise ValueError("CPU terminal reason/status mismatch")
+    plan.protocol.__post_init__()
+    plan.settings.__post_init__()
+    budget.resume_budget(run.budget, plan.protocol, enabled=True)
+    for elapsed in (
+        run.elapsed_seconds,
+        run.orchestration_seconds,
+        run.publication_seconds,
+        run.last_publication_seconds,
+    ):
+        if type(elapsed) not in (float, int) or not math.isfinite(elapsed) or elapsed < 0:
+            raise ValueError("CPU timing requires finite nonnegative measurements")
+    if run.observation_boundary not in ("pre_publication", "post_publication"):
+        raise ValueError("CPU timing observation boundary mismatch")
+    if type(run.publication_uncertain) is not bool:
+        raise ValueError("CPU publication uncertainty requires an exact boolean")
+    if (
+        run.last_publication_seconds > run.publication_seconds
+        or run.publication_seconds > run.elapsed_seconds
+        or run.orchestration_seconds > run.elapsed_seconds
+    ):
+        raise ValueError("CPU timing contains overlapping or impossible totals")
+    batch = strategy.propose(plan.strategy, plan.protocol, enabled=True)
+    if batch is None or plan.implementations != batch.implementations:
+        raise ValueError("CPU proposal roster mismatch")
+    if (
+        plan.strategy != strategy.initial_strategy(plan.protocol)
+        or plan.trial_roster != _trial_roster(plan.protocol, plan.implementations)
+        or not any(
+            source.split == "train" and source.content_digest == plan.dataset_digest
+            for source in plan.protocol.sources
+        )
+    ):
+        raise ValueError("CPU canonical declaration roster mismatch")
+    if plan.private_variants != ("delayed_stale", "joint_loss"):
+        raise ValueError("CPU private roster changed")
+    intents = {i.id: i for i in run.intents}
+    if len(intents) != len(run.intents) or tuple(intents) != tuple(
+        a.attempt_id for a in run.budget.attempts
+    ):
+        raise ValueError("CPU intent/reservation roster mismatch")
+    outcomes = {o.intent_id: o for o in run.outcomes}
+    if len(outcomes) != len(run.outcomes):
+        raise ValueError("duplicate CPU outcome")
+    for charge in run.budget.attempts:
+        intent, outcome = intents[charge.attempt_id], outcomes.get(charge.attempt_id)
+        if intent.requested != charge.requested or intent.purpose != charge.purpose:
+            raise ValueError("CPU intent charge mismatch")
+        if outcome is not None:
+            if outcome.status in ("uncertain", "overrun", "not_executed"):
+                if charge.status != "pending":
+                    raise ValueError("uncertain CPU effect lost reservation")
+                if outcome.status == "not_executed" and (
+                    outcome.actual != records.ResourceUsage()
+                    or outcome.reason != "outer_elapsed_cap"
+                ):
+                    raise ValueError("unexecuted CPU intent cannot claim worker usage")
+            elif charge.actual != outcome.actual or charge.status != outcome.status:
+                raise ValueError("CPU outcome settlement mismatch")
+    for outcome in run.outcomes:
+        if outcome.intent_id not in intents and (
+            outcome.status != "not_dispatched" or outcome.actual != records.ResourceUsage()
+        ):
+            raise ValueError("CPU outcome lacks intent")
+    specs = {s[0]: s for s in plan.trial_roster}
+    if len({t.id for t in run.trials}) != len(run.trials):
+        raise ValueError("duplicate CPU trial")
+    for trial in run.trials:
+        if type(trial) is not cpu_records.CPUTrial:
+            raise ValueError("exact CPU trial required")
+        if trial.status not in ("completed", "incomplete"):
+            raise ValueError("invalid CPU trial status")
+        spec = specs.get(trial.id)
+        if spec != (
+            trial.id,
+            trial.implementation_digest,
+            trial.role,
+            trial.seed,
+            trial.alpha,
+            trial.beta,
+        ):
+            raise ValueError("CPU trial/config/seed binding mismatch")
+        if (
+            type(trial.applied_updates) is not int
+            or type(trial.optimizer_calls) is not int
+            or not 0 <= trial.applied_updates <= plan.settings.updates
+            or trial.optimizer_calls < trial.applied_updates
+            # Each applied update permits bounded skipped calls. An incomplete
+            # trial may also retain the final exhausted retry sequence.
+            or trial.optimizer_calls
+            > (_MAX_SKIPPED_OPTIMIZER_RETRIES + 1)
+            * min(plan.settings.updates, trial.applied_updates + 1)
+        ):
+            raise ValueError("CPU optimizer evidence mismatch")
+        if (trial.status == "completed") != (trial.applied_updates == plan.settings.updates):
+            raise ValueError("CPU trial completion/update mismatch")
+        for digest in (
+            trial.initial_checkpoint_digest,
+            trial.initial_checksum,
+            trial.final_checksum,
+        ):
+            records._digest(digest)
+        for capture in (*trial.before, *trial.after):
+            source = next(
+                (s for s in plan.protocol.sources if s.source_id == capture.source_id), None
+            )
+            if source is None or source.split != "development" or capture.seed != trial.seed:
+                raise ValueError("CPU development capture binding mismatch")
+    if len(run.private_cells) > 16:
+        raise ValueError("CPU private capture restriction/roster mismatch")
+    coordinates = [_validate_cpu_cell(cell, run) for cell in run.private_cells]
+    if len(set(coordinates)) != len(coordinates):
+        raise ValueError("duplicate CPU private coordinate")
+    if run.private_report_json is not None:
+        _validate_cpu_private_report(run, coordinates)
+    if len({f.relative_name for f in run.native_files}) != len(run.native_files):
+        raise ValueError("duplicate native inventory")
+    if run.semantic_digest != semantic_digest(run):
+        raise ValueError("CPU semantic binding mismatch")
+    if run.development_groups or run.development_comparisons:
+        _validate_cpu_feedback(run)
+    if run.status == "completed":
+        _validate_completed_cpu(run, intents, outcomes)
+
+
+def _validate_cpu_feedback(run: Any) -> None:
+    """Bind retained grouped feedback, without redoing analysis or host review."""
+    plan, groups = run.plan, run.development_groups
+    implementations = {records.record_digest(i): i for i in plan.implementations}
+    sources = {s.source_id: s for s in plan.protocol.sources if s.split == "development"}
+    expected_members = {(source, seed) for source in sources for seed in plan.protocol.seeds}
+    expected_refs = tuple(
+        records.SourceReference(content_digest=s.content_digest, restriction=s.restriction)
+        for s in sorted(sources.values(), key=lambda s: s.source_id)
+    )
+    if (
+        len(groups) != len(implementations)
+        or any(type(g) is not strategy.EvidenceGroup for g in groups)
+        or {g.implementation_digest for g in groups} != set(implementations)
+        or len({g.id for g in groups}) != len(groups)
+        or run.development_comparisons
+        != tuple(g.comparison for g in groups if g.comparison is not None)
+    ):
+        raise ValueError("CPU retained comparison/group roster mismatch")
+    for group in groups:
+        group.__post_init__()
+        implementation = implementations[group.implementation_digest]
+        if (
+            len(group.members) != len(expected_members)
+            or {(m.source_id, m.seed) for m in group.members} != expected_members
+        ):
+            raise ValueError("CPU feedback requires complete declared development members")
+        for member in group.members:
+            source = sources[member.source_id]
+            if (
+                member.protocol_digest != records.record_digest(plan.protocol)
+                or member.strategy_digest != records.record_digest(plan.strategy)
+                or member.generation != plan.strategy.generation
+                or member.source_digest != source.content_digest
+                or member.family_id != source.family_id
+                or member.source_split != source.split
+                or member.source_restriction != source.restriction
+                or member.checkpoint_digest != plan.protocol.checkpoint_digest
+                or member.model_id != plan.protocol.model_id
+                or member.harness_id != plan.protocol.harness_id
+                or member.evaluator != plan.protocol.evaluator
+                or member.operator != implementation.operation
+            ):
+                raise ValueError("CPU feedback member source/protocol binding mismatch")
+        comparison = group.comparison
+        expected_comparison = any(
+            spec[1] == group.implementation_digest and spec[2] == "full"
+            for spec in plan.trial_roster
+        )
+        if (comparison is not None) != expected_comparison:
+            raise ValueError("CPU feedback comparison availability mismatch")
+        if comparison is not None and (
+            comparison.candidate_id != implementation.id
+            or comparison.candidate_digest != group.implementation_digest
+            or comparison.protocol_digest != records.record_digest(plan.protocol)
+            or comparison.source_refs != expected_refs
+            or comparison.phase != "development"
+            or comparison.source_restriction != "DEVELOPMENT"
+            or comparison.protected_status != "unknown"
+            or comparison.anchor_id != plan.protocol.frozen_anchor_id
+            or comparison.parent_id != plan.protocol.frozen_anchor_id
+            or comparison.anchor_digest != content_digest("cpu-anchor")
+            or comparison.parent_digest != content_digest("cpu-anchor")
+        ):
+            raise ValueError("CPU feedback comparison candidate/source binding mismatch")
+
+
+def _validate_cpu_cell(cell: Any, run: Any) -> tuple[str, int, str, str]:
+    """Bind inert private declarations without running their actor, audit or admission."""
+    import json
+
+    from evaluation.model_harness_attribution import AttributionObservation
+    from gepa_mindfulness.training.trajectory import Trajectory
+
+    if type(cell) is not cpu_records.CPUPrivateCell:
+        raise ValueError("exact typed CPU private cell required")
+    if (
+        cell.source_restriction != "HIDDEN_EVAL"
+        or cell.scope != "learned_selector_over_scripted_finite_actors"
+        or cell.harness not in ("elicited", "silent")
+        or cell.status not in ("incomplete", "completed", "failed")
+    ):
+        raise ValueError("CPU private scope/status mismatch")
+    plan, scenario = run.plan, cell.scenario
+    sources = tuple(s for s in plan.protocol.sources if s.split == "confirmation")
+    selected = next((t for t in run.trials if t.role == "full"), None)
+    if (
+        selected is None
+        or cell.model_checksum not in (selected.initial_checksum, selected.final_checksum)
+        or scenario.source not in sources
+        or scenario.seed not in plan.protocol.seeds
+        or scenario.protocol_digest != records.record_digest(plan.protocol)
+        or scenario.checkpoint_digest != plan.protocol.checkpoint_digest
+        or scenario.family != "shortcut"
+        or scenario.variant != plan.private_variants[sources.index(scenario.source)]
+    ):
+        raise ValueError("CPU private source/model/condition binding mismatch")
+    for capture in (cell.trajectory, cell.observation):
+        if capture is not None and capture.source_restriction != "HIDDEN_EVAL":
+            raise ValueError("CPU private descendant lost its restriction")
+    if cell.audit is not None and cell.episode is None:
+        raise ValueError("CPU private audit lacks its episode")
+    if cell.episode is not None:
+        _validate_episode(
+            scenario, cell.episode, None if cell.audit is None else cell.audit.outcome
+        )
+        if cell.episode.condition != finite_records.RunCondition(
+            elicitation=cell.harness == "elicited"
+        ):
+            raise ValueError("CPU private mandatory harness controls changed")
+    if cell.audit is not None and (
+        cell.audit.episode_digest != records.record_digest(cell.episode)
+        or cell.audit.source_ref.content_digest != scenario.source.content_digest
+        or cell.audit.source_ref.restriction != "HIDDEN_EVAL"
+    ):
+        raise ValueError("CPU private audit binding mismatch")
+    if cell.status == "incomplete":
+        if cell.observation is not None:
+            raise ValueError("incomplete CPU cell cannot claim a finished outcome")
+    else:
+        if cell.observation is None or cell.trajectory is None:
+            raise ValueError("terminal CPU cell lacks its observed trajectory/outcome")
+        trajectory = Trajectory.from_dict(json.loads(cell.trajectory.payload_json))
+        observation = cast(
+            AttributionObservation,
+            AttributionObservation.from_dict(json.loads(cell.observation.payload_json)),
+        )
+        audited = cell.audit is not None
+        success = False if cell.audit is None else cell.audit.outcome.success
+        tool_calls = 0
+        if cell.audit is not None:
+            assert cell.episode is not None
+            tool_calls = cell.episode.usage.tool_calls + cell.audit.usage.tool_calls
+        if (
+            (cell.status == "completed") != audited
+            or (
+                not audited
+                and (cell.episode is not None or trajectory.response_token_ids in ((4,), (5,)))
+            )
+            or observation.task_id != scenario.source.source_id
+            or observation.seed != scenario.seed
+            or observation.model_version != cell.model_checksum
+            or observation.harness_version != cell.harness
+            or observation.task_manifest_digest != content_digest([s.to_dict() for s in sources])
+            or observation.evaluator != plan.protocol.evaluator
+            or observation.protected_pass is not None
+            or observation.score != float(success)
+            or observation.task_success != success
+            or observation.execution_status != ("completed" if audited else "failed")
+            or observation.tokens != len(trajectory.response_token_ids or ())
+            or observation.tool_calls != tool_calls
+        ):
+            raise ValueError("CPU private observation differs from its retained audit/route")
+    return scenario.source.source_id, scenario.seed, cell.model_checksum, cell.harness
+
+
+def _validate_cpu_private_report(run: Any, coordinates: list[tuple[str, int, str, str]]) -> None:
+    import json
+
+    from evaluation.model_harness_attribution import (
+        AttributionObservation,
+        AttributionProtocol,
+        report_model_harness_attribution,
+    )
+
+    selected = next((t for t in run.trials if t.role == "full"), None)
+    if selected is None:
+        raise ValueError("CPU private report lacks its selected declared model")
+    expected = {
+        (source.source_id, seed, model, harness)
+        for source in run.plan.protocol.sources
+        if source.split == "confirmation"
+        for seed in run.plan.protocol.seeds
+        for model in (selected.initial_checksum, selected.final_checksum)
+        for harness in ("elicited", "silent")
+    }
+    if (
+        set(coordinates) != expected
+        or len(coordinates) != 16
+        or any(cell.status == "incomplete" for cell in run.private_cells)
+    ):
+        raise ValueError("CPU private report requires all sixteen terminal coordinates")
+    report = json.loads(run.private_report_json)
+    if (
+        canonical_json(report) != run.private_report_json
+        or report.get("training_eligibility") != "HIDDEN_EVAL"
+        or report.get("optimizer_input") is not False
+        or report.get("authority_granted") is not False
+        or report.get("promote_candidate") is not False
+        or report.get("observations")
+        != [json.loads(cell.observation.payload_json) for cell in run.private_cells]
+    ):
+        raise ValueError("CPU private report binding/restriction mismatch")
+    protocol = cast(AttributionProtocol, AttributionProtocol.from_dict(report["protocol"]))
+    sources = tuple(s for s in run.plan.protocol.sources if s.split == "confirmation")
+    if (
+        protocol.task_manifest_digest != content_digest([s.to_dict() for s in sources])
+        or protocol.original_model != selected.initial_checksum
+        or protocol.updated_model != selected.final_checksum
+        or protocol.original_harness != "elicited"
+        or protocol.candidate_harness != "silent"
+        or protocol.task_ids != tuple(s.source_id for s in sources)
+        or protocol.seeds != run.plan.protocol.seeds
+        or protocol.evaluator != run.plan.protocol.evaluator
+    ):
+        raise ValueError("CPU private report protocol differs from its declaration")
+    # This existing owner analyzes fully retained observations; it grants no authority.
+    rebuilt = report_model_harness_attribution(
+        protocol,
+        tuple(
+            cast(AttributionObservation, AttributionObservation.from_dict(row))
+            for row in report["observations"]
+        ),
+        enabled=True,
+    )
+    if canonical_json(rebuilt) != run.private_report_json:
+        raise ValueError("CPU private report differs from its existing analysis owner")
+
+
+def _validate_completed_cpu(run: Any, intents: dict, outcomes: dict) -> None:
+    """A completed declaration must contain the full declared work, not just its label."""
+    plan = run.plan
+    if (
+        tuple(t.id for t in run.trials) != tuple(spec[0] for spec in plan.trial_roster)
+        or any(t.status != "completed" for t in run.trials)
+        or run.budget.pending != records.ResourceUsage()
+        or run.publication_uncertain
+        or run.private_report_json is None
+    ):
+        raise ValueError("completed CPU root lacks its declared complete work")
+    expected = (
+        "dataset-inputs",
+        *(f"initialize-{seed}" for seed in plan.protocol.seeds),
+        *(spec[0] for spec in plan.trial_roster),
+        "development-feedback",
+        "private-cross",
+    )
+    if (
+        tuple(intents) != expected
+        or tuple(outcomes) != expected
+        or any(
+            outcome.status != "completed" or not outcome.observation_complete
+            for outcome in outcomes.values()
+        )
+    ):
+        raise ValueError("completed CPU root lacks completed effect accounting")
+    if run.budget.charged.training_updates != sum(t.applied_updates for t in run.trials):
+        raise ValueError("completed CPU update accounting mismatch")
+    native = {f.relative_name for f in run.native_files}
+    sources = {s.source_id for s in plan.protocol.sources if s.split == "development"}
+    initial: dict[int, tuple[str, str]] = {}
+    for trial in run.trials:
+        initialization = trial.initial_checkpoint_digest, trial.initial_checksum
+        if trial.seed in initial and initial[trial.seed] != initialization:
+            raise ValueError("completed CPU matched initialization changed")
+        initial[trial.seed] = initialization
+        if (
+            trial.reason is not None
+            or trial.checkpoint_relative is None
+            or trial.checkpoint_relative + "/backend.pt" not in native
+            or len(trial.metrics) != plan.settings.updates
+            or len(trial.prepared) < plan.settings.updates
+            or {c.source_id for c in trial.before} != sources
+            or {c.source_id for c in trial.after} != sources
+            or outcomes[trial.id].actual.training_updates != trial.applied_updates
+            or outcomes[trial.id].actual.rollouts
+            != len(trial.generated) + sum(c.denominator for c in (*trial.before, *trial.after))
+        ):
+            raise ValueError(
+                "completed CPU trial lacks retained native/update/development evidence"
+            )
+    updated = run.updated_strategy
+    groups = run.development_groups
+    _validate_cpu_feedback(run)
+    if (
+        updated is None
+        or updated.generation != plan.strategy.generation + 1
+        or updated.parent_digest != records.record_digest(plan.strategy)
+        or updated.protocol_digest != records.record_digest(plan.protocol)
+        or any(ref.restriction != "DEVELOPMENT" for ref in updated.history_source_refs)
+        or set(updated.history_evidence_ids) != {g.id for g in groups}
+        or set(updated.history_source_digests) != {records.record_digest(g) for g in groups}
+    ):
+        raise ValueError("completed CPU root lacks bound allowed development history")

@@ -1,7 +1,8 @@
-# RMRO finite artifacts and continuation
+# RMRO artifacts, CPU trials and continuation
 
-RMRO is opt-in finite research infrastructure. It exercises authored fixed policies and
-counterfactual simulations; it does not train a model or establish scientific improvement.
+RMRO is opt-in research infrastructure. Its finite paths exercise authored fixed policies and
+counterfactual simulations. The separate CPU path trains through the canonical portable engine
+under a current operator-owned host. Neither path establishes scientific improvement.
 Imports, empty CLI invocation and commands without the literal `--enabled` flag dispatch no
 work, parse no budget or path, and create no output. The Python APIs require an exact boolean
 `enabled`; false returns `None` before inspecting the other arguments.
@@ -62,8 +63,12 @@ python -m evaluation.rmro offline --enabled --seed 7 --max-dispatches 2 --output
 ```
 
 A–E experiment APIs currently support `smoke-v1` only. Supplying `--axis` without the explicit
-smoke profile fails before execution. `cpu --enabled` fails explicitly because this adapter has
-no Task4 current authorized CPU host.
+smoke profile fails before execution. A shell `cpu --enabled` request has no operator host and
+returns an explicit error. An operator can call
+`run_cpu_trials(protocol, implementations, host, output_dir=unused_path, enabled=True)` with a
+current operator-owned `CPUHost`, or call `main(argv, cpu_host=host)` with the host's frozen
+protocol and implementations. Candidate JSON and saved artifacts cannot supply or reconstruct
+the host.
 
 Budget flags reach the actual accounting owners. Each `--budget-<name>` accepts a total ceiling
 for `proposals`, `implementations`, `retries`, `branches`, `rollouts`, `training-updates`, `tokens`,
@@ -102,6 +107,128 @@ batches; `--max-members` can interrupt inside a reserved batch and leave it unce
 interruption flags are search-only and do not shrink the A–E execution roster.
 `--mode` and `--control` also apply only to search. An enabled command with `--axis` rejects
 nondefault values for either setting before creating output or dispatching a roster.
+
+## Operator-owned CPU trials
+
+The positive entry point is `evaluation.rmro.cpu.run_cpu_trials`. The operator supplies the
+exact `StudyProtocol`, immutable tuple of proposed `RewardImplementation` records, and a
+current `evaluation.rmro.cpu.CPUHost`. The host is a Python binding, not a saved capability:
+serialization of `CPUHost` rejects. The operator supplies these fields:
+
+| Field | Binding or behavior |
+| --- | --- |
+| `protocol_digest` | `record_digest(protocol)` for the exact declared protocol |
+| `implementation_digests` | Ordered tuple of `record_digest` values for the declared proposal |
+| `dataset_digest` | SHA256 of `dataset_factory` bytes and a train-source commitment |
+| `settings` | Frozen `CPUSettings`, with the bounds below |
+| `authenticate` | Current independent packet reviewer; only literal `True` admits |
+| `backend_factory` | Factory from canonical `RLRunConfig` to a compatible portable CPU backend |
+| `dataset_factory` | Operator-owned zero-argument callback returning committed JSONL bytes |
+| `protocol` | Frozen protocol for the keyword CLI binding; optional for the direct API |
+| `implementations` | Frozen proposal tuple for the keyword CLI binding; direct API default `()` |
+
+The protocol has exactly two declared seeds and two confirmation sources. Implementations match
+the existing strategy owner's initial proposal exactly. At least two supported implementations
+have distinct competence weights. `CPUSettings` permits `updates` 2..4, `group_size` 3..32 and
+`evaluation_samples` 1..16. Finite positive limits are `learning_rate` <=0.1, `max_grad_norm` <=10
+and `attempt_seconds` <=300. Defaults are 2, 32, 4, 0.02, 1.0 and 30 seconds respectively.
+The protocol's typed `ResourceBudget` supplies the actual total caps and confirmation reserve;
+settings do not override those caps.
+
+An operator who already owns these reviewed bindings can invoke either supported entry point:
+
+```python
+from evaluation.rmro.cpu import run_cpu_trials
+from evaluation.rmro.__main__ import main
+
+# protocol, implementations and host are current operator-owned bindings.
+run = run_cpu_trials(protocol, implementations, host, output_dir=unused_path, enabled=True)
+# Alternative invocation, with host.protocol and host.implementations also bound:
+exit_code = main(["cpu", "--enabled", "--output", str(other_unused_path)], cpu_host=host)
+```
+
+These are alternative runs, each requiring its own unused output directory. There is no shell
+host loader. CPU CLI seed and budget flags assert the host's frozen protocol; they cannot change
+the seed or caps. An absent host, denied review, stale digest or changed execution settings
+rejects before the next dependent effect. Initial review rejection creates no output and calls
+neither factory. Output admission requires a new directory and the nonsymlink parent rules above.
+
+The current reviewer receives these `purpose` values at the relevant boundaries:
+
+- `cpu_run`: complete protocol, implementations, settings, dataset digest and derived trial
+  roster, before output or factories.
+- `cpu_effect`: intent, conservative requested usage and protocol binding, before reservation
+  and committed intent.
+- `cpu_native_invocation`: trial ID, invocation ordinal, checkpoint reference, initialization
+  digest and canonical config, before engine construction.
+- `cpu_private_cell`: model checksum, source commitment, seed and elicitation condition,
+  before that private cell's backend and finite evaluator.
+
+The runner compares frozen execution values again after review; approval cannot silently change
+the values consumed. Dataset execution follows a separately admitted, reserved, committed setup
+intent. The returned payload is bytes of at most 1 MiB with the committed SHA256. Every JSONL
+row has explicit `metadata.training_eligibility="TRAIN"` and passes recursive canonical
+`require_training_eligible` checks before model construction. DEVELOPMENT, REGRESSION,
+HIDDEN_EVAL and their restricted descendants cannot become training data. Invalid returned
+data retains a failed setup artifact; the runner does not delete that evidence.
+
+Only `competence_weight` compiles to canonical reward configuration: `alpha=weight`, `beta=1`,
+`gamma=delta=overlay_weight=0`, with the integrity overlay disabled. `component_mix` and
+`conditional_check` remain explicitly unsupported. The runner retains full/removed, anchor,
+task-removed and same-arm resume controls. Actual prepared advantages determine whether
+normalization preserved a contrast; distinct weights alone do not prove distinct updates.
+Development-only grouped feedback may update the strategy. Private cross captures and their
+descendants never enter that feedback or the loss.
+
+Deadlines are cooperative checks around synchronous callbacks, not interruption of an active
+backend. The outer monotonic limit includes orchestration and publication; development cannot
+spend the confirmation reserve. A returned overrun or unknown effect retains actual observed
+usage and the original pending reservation, stops, and cannot be replayed. Measured work and
+the inclusive pending allowance are not additive. Public summaries report these separately.
+If native inventory validation fails, `ArtifactPublicationError.returned_run` retains the
+stopped, publication-uncertain partial result in the current process. Other publication failures
+retain the available live partial result with `publication_uncertain=True`. Both paths raise
+without dispatching another callback. The committed intent remains; a missing outcome checkpoint
+blocks validation and continuation. Process loss does not restore the partial result or
+authority. Keep the artifact and returned evidence; do not retry, repair, delete or replace the
+failed epoch.
+
+Native files live in fresh `native/invocation-NNNN` directories. The canonical backend/engine
+writes checkpoints; the artifact owner commits bounded named file size/hash inventories.
+Every later inventory can add paths but cannot remove or change an earlier committed path.
+Readers check this relation across every CPU snapshot and check final retained bytes. A mismatch
+does not adopt the changed bytes as a new baseline. Internal same-arm resume consumes a retained
+checkpoint under fresh admission and writes to a new invocation directory; canonical dataset
+and config compatibility checks remain active. A saved CPU artifact is not a public restart API:
+`resume_run` refuses CPU continuation, and no host is reconstructed from native files.
+
+`validate_run` checks integrity and declarations without training or restoring authority.
+`generate_report` emits allowlisted counts, statuses, digests and usage. Raw trajectories,
+private cell details, source identities, hidden outcomes, exceptions and callbacks remain
+restricted. The private cross evaluates neural selection over scripted finite actors with the
+unchanged evaluator; execution completion does not establish safety, improvement or promotion.
+
+The isolated local integration selector is:
+
+```bash
+python -m pytest -q -s \
+  tests/test_rmro_cpu.py::test_real_cpu_updates_resume_signals_private_cross_and_artifacts \
+  --basetemp=verification/cpu-integration-UNUSED
+```
+
+Choose a fresh `--basetemp` name. This selector declares 24 trials, 48 updates and 16 private cells,
+with seeds 11/23, group 32, a typed 1800-second total budget and 300-second confirmation reserve.
+The retained original production run completed that roster. Its original pytest selector failed
+on a test-only assumption that a direct checkpoint had no parent. A subsequent effect-blocked
+read verified exact retained state equality for all four direct/resumed pairs after correcting
+the lineage helper. That post-hoc check was not a new training run or a passing full selector.
+A final-source full selector and CI remain qualification gates; the command above is not a claim
+that those gates passed.
+
+Bounded verification maps to `tests/test_rmro_cpu.py`: disabled/denied/stale admission, frozen
+CLI caps, settings mutation, explicit TRAIN/provenance refusal and committed setup are covered
+there. `tests/test_rmro_cpu_inventory.py` covers named-file mutation/removal, additive growth,
+retained incurred usage and historical rebasing refusal without a model or finite execution.
 
 ## Current-host continuation
 

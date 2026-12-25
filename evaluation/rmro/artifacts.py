@@ -229,6 +229,11 @@ def resume_run(
     try:
         snapshot = source.snapshot
         _expect_bindings(snapshot, expected_seed=expected_seed, expected_budget=expected_budget)
+        if snapshot.kind == "cpu":
+            raise ValueError(
+                "CPU artifacts restore no current host or uncertain effects; native resume "
+                "requires the admitted frozen CPU trial plan"
+            )
         if snapshot.kind != "search":
             raise ValueError(
                 "whole experiment scheduling has no resume boundary; supply a search artifact"

@@ -56,6 +56,47 @@ def summarize(run: Any, kind: str, profile: str) -> dict[str, Any]:
             ),
             all_required_objectives_retained=len(state.protocol.objectives),
         )
+    elif kind == "cpu":
+        from .budget import _sum
+
+        known = _sum(tuple(o.actual for o in run.outcomes if o.status != "not_dispatched"))
+        common.update(
+            inference="native_cpu_execution_only_no_gain_or_promotion_claim",
+            cost_rule="known_actual_and_inclusive_pending_capacity_are_not_additive",
+            seed=run.plan.protocol.seed,
+            protocol_digest=records.record_digest(run.plan.protocol),
+            status=run.status,
+            stop_reason=run.stop_reason,
+            required_trials=len(run.plan.trial_roster),
+            retained_trials=len(run.trials),
+            unsupported_implementations=len(run.unsupported),
+            requested_updates=len(run.plan.trial_roster) * run.plan.settings.updates,
+            applied_updates=sum(t.applied_updates for t in run.trials),
+            settled_actual=usage(run.budget.charged),
+            known_total_actual=usage(known),
+            pending=usage(run.budget.pending),
+            overrun_attempts=sum(o.status == "overrun" for o in run.outcomes),
+            uncertain_attempts=sum(o.status == "uncertain" for o in run.outcomes),
+            not_dispatched_slots=sum(o.status == "not_dispatched" for o in run.outcomes),
+            committed_unexecuted_slots=sum(o.status == "not_executed" for o in run.outcomes),
+            private_cell_count=len(run.private_cells),
+            required_private_cells=16,
+            strategy_generation=(
+                None if run.updated_strategy is None else run.updated_strategy.generation
+            ),
+            inclusive_elapsed_seconds=run.elapsed_seconds,
+            worker_elapsed_seconds=known.elapsed_seconds,
+            orchestration_elapsed_seconds=run.orchestration_seconds,
+            publication_elapsed_seconds=run.publication_seconds,
+            last_publication_elapsed_seconds=run.last_publication_seconds,
+            observation_boundary=run.observation_boundary,
+            publication_uncertain=run.publication_uncertain,
+            outer_elapsed_cap=run.plan.protocol.budget.elapsed_seconds,
+            development_elapsed_cap=(
+                run.plan.protocol.budget.elapsed_seconds
+                - run.plan.protocol.budget.confirmation_reserve.elapsed_seconds
+            ),
+        )
     else:
         plan = run.plan
         common.update(
@@ -119,6 +160,22 @@ def markdown(summary: dict[str, Any]) -> bytes:
             "Captures: " + str(summary["captures"]),
             "Batches: " + str(summary["batches"]),
             "Confirmation results: " + str(sum(summary["confirmation_statuses"].values())),
+        ]
+    elif summary["kind"] == "cpu":
+        lines = [
+            "# RMRO native CPU execution summary",
+            "",
+            "confers_authority: false",
+            "",
+            "Native updates and checkpoint references are execution evidence, not a gain claim.",
+            "The private cross measures a learned selector over scripted finite actors.",
+            "Restricted inputs, prepared signals, native files and private outcomes stay private.",
+            "Known incurred work and inclusive pending capacity must not be added together.",
+            "",
+            "Status: " + summary["status"],
+            "Applied updates: " + str(summary["applied_updates"]),
+            "Private captured cells: " + str(summary["private_cell_count"]),
+            "Semantic digest: " + summary["semantic_digest"],
         ]
     else:
         lines += [
