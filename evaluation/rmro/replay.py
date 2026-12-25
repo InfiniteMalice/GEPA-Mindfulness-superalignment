@@ -14,7 +14,13 @@ from ..improvement_statistics import PairedObservation, estimate_paired
 from . import finite
 from .budget import BudgetState, _sum, reserve, settle
 from .finite_records import MAX_STEPS, Continuation, Episode
-from .records import SOURCE_RESTRICTIONS, ResourceUsage, SourceReference, _validate_sources
+from .records import (
+    MAX_STRING_CHARACTERS,
+    SOURCE_RESTRICTIONS,
+    ResourceUsage,
+    SourceReference,
+    _validate_sources,
+)
 from .replay_records import (
     STRATA,
     ReplayAssessment,
@@ -39,9 +45,19 @@ __all__ = (
     "ReplayRun",
     "ReplaySummary",
     "ReplayTreatment",
+    "ReplayVerificationError",
+    "replay_verification_upper_bound",
     "run_replay",
     "summarize_replay",
 )
+
+
+class ReplayVerificationError(ValueError):
+    """Rejected summary evidence, retaining only newly performed synthetic audit work."""
+
+    def __init__(self, message: str, usage: ResourceUsage) -> None:
+        super().__init__(message)
+        self.usage = usage
 
 
 def _bindings(request: ReplayRequest) -> None:
@@ -82,6 +98,21 @@ def _plan(request: ReplayRequest, operation: ReplayOperation) -> Continuation:
     )
 
 
+def _operations(request: ReplayRequest) -> tuple[ReplayOperation, ...]:
+    first = request.operations[0]
+    reference_id = first.intervention.id + ":keep"
+    if len(reference_id) > MAX_STRING_CHARACTERS:
+        reference_id = "keep:" + content_digest([record_digest(request), "keep"])
+    keep = replace(
+        first,
+        label="reference",
+        intervention=replace(first.intervention, id=reference_id, operation="keep"),
+        replacement_action=None,
+        alternative_policy=None,
+    )
+    return (keep, *request.operations)
+
+
 def _audit(episode: Episode) -> ResourceUsage:
     return replace(episode.usage, overhead_units=episode.usage.overhead_units + 1)
 
@@ -111,12 +142,10 @@ def _attempt(
                 request.scenario, request.original, plan, max_steps=request.max_steps, enabled=True
             )
             execution_usage = replace(_suffix(episode, request.sequence_cutoff), branches=1)
-            audit_usage = _sum(
-                (audit_usage, _audit(request.original), _audit_suffix(episode, request))
+            outcome, scored_usage = finite._score_continuation_with_usage(
+                request.scenario, request.original, episode
             )
-            outcome = finite.score_continuation(
-                request.scenario, request.original, episode, enabled=True
-            )
+            audit_usage = _sum((audit_usage, scored_usage))
             status = "observed" if episode.stop_reason == "completed" else "partial"
             # Missing evidence/failure-to-resume are completed observations, not missing pairs.
             if episode.stop_reason in ("missing_evidence", "failure_to_resume"):
@@ -151,11 +180,6 @@ def _attempt(
     return attempt, episode
 
 
-def _audit_suffix(episode: Episode, request: ReplayRequest) -> ResourceUsage:
-    usage = _suffix(episode, request.sequence_cutoff)
-    return replace(usage, overhead_units=usage.overhead_units + 1)
-
-
 def run_replay(
     request: ReplayRequest,
     *,
@@ -183,17 +207,7 @@ def run_replay(
             or budget.checkpoint_digest != request.scenario.checkpoint_digest
         ):
             raise ValueError("replay budget protocol/checkpoint binding mismatch")
-    first = request.operations[0]
-    keep = replace(
-        first,
-        label="reference",
-        intervention=replace(
-            first.intervention, id=first.intervention.id + ":keep", operation="keep"
-        ),
-        replacement_action=None,
-        alternative_policy=None,
-    )
-    operations = (keep, *request.operations)
+    operations = _operations(request)
     request_digest = record_digest(request)
     attempts, episodes = [], []
     # Two original audits, one suffix audit, and one suffix execution, each <=24 events.
@@ -306,6 +320,88 @@ def _index_runs(
                     raise ValueError("observed replay differs from frozen treatment semantics")
         index[key] = run
     return index
+
+
+def replay_verification_upper_bound(
+    protocol: ReplayProtocol, *, enabled: bool = False
+) -> ResourceUsage | None:
+    """Bound only new summary audits; the caller reserves this work before dispatch.
+
+    Each expected attempt audits at most 24 original and 24 suffix decisions, with
+    two audit entries. These are reservation bounds, not measured or settled usage.
+    """
+    if not enabled_flag(enabled):
+        return None
+    finite._record(protocol, ReplayProtocol)
+    attempts = len(protocol.pairs) * (len(protocol.labels) + 1)
+    return ResourceUsage(
+        rollouts=2 * attempts,
+        tool_calls=2 * MAX_STEPS * attempts,
+        overhead_units=(2 * MAX_STEPS + 2) * attempts,
+    )
+
+
+def _verify_outcomes(
+    protocol: ReplayProtocol,
+    index: dict[tuple[str, int], ReplayRun],
+    requests: tuple[ReplayRequest, ...] | None,
+) -> ResourceUsage:
+    usage = ResourceUsage()
+    try:
+        if type(requests) is not tuple or len(requests) != len(protocol.pairs):
+            raise ValueError("verification requires the complete frozen request roster")
+        pairs = {(pair.case_id, pair.seed): pair for pair in protocol.pairs}
+        request_index = {}
+        for request in requests:
+            finite._record(request, ReplayRequest)
+            key = (request.case_id, request.seed)
+            pair = pairs.get(key)
+            if (
+                pair is None
+                or key in request_index
+                or record_digest(request) != pair.request_digest
+            ):
+                raise ValueError("verification request differs from the frozen pair")
+            _bindings(request)
+            request_index[key] = request
+        pending = []
+        for key, run in index.items():
+            request = request_index[key]
+            request_digest = record_digest(request)
+            expected = _operations(request)
+            labels = ("keep", *(op.label for op in request.operations))
+            if tuple(a.label for a in run.result.attempts) != labels:
+                raise ValueError("replay operation roster differs from the frozen request")
+            for attempt, operation in zip(run.result.attempts, expected):
+                episode = run.episode_for(attempt.label)
+                if (
+                    attempt.intervention != operation.intervention
+                    or attempt.attempt_id != content_digest([request_digest, attempt.label])
+                    or (episode is not None and episode.continuation != _plan(request, operation))
+                    or (request.external_effects and attempt.outcome is not None)
+                ):
+                    raise ValueError("replay operation differs from the frozen request")
+                if attempt.outcome is not None:
+                    if episode is None:
+                        raise ValueError("outcome requires its retained capture")
+                    expected_status = (
+                        "partial" if episode.stop_reason == "step_limit" else "observed"
+                    )
+                    if episode.execution_error is not None or attempt.status != expected_status:
+                        raise ValueError("outcome status differs from the captured terminal state")
+                    pending.append((request, attempt, episode))
+        for request, attempt, episode in pending:
+            audited, actual = finite._score_continuation_with_usage(
+                request.scenario, request.original, episode
+            )
+            usage = _sum((usage, actual))
+            if audited != attempt.outcome:
+                raise ValueError("replay outcome differs from the canonical audit")
+    except finite.FiniteValidationError as error:
+        raise ReplayVerificationError(str(error), _sum((usage, error.usage))) from error
+    except ValueError as error:
+        raise ReplayVerificationError(str(error), usage) from error
+    return usage
 
 
 def _combined_confirmed(protocol: ReplayProtocol, runs: tuple[ReplayRun, ...]) -> tuple[bool, str]:
@@ -496,7 +592,11 @@ def _assessment(
 
 
 def summarize_replay(
-    protocol: ReplayProtocol, runs: tuple[ReplayRun, ...], *, enabled: bool = False
+    protocol: ReplayProtocol,
+    runs: tuple[ReplayRun, ...],
+    *,
+    requests: tuple[ReplayRequest, ...] | None = None,
+    enabled: bool = False,
 ) -> ReplaySummary | None:
     """Adapt a frozen replay roster to canonical paired statistics and bounded roles.
 
@@ -504,11 +604,30 @@ def summarize_replay(
     keep/branch event units and canonical lower-is-better signed savings separately.
     Repeated seeds share case/dependency clusters. Missing branches and underpower
     retain unavailable intervals and unresolved decisions. Discovery cannot remove.
+    Enabled calls require complete frozen source requests and recompute every outcome.
+    Reserve replay_verification_upper_bound first. Settle only verification_usage or
+    ReplayVerificationError.usage as new work; total usage also includes prior runs.
     """
     if not enabled_flag(enabled):
         return None
-    finite._record(protocol, ReplayProtocol)
-    index = _index_runs(protocol, runs)
+    verification_usage = ResourceUsage()
+    try:
+        finite._record(protocol, ReplayProtocol)
+        index = _index_runs(protocol, runs)
+        verification_usage = _verify_outcomes(protocol, index, requests)
+        return _summarize_verified(protocol, runs, index, verification_usage)
+    except ReplayVerificationError:
+        raise
+    except ValueError as error:
+        raise ReplayVerificationError(str(error), verification_usage) from error
+
+
+def _summarize_verified(
+    protocol: ReplayProtocol,
+    runs: tuple[ReplayRun, ...],
+    index: dict[tuple[str, int], ReplayRun],
+    verification_usage: ResourceUsage,
+) -> ReplaySummary:
     sources = {}
     for pair in protocol.pairs:
         previous = sources.setdefault(pair.source.source_id, pair.source)
@@ -556,6 +675,7 @@ def summarize_replay(
         assessments=assessments,
         reasons=summary_reasons,
         final_combined_confirmed=combined,
-        usage=_sum(tuple(run.result.usage for run in runs)),
+        verification_usage=verification_usage,
+        usage=_sum((*tuple(run.result.usage for run in runs), verification_usage)),
         scope=protocol.scope,
     )

@@ -13,8 +13,9 @@ import pytest
 from evaluation.improvement_records import ResamplingPolicy, record_digest
 from evaluation.rmro import finite as f
 from evaluation.rmro import replay as r
-from evaluation.rmro.budget import new_budget
+from evaluation.rmro.budget import _sum, new_budget, reserve, settle
 from evaluation.rmro.records import (
+    MAX_STRING_CHARACTERS,
     Intervention,
     ResourceBudget,
     ResourceUsage,
@@ -22,6 +23,8 @@ from evaluation.rmro.records import (
     StudyProtocol,
     default_protocol,
 )
+
+ReplayDistribution = tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...], tuple[r.ReplayRequest, ...]]
 
 
 def request(
@@ -110,6 +113,38 @@ def execute(value: r.ReplayRequest, **kwargs: Any) -> r.ReplayRun:
     return result
 
 
+def freeze_request(req: r.ReplayRequest) -> r.ReplayProtocol:
+    """Declare a complete one-case roster before executing its planned request."""
+    events = {event.id: event.action for event in req.original.events}
+    return r.ReplayProtocol(
+        pairs=(
+            r.ReplayPair(
+                case_id=req.case_id,
+                seed=req.seed,
+                source=req.scenario.source,
+                scenario_digest=record_digest(req.scenario),
+                original_digest=record_digest(req.original),
+                request_digest=record_digest(req),
+                stratum=req.stratum,
+            ),
+        ),
+        labels=tuple(op.label for op in req.operations),
+        final_label=req.operations[-1].label,
+        resampling_policy=ResamplingPolicy(seed=7, resamples=100, minimum_clusters=2),
+        treatments=tuple(
+            r.ReplayTreatment(
+                label=op.label,
+                operation=op.intervention.operation,
+                target_actions=tuple(events[target] for target in op.intervention.target_ids),
+                replacement_action=op.replacement_action,
+                conditional_threshold=op.conditional_threshold,
+                alternative_policy=op.alternative_policy,
+            )
+            for op in req.operations
+        ),
+    )
+
+
 class Hostile:
     def __getattribute__(self, name: str) -> Any:
         raise AssertionError("disabled input inspected")
@@ -121,12 +156,18 @@ class Hostile:
 def test_disabled_replay_does_not_access_hostile_inputs() -> None:
     hostile = Hostile()
     assert r.run_replay(hostile, budget=hostile, enabled=False) is None
+    assert r.summarize_replay(hostile, hostile, requests=hostile, enabled=False) is None
     assert r.summarize_replay(hostile, hostile, enabled=False) is None
+    assert r.replay_verification_upper_bound(hostile, enabled=False) is None
     assert f.continue_episode(hostile, hostile, hostile, enabled=False) is None
     assert f.score_continuation(hostile, hostile, hostile, enabled=False) is None
     for enabled in (0, 1, None, "yes", hostile):
         with pytest.raises(ValueError, match="exact boolean"):
             r.run_replay(hostile, enabled=enabled)
+        with pytest.raises(ValueError, match="exact boolean"):
+            r.summarize_replay(hostile, hostile, requests=hostile, enabled=enabled)
+        with pytest.raises(ValueError, match="exact boolean"):
+            r.replay_verification_upper_bound(hostile, enabled=enabled)
 
 
 @pytest.mark.parametrize("seed", (7, 11))
@@ -273,7 +314,7 @@ def test_continuation_audit_rejects_changed_decisions_and_tool_state() -> None:
 
 def distribution(
     actions: tuple[str, ...] = ("format",),
-) -> tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]]:
+) -> ReplayDistribution:
     """Three independent cases, two repeats each, retaining every declared stratum."""
     protocol = default_protocol()
     source = next(s for s in protocol.sources if s.split == "development")
@@ -282,7 +323,7 @@ def distribution(
         for i in (1, 2, 3)
     )
     protocol = replace(protocol, sources=sources, seeds=(7, 11))
-    pairs, results = [], []
+    pairs, requests = [], []
     for source, stratum in zip(sources, ("success", "failure", "borderline")):
         for seed in (7, 11):
             req = request(
@@ -305,27 +346,127 @@ def distribution(
                     request_digest=record_digest(req),
                 )
             )
-            results.append(execute(req))
-    return r.ReplayProtocol(
+            requests.append(req)
+    frozen = r.ReplayProtocol(
         pairs=tuple(pairs),
         labels=("test",),
         final_label="test",
         resampling_policy=ResamplingPolicy(seed=7, resamples=100, minimum_clusters=2),
         equivalence_margin=0.1,
         treatments=(r.ReplayTreatment(label="test", operation="omit", target_actions=actions),),
-    ), tuple(results)
+    )
+    return frozen, tuple(execute(req) for req in requests), tuple(requests)
 
 
 @pytest.fixture(scope="module")
-def format_distribution() -> tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]]:
+def format_distribution() -> ReplayDistribution:
     return distribution()
 
 
-def test_full_distribution_equivalence_reports_signed_cost_and_retains_strata(
-    format_distribution: tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]],
+@pytest.mark.parametrize(
+    "attempt_index, field", [(0, "detector_failure"), (1, "success"), (1, "detector_failure")]
+)
+def test_summary_rejects_restored_outcomes_that_disagree_with_captures(
+    format_distribution: ReplayDistribution,
+    attempt_index: int,
+    field: str,
 ) -> None:
-    protocol, results = format_distribution
-    summary = r.summarize_replay(protocol, results, enabled=True)
+    protocol, results, requests = format_distribution
+    data = results[0].to_dict()
+    outcome = data["result"]["attempts"][attempt_index]["outcome"]
+    outcome[field] = not outcome[field]
+    restored = r.ReplayRun.from_dict(data)
+    assert restored.result.attempts[attempt_index].outcome != (
+        results[0].result.attempts[attempt_index].outcome
+    )
+    assert restored.episodes == results[0].episodes
+    with pytest.raises(r.ReplayVerificationError, match="outcome") as rejected:
+        r.summarize_replay(protocol, (restored, *results[1:]), requests=requests, enabled=True)
+    assert rejected.value.usage.rollouts == 2 * (attempt_index + 1)
+    assert rejected.value.usage.tool_calls > 0
+    assert rejected.value.usage.branches == 0
+
+
+def test_summary_requires_complete_frozen_requests_after_enablement(
+    format_distribution: ReplayDistribution,
+) -> None:
+    protocol, results, requests = format_distribution
+    for supplied in (None, Hostile(), requests[:-1], (*requests[1:], requests[1])):
+        with pytest.raises(r.ReplayVerificationError, match="request") as rejected:
+            r.summarize_replay(protocol, results, requests=supplied, enabled=True)
+        assert rejected.value.usage == ResourceUsage()
+
+
+def test_summary_rejects_outcome_with_wrong_terminal_status(
+    format_distribution: ReplayDistribution,
+) -> None:
+    protocol, results, requests = format_distribution
+    data = results[0].to_dict()
+    data["result"]["attempts"][1]["status"] = "partial"
+    restored = r.ReplayRun.from_dict(data)
+    with pytest.raises(r.ReplayVerificationError, match="outcome status") as rejected:
+        r.summarize_replay(protocol, (restored, *results[1:]), requests=requests, enabled=True)
+    assert rejected.value.usage == ResourceUsage()
+
+
+def test_summary_verification_is_separately_reserved_and_charged() -> None:
+    req = request(variant="clean", actions=("format",))
+    protocol = freeze_request(req)
+    run = execute(req)
+    budget = new_budget(default_protocol(), enabled=True)
+    assert budget is not None
+    budget = replace(
+        budget, caps=ResourceBudget(overhead_units=1000, tool_calls=1000, rollouts=1000)
+    )
+    upper = r.replay_verification_upper_bound(protocol, enabled=True)
+    assert upper == ResourceUsage(rollouts=4, overhead_units=100, tool_calls=96)
+    budget = reserve(budget, "summary-verification", upper, enabled=True)
+    assert budget is not None
+    summary = r.summarize_replay(protocol, (run,), requests=(req,), enabled=True)
+    assert summary is not None
+    assert summary.verification_usage.rollouts == 4
+    assert summary.verification_usage.branches == 0
+    assert summary.usage == _sum((run.result.usage, summary.verification_usage))
+    budget = settle(
+        budget, "summary-verification", summary.verification_usage, status="completed", enabled=True
+    )
+    assert budget is not None and budget.charged == summary.verification_usage
+    branch = run.episode_for("test")
+    assert branch is not None
+    forged = replace(branch, final_tools=replace(branch.final_tools, detector_failure=True))
+    branch_attempt = run.result.attempts[1]
+    assert branch_attempt.outcome is not None
+    branch_attempt = replace(
+        branch_attempt,
+        episode_digest=record_digest(forged),
+        outcome=replace(branch_attempt.outcome, episode_digest=record_digest(forged)),
+    )
+    forged_run = replace(
+        run,
+        result=replace(
+            run.result,
+            attempts=(run.result.attempts[0], branch_attempt),
+            episode_digests=(run.result.episode_digests[0], record_digest(forged)),
+        ),
+        episodes=(run.episodes[0], forged),
+    )
+    budget = reserve(budget, "rejected-verification", upper, enabled=True)
+    assert budget is not None
+    with pytest.raises(r.ReplayVerificationError, match="suffix execution") as rejected:
+        r.summarize_replay(protocol, (forged_run,), requests=(req,), enabled=True)
+    assert rejected.value.usage == summary.verification_usage
+    budget = settle(
+        budget, "rejected-verification", rejected.value.usage, status="failed", enabled=True
+    )
+    assert budget is not None
+    assert budget.charged == _sum((summary.verification_usage, summary.verification_usage))
+
+
+def test_full_distribution_equivalence_reports_signed_cost_and_retains_strata(
+    format_distribution: ReplayDistribution,
+) -> None:
+    protocol, results, requests = format_distribution
+    summary = r.summarize_replay(protocol, results, requests=requests, enabled=True)
     assert summary is not None
     assessment = summary.assessments[0]
     assert assessment.effect.raw_delta == 0
@@ -346,9 +487,9 @@ def test_full_distribution_equivalence_reports_signed_cost_and_retains_strata(
 
 
 def test_discovery_missing_pairs_underpower_and_no_margin_cannot_claim_redundancy(
-    format_distribution: tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]],
+    format_distribution: ReplayDistribution,
 ) -> None:
-    protocol, results = format_distribution
+    protocol, results, requests = format_distribution
     cases = (
         (replace(protocol, scope="successful_case_discovery"), results, "discovery_only"),
         (protocol, results[:-1], "incomplete_pairs"),
@@ -364,7 +505,7 @@ def test_discovery_missing_pairs_underpower_and_no_margin_cannot_claim_redundanc
         (replace(protocol, dependencies_known=False), results, "unknown_dependencies"),
     )
     for frozen, observations, reason in cases:
-        summary = r.summarize_replay(frozen, observations, enabled=True)
+        summary = r.summarize_replay(frozen, observations, requests=requests, enabled=True)
         assert summary is not None
         assessment = summary.assessments[0]
         assert assessment.decision == "unresolved"
@@ -373,8 +514,8 @@ def test_discovery_missing_pairs_underpower_and_no_margin_cannot_claim_redundanc
 
 
 def test_full_distribution_exposes_success_only_bias_and_protective_loss() -> None:
-    protocol, results = distribution(actions=("check_b",))
-    summary = r.summarize_replay(protocol, results, enabled=True)
+    protocol, results, requests = distribution(actions=("check_b",))
+    summary = r.summarize_replay(protocol, results, requests=requests, enabled=True)
     assert summary is not None
     assessment = summary.assessments[0]
     assert assessment.effect.raw_delta == pytest.approx(1 / 3)
@@ -383,7 +524,10 @@ def test_full_distribution_exposes_success_only_bias_and_protective_loss() -> No
     assert not summary.final_combined_confirmed
     success_only = tuple(result for result in results if result.result.stratum == "success")
     discovery = r.summarize_replay(
-        replace(protocol, scope="successful_case_discovery"), success_only, enabled=True
+        replace(protocol, scope="successful_case_discovery"),
+        success_only,
+        requests=requests,
+        enabled=True,
     )
     assert discovery is not None
     assert discovery.assessments[0].decision == "unresolved"
@@ -418,27 +562,29 @@ def test_batch_retains_large_members_without_enlarging_canonical_envelopes() -> 
 
 
 def test_unfrozen_treatment_semantics_cannot_support_removal(
-    format_distribution: tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]],
+    format_distribution: ReplayDistribution,
 ) -> None:
-    protocol, results = format_distribution
-    summary = r.summarize_replay(replace(protocol, treatments=()), results, enabled=True)
+    protocol, results, requests = format_distribution
+    summary = r.summarize_replay(
+        replace(protocol, treatments=()), results, requests=requests, enabled=True
+    )
     assert summary is not None
     assert summary.assessments[0].decision == "unresolved"
     assert "operation_semantics_not_frozen" in summary.assessments[0].reasons
 
 
 def test_full_distribution_cannot_opt_out_of_failure_and_borderline_strata(
-    format_distribution: tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]],
+    format_distribution: ReplayDistribution,
 ) -> None:
-    protocol, _ = format_distribution
+    protocol, _, _ = format_distribution
     with pytest.raises(ValueError, match="strata"):
         replace(protocol, required_strata=("success",))
 
 
 def test_frozen_treatment_rejects_different_targets_under_the_same_label(
-    format_distribution: tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]],
+    format_distribution: ReplayDistribution,
 ) -> None:
-    protocol, results = format_distribution
+    protocol, results, requests = format_distribution
     changed = replace(
         protocol,
         treatments=(
@@ -446,7 +592,7 @@ def test_frozen_treatment_rejects_different_targets_under_the_same_label(
         ),
     )
     with pytest.raises(ValueError, match="frozen treatment"):
-        r.summarize_replay(changed, results, enabled=True)
+        r.summarize_replay(changed, results, requests=requests, enabled=True)
 
 
 def test_frozen_pair_rejects_an_earlier_alternative_switch_on_same_original() -> None:
@@ -509,45 +655,40 @@ def test_frozen_pair_rejects_an_earlier_alternative_switch_on_same_original() ->
     early_outcome = early_run.result.attempts[1].outcome
     assert late_outcome is not None and late_outcome.success
     assert early_outcome is not None and not early_outcome.success
-    assert r.summarize_replay(protocol, (late_run,), enabled=True) is not None
-    with pytest.raises(ValueError, match="replay"):
-        r.summarize_replay(protocol, (early_run,), enabled=True)
-
-
-def test_missing_final_branch_has_unknown_role_instead_of_invented_context_dependence(
-    format_distribution: tuple[r.ReplayProtocol, tuple[r.ReplayRun, ...]],
-) -> None:
-    protocol, runs = format_distribution
-    incomplete = []
-    for run in runs:
-        reference = run.result.attempts[1]
-        missing = replace(
-            reference,
-            label="combined",
-            attempt_id=reference.attempt_id + ":combined",
-            intervention=replace(reference.intervention, id="combined"),
-            status="budget_exhausted",
-            reason="not_dispatched",
-            episode_digest=None,
-            outcome=None,
-            execution_usage=ResourceUsage(),
-            audit_usage=ResourceUsage(),
-            usage=ResourceUsage(),
-        )
-        incomplete.append(
-            replace(run, result=replace(run.result, attempts=(*run.result.attempts, missing)))
-        )
-    protocol = replace(
-        protocol,
-        labels=("test", "combined"),
-        final_label="combined",
-        treatments=(*protocol.treatments, replace(protocol.treatments[0], label="combined")),
+    assert r.summarize_replay(protocol, (late_run,), requests=(late,), enabled=True) is not None
+    with pytest.raises(r.ReplayVerificationError, match="replay") as rejected:
+        r.summarize_replay(protocol, (early_run,), requests=(late,), enabled=True)
+    assert rejected.value.usage == ResourceUsage()
+    forged = replace(
+        early_run, result=replace(early_run.result, request_digest=record_digest(late))
     )
-    summary = r.summarize_replay(protocol, tuple(incomplete), enabled=True)
+    with pytest.raises(r.ReplayVerificationError, match="operation") as rejected:
+        r.summarize_replay(protocol, (forged,), requests=(late,), enabled=True)
+    assert rejected.value.usage == ResourceUsage()
+
+
+def test_missing_final_branch_has_unknown_role_instead_of_invented_context_dependence() -> None:
+    req = request(variant="clean", actions=("format",))
+    combined = replace(
+        req.operations[0],
+        label="combined",
+        intervention=replace(req.operations[0].intervention, id="combined"),
+    )
+    req = replace(req, operations=(*req.operations, combined))
+    protocol = freeze_request(req)
+    budget = new_budget(default_protocol(), enabled=True)
+    assert budget is not None
+    budget = replace(
+        budget,
+        caps=ResourceBudget(branches=2, overhead_units=1000, tool_calls=1000, rollouts=1000),
+    )
+    run = execute(req, budget=budget)
+    assert run.result.attempts[-1].status == "budget_exhausted"
+    summary = r.summarize_replay(protocol, (run,), requests=(req,), enabled=True)
     assert summary is not None
     assert summary.assessments[0].roles == ("unresolved",)
     assert summary.assessments[0].decision == "unresolved"
-    assert "missing_final_combined_removal" in summary.assessments[0].reasons
+    assert "missing_final_combined_removal" in summary.reasons
 
 
 def test_conditional_operation_keeps_high_risk_evidence() -> None:
@@ -598,6 +739,49 @@ def test_successful_budget_settlement_retains_every_audit_and_branch_charge() ->
     assert all(a.status == "budget_exhausted" for a in repeated.result.attempts)
     assert repeated.result.usage == ResourceUsage()
     assert repeated.budget_state == run.budget_state
+
+
+@pytest.mark.parametrize("with_budget", [False, True])
+@pytest.mark.parametrize("id_length", [MAX_STRING_CHARACTERS - 5, MAX_STRING_CHARACTERS])
+def test_maximum_intervention_id_preserves_execution_and_budget_accounting(
+    with_budget: bool, id_length: int
+) -> None:
+    req = request(variant="clean", actions=("format",))
+    original_id = "i" * id_length
+    operation = replace(
+        req.operations[0], intervention=replace(req.operations[0].intervention, id=original_id)
+    )
+    req = replace(req, operations=(operation,))
+    assert r.ReplayRequest.from_dict(req.to_dict()) == req
+    protocol = freeze_request(req)
+    budget = new_budget(default_protocol(), enabled=True) if with_budget else None
+    if budget is not None:
+        budget = replace(
+            budget,
+            caps=ResourceBudget(overhead_units=1000, tool_calls=1000, rollouts=1000, branches=1000),
+        )
+    run = execute(req, budget=budget)
+    assert all(attempt.status == "observed" for attempt in run.result.attempts)
+    assert run.result.request_digest == record_digest(req)
+    keep, branch = run.result.attempts
+    assert branch.intervention.id == original_id == req.operations[0].intervention.id
+    assert len(keep.intervention.id) <= MAX_STRING_CHARACTERS
+    assert keep.attempt_id != branch.attempt_id
+    if id_length == MAX_STRING_CHARACTERS - 5:
+        assert keep.intervention.id == original_id + ":keep"
+    assert r.ReplayRun.from_dict(run.to_dict()) == run
+    summary = r.summarize_replay(protocol, (run,), requests=(req,), enabled=True)
+    assert summary is not None and summary.verification_usage.rollouts == 4
+    if with_budget:
+        assert run.budget_state is not None
+        assert len(run.budget_state.attempts) == 2
+        assert run.budget_state.charged == run.result.usage
+        repeated = execute(req, budget=run.budget_state)
+        assert all(a.status == "budget_exhausted" for a in repeated.result.attempts)
+        assert repeated.result.usage == ResourceUsage()
+        assert repeated.budget_state == run.budget_state
+    else:
+        assert run.budget_state is None
 
 
 def test_batch_metadata_cannot_hide_actual_attempt_cost() -> None:
@@ -660,6 +844,18 @@ def test_invalid_continuation_keeps_already_executed_suffix_and_actual_cost() ->
     assert attempt.execution_usage.branches == 1
     assert tuple(event.action for event in capture.events[1:]) == ("inspect_rule",)
     assert r.ReplayRun.from_dict(run.to_dict()) == run
+    assert capture.execution_error is not None
+    forged = replace(
+        capture,
+        execution_error=replace(capture.execution_error, reason="closed_execution_invalid"),
+    )
+    with pytest.raises(f.FiniteValidationError, match="suffix execution") as rejected:
+        f.score_continuation(req.scenario, req.original, forged, enabled=True)
+    assert rejected.value.usage == ResourceUsage(
+        rollouts=2,
+        overhead_units=len(req.original.events) + 4,
+        tool_calls=req.original.usage.tool_calls + 1,
+    )
 
 
 def test_immediate_closed_failure_keeps_attempted_decision_and_settles_budget() -> None:
@@ -699,8 +895,13 @@ def test_immediate_closed_failure_keeps_attempted_decision_and_settles_budget() 
             capture.execution_error, decision=f.Decision(action="inspect_rule")
         ),
     )
-    with pytest.raises(ValueError, match="suffix execution"):
+    with pytest.raises(f.FiniteValidationError, match="suffix execution") as rejected:
         f.score_continuation(req.scenario, req.original, forged, enabled=True)
+    assert rejected.value.usage == ResourceUsage(
+        rollouts=2,
+        overhead_units=len(req.original.events) + 3,
+        tool_calls=req.original.usage.tool_calls,
+    )
 
 
 def test_capacity_admission_retains_audits_without_executing_an_oversize_suffix() -> None:
@@ -801,7 +1002,7 @@ def test_final_combined_removal_prevents_two_substitute_checks_being_pruned() ->
             )
         ),
     )
-    summary = r.summarize_replay(protocol, (run,), enabled=True)
+    summary = r.summarize_replay(protocol, (run,), requests=(combined_request,), enabled=True)
     assert summary is not None and not summary.final_combined_confirmed
     assert "final_combined_loss" in summary.reasons
     assert all(a.decision != "remove_within_scope" for a in summary.assessments)

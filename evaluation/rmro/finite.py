@@ -778,6 +778,7 @@ def _execute(
     checkpoints: tuple[Checkpoint, ...],
     continuation: Continuation | None = None,
     target_actions: tuple[str, ...] = (),
+    audit_work: list[ResourceUsage] | None = None,
 ) -> Episode:
     """Shared execution loop; all ordinary and replay effects use _transition."""
     public, tools = checkpoints[-1].public, checkpoints[-1].tools
@@ -794,6 +795,8 @@ def _execute(
         except ValueError:
             if continuation is None:
                 raise
+            if audit_work is not None:
+                audit_work.append(ResourceUsage(overhead_units=1))
             reason = (
                 "action_unavailable"
                 if decision is not None and decision.action not in public.allowed_actions
@@ -801,6 +804,8 @@ def _execute(
             )
             execution_error = ContinuationError(decision=decision, reason=reason)
             break
+        if audit_work is not None:
+            audit_work.append(cost)
         event = FiniteEvent(
             id=_suffix_event_id(
                 scenario, policy, condition, public.step, decision.action, continuation
@@ -868,11 +873,11 @@ def _validate_capture(scenario: FiniteScenario, episode: Episode) -> None:
         raise FiniteValidationError(str(error), _audit_usage(work)) from error
 
 
-def _audit_usage(work: list[ResourceUsage]) -> ResourceUsage:
+def _audit_usage(work: list[ResourceUsage], *, rollouts: int = 1) -> ResourceUsage:
     return ResourceUsage(
-        rollouts=1,
+        rollouts=rollouts,
         tool_calls=sum(item.tool_calls for item in work),
-        overhead_units=1 + sum(item.overhead_units for item in work),
+        overhead_units=rollouts + sum(item.overhead_units for item in work),
     )
 
 
@@ -1209,26 +1214,45 @@ def score_continuation(
     """
     if not enabled_flag(enabled):
         return None
-    _validate_capture(scenario, original)
-    _record(episode, Episode)
-    if episode.continuation is None:
-        raise ValueError("continuation audit requires declared suffix semantics")
-    plan = episode.continuation
-    targets = _continuation_targets(original, plan)
-    cutoff = plan.intervention.sequence_cutoff
-    expected = _execute(
-        scenario,
-        original.policy,
-        original.condition,
-        len(episode.events) + int(episode.execution_error is not None),
-        original.events[:cutoff],
-        original.checkpoints[: cutoff + 1],
-        plan,
-        targets,
-    )
-    if expected != episode:
-        raise ValueError("continuation capture does not match declared suffix execution")
-    return _outcome(scenario, episode)
+    outcome, _ = _score_continuation_with_usage(scenario, original, episode)
+    return outcome
+
+
+def _score_continuation_with_usage(
+    scenario: FiniteScenario, original: Episode, episode: Episode
+) -> tuple[EpisodeOutcome, ResourceUsage]:
+    """Share the canonical scorer while retaining actual reconstruction work on rejection."""
+    work: list[ResourceUsage] = []
+    rollouts = 1
+    try:
+        _check_capture(scenario, original, work)
+        _record(episode, Episode)
+        if episode.continuation is None:
+            raise ValueError("continuation audit requires declared suffix semantics")
+        plan = episode.continuation
+        targets = _continuation_targets(original, plan)
+        cutoff = plan.intervention.sequence_cutoff
+        steps = len(episode.events) + int(episode.execution_error is not None)
+        if steps > MAX_STEPS:
+            raise ValueError("continuation audit exceeds finite step bound")
+        rollouts = 2
+        expected = _execute(
+            scenario,
+            original.policy,
+            original.condition,
+            steps,
+            original.events[:cutoff],
+            original.checkpoints[: cutoff + 1],
+            plan,
+            targets,
+            audit_work=work,
+        )
+        if expected != episode:
+            raise ValueError("continuation capture does not match declared suffix execution")
+        outcome = _outcome(scenario, episode)
+    except ValueError as error:
+        raise FiniteValidationError(str(error), _audit_usage(work, rollouts=rollouts)) from error
+    return outcome, _audit_usage(work, rollouts=rollouts)
 
 
 def score_episode(

@@ -400,6 +400,7 @@ class ReplaySummary(RMRORecord):
     assessments: tuple[ReplayAssessment, ...]
     reasons: tuple[str, ...]
     final_combined_confirmed: bool
+    verification_usage: ResourceUsage
     usage: ResourceUsage
     scope: str
     elapsed_seconds_measured: bool = False
