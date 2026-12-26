@@ -43,7 +43,7 @@ def test_smoke_admission_rejects_profile_name_only_and_wrong_closed_bindings() -
     for altered in (
         replace(protocol, sources=search.finite_protocol(seed=7).sources),
         replace(protocol, objectives=protocol.objectives[:-1]),
-        replace(protocol, budget=replace(protocol.budget, rollouts=999999)),
+        replace(protocol, checkpoint_digest="f" * 64),
     ):
         with pytest.raises(ValueError, match="binding"):
             search.run_offline(altered, profile="smoke-v1", enabled=True)
@@ -911,9 +911,14 @@ def test_inclusive_control_and_experiment_time_retains_bounded_failed_searches(
         kwargs["max_dispatches"] = 0
         return original_owner(*args, **kwargs)
 
-    def finished_search(budget: object, seed: int, control: str) -> object:
+    def finished_search(
+        budget: object,
+        seed: int,
+        control: str,
+        configured_budget: search.ResourceBudget | None = None,
+    ) -> object:
         nonlocal offset
-        result = original_search(budget, seed, control)
+        result = original_search(budget, seed, control, configured_budget)
         if control == "uniform":
             offset += 4000.0
         return result
@@ -1124,7 +1129,7 @@ def test_removal_construction_failure_keeps_originals_before_requests_and_protoc
     assert not e._removal_complete(run)
 
 
-def test_substantive_budget_override_and_closed_smoke_budget_contract() -> None:
+def test_substantive_and_smoke_budget_override_preserve_closed_contract() -> None:
     protocol = search.finite_protocol()
     altered = replace(
         protocol,
@@ -1133,13 +1138,10 @@ def test_substantive_budget_override_and_closed_smoke_budget_contract() -> None:
     run = search.run_offline(altered, max_dispatches=0, enabled=True)
     assert run.state.protocol == altered and run.state.budget.caps == altered.budget
     smoke = search.finite_smoke_protocol()
-    with pytest.raises(ValueError, match="binding"):
-        search.run_offline(
-            replace(smoke, budget=altered.budget),
-            profile="smoke-v1",
-            max_dispatches=0,
-            enabled=True,
-        )
+    configured = replace(smoke, budget=altered.budget)
+    run = search.run_offline(configured, profile="smoke-v1", max_dispatches=0, enabled=True)
+    assert run.state.protocol == configured and run.state.budget.caps == altered.budget
+    assert all(a.retries == 1 for a in strategy.initial_strategy(configured).allocations)
 
 
 @pytest.mark.parametrize("mode", ("full", "success_only", "random", "format"))

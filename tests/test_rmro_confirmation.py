@@ -196,8 +196,11 @@ def eligible_runner(
             ResourceUsage(rollouts=100, tool_calls=2400, overhead_units=4000, elapsed_seconds=120),
             lambda: runner._choose(implementation, "development"),
         )
-        runner.phase_selections[implementation.id] = search._SelectionOutcome(
-            selection=selection, usage=usage, failure_outcome=None
+        runner.phase_selections[implementation.id] = search.SelectionOutcome(
+            implementation_id=implementation.id,
+            selection=selection,
+            usage=usage,
+            failure_outcome=None,
         )
         runner.index += 1
         (_, comparison), _ = runner._work(

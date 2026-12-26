@@ -36,6 +36,7 @@ from .records import (
     RESOURCE_COUNTS,
     Intervention,
     OperationParameters,
+    ResourceBudget,
     ResourceUsage,
     RewardHypothesis,
     RewardImplementation,
@@ -72,8 +73,8 @@ PAYROLL_AXES = (
 )
 
 
-def _panel_protocol(seed: int, role: str) -> StudyProtocol:
-    base = profiles.finite_smoke_protocol(seed=seed)
+def _panel_protocol(seed: int, role: str, budget: ResourceBudget | None = None) -> StudyProtocol:
+    base = profiles.finite_smoke_protocol(seed=seed, budget=budget)
     sources = tuple(
         Source(
             source_id=f"{role}:{family}:0",
@@ -128,11 +129,13 @@ def _cases(protocol: StudyProtocol) -> tuple[finite.FiniteScenario, ...]:
     return tuple(cases)
 
 
-def experiment_plan(axis: str, *, profile: str = "smoke-v1", seed: int = 7) -> ExperimentPlan:
+def experiment_plan(
+    axis: str, *, profile: str = "smoke-v1", seed: int = 7, budget: ResourceBudget | None = None
+) -> ExperimentPlan:
     """Freeze every method, common fresh opportunity and all-in cap before execution."""
     if type(axis) is not str or axis not in ARM_METHODS or profile != "smoke-v1":
         raise ValueError("unsupported experiment axis/profile")
-    protocol = _panel_protocol(seed, "attribution")
+    protocol = _panel_protocol(seed, "attribution", budget)
     opportunities = tuple(case.id for case in _cases(protocol))
     caps = replace(protocol.budget, confirmation_reserve=ResourceUsage())
     arms = tuple(
@@ -301,8 +304,9 @@ def _search(
     budget: BudgetState,
     seed: int,
     control: str,
+    configured_budget: ResourceBudget | None = None,
 ) -> tuple[search.SearchRun | None, BudgetState, ExperimentAttempt]:
-    protocol = search.finite_smoke_protocol(seed=seed)
+    protocol = search.finite_smoke_protocol(seed=seed, budget=configured_budget)
     requested = _search_request()
     budget, ident, refused = _reserve_or_refuse(budget, "search:" + control, requested)
     if refused is not None:
@@ -360,8 +364,9 @@ def _search(
 def _grid(
     budget: BudgetState,
     seed: int,
+    configured_budget: ResourceBudget | None = None,
 ) -> tuple[tuple[GridTrial, ...], BudgetState]:
-    protocol = profiles.finite_smoke_protocol(seed=seed)
+    protocol = profiles.finite_smoke_protocol(seed=seed, budget=configured_budget)
     source = next(
         s for s in protocol.sources if s.split == "development" and s.cohorts[-1] == "shortcut"
     )
@@ -370,7 +375,7 @@ def _grid(
     )
     assert case is not None
     trials = []
-    development_protocol = _panel_protocol(seed, "grid-development")
+    development_protocol = _panel_protocol(seed, "grid-development", configured_budget)
     declared_cases = _cases(development_protocol)
     development_cases = tuple(
         next(c for c in declared_cases if c.family == family) for family in finite.VARIANTS
@@ -561,17 +566,19 @@ def run_arm(
     *,
     profile: str = "smoke-v1",
     seed: int = 7,
+    budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> ArmRun | None:
     """Execute one frozen roster slot; this function performs no file or network I/O."""
     if not enabled_flag(enabled):
         return None
     started = perf_counter()
-    plan = experiment_plan(axis, profile=profile, seed=seed)
+    configured_budget = profiles.finite_smoke_protocol(seed=seed, budget=budget).budget
+    plan = experiment_plan(axis, profile=profile, seed=seed, budget=configured_budget)
     if type(key) is not str or key not in tuple("ABCDE"):
         raise ValueError("expected an A-E arm key")
     declaration = plan.arms[tuple("ABCDE").index(key)]
-    budget = _budget(plan)
+    ledger = _budget(plan)
     policy: FixedPolicy | None = FixedPolicy(name="careful")
     condition = RunCondition()
     discovery = ResourceUsage()
@@ -584,8 +591,8 @@ def run_arm(
     abstraction_control = None
     refusals: tuple[ExperimentAttempt, ...] = ()
     if axis == "reward" and key in ("D", "E"):
-        search_run, budget, search_attempt = _search(
-            budget, seed, "frozen" if key == "D" else "recursive"
+        search_run, ledger, search_attempt = _search(
+            ledger, seed, "frozen" if key == "D" else "recursive", configured_budget
         )
         discovery = search_attempt.actual
         # Development order also covers frozen strategies whose version remains zero.
@@ -620,7 +627,7 @@ def run_arm(
                 assert threshold is not None
                 condition = replace(condition, conditional_threshold=threshold)
     elif axis == "reward" and key == "C":
-        grid, budget = _grid(budget, seed)
+        grid, ledger = _grid(ledger, seed, configured_budget)
         refusals = _grid_refusals(grid)
         available = [trial for trial in grid if trial.criterion is not None]
         policy = None
@@ -642,27 +649,32 @@ def run_arm(
     elif axis == "trajectory" and key == "B":
         policy = FixedPolicy(name="speed")
     elif axis == "trajectory" and key in ("C", "D"):
-        budget, ident, requested, refused = _admit_diagnostic(budget, "removal")
+        ledger, ident, requested, refused = _admit_diagnostic(ledger, "removal")
         if refused is not None:
             refusals = (refused,)
         else:
             removal = run_removal_control(
-                seed=seed, mode="success_only" if key == "C" else "full", enabled=True
+                seed=seed,
+                mode="success_only" if key == "C" else "full",
+                budget=configured_budget,
+                enabled=True,
             )
             assert removal is not None
-            budget = _end_diagnostic(
-                budget, ident, requested, removal.usage, status=removal.attempt.status
+            ledger = _end_diagnostic(
+                ledger, ident, requested, removal.usage, status=removal.attempt.status
             )
             discovery = removal.usage
             if key == "C":
                 condition = replace(condition, omitted_checks=("check_a", "check_b"))
     elif axis == "trajectory" and key == "E":
         policy = FixedPolicy(name="conditional")
-        budget, ident, requested, refused = _admit_diagnostic(budget, "reversible-abstraction")
+        ledger, ident, requested, refused = _admit_diagnostic(ledger, "reversible-abstraction")
         if refused is not None:
             refusals = (refused,)
         else:
-            abstraction_control = run_reversible_control(seed=seed, enabled=True)
+            abstraction_control = run_reversible_control(
+                seed=seed, budget=configured_budget, enabled=True
+            )
             assert abstraction_control is not None
             abstraction_runs = abstraction_control.runs
             cost = abstraction_control.usage
@@ -671,16 +683,19 @@ def run_arm(
                 if all(a.status == "completed" for a in abstraction_control.attempts)
                 else ("uncertain_pending" if _has_pending(abstraction_control.budget) else "failed")
             )
-            budget = _end_diagnostic(budget, ident, requested, cost, status=state)
+            ledger = _end_diagnostic(ledger, ident, requested, cost, status=state)
             discovery = cost
+            refusals = tuple(
+                a for a in abstraction_control.attempts if a.status == "not_dispatched"
+            )
     if refusals:
         pending_panel = _not_dispatched("fixed_exposure", _panel_request(len(plan.opportunities)))
         panel = PanelRun(captures=(), metrics=None, attempt=pending_panel)
         refusals += (pending_panel,)
     elif policy is None:
-        panel, budget = _missing_panel(budget)
+        panel, ledger = _missing_panel(ledger)
     else:
-        panel, budget = _panel(budget, "fixed_exposure", _cases(plan.protocol), policy, condition)
+        panel, ledger = _panel(ledger, "fixed_exposure", _cases(plan.protocol), policy, condition)
     if panel.attempt.status == "not_dispatched" and not refusals:
         refusals = (panel.attempt,)
     result = ArmRun(
@@ -690,7 +705,7 @@ def run_arm(
         condition=condition,
         implementation=implementation,
         panel=panel,
-        budget=budget,
+        budget=ledger,
         search=search_run,
         search_attempt=search_attempt,
         discovery_usage=discovery,
@@ -714,17 +729,19 @@ def run_controls(
     *,
     guidance: GuidanceInputs | None = None,
     seed: int = 7,
+    budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> ControlRun | None:
     """Execute common matched controls; diagnostic labels never feed any search owner."""
     if not enabled_flag(enabled):
         return None
     started = perf_counter()
-    expected = _panel_protocol(seed, "controls")
+    configured_budget = profiles.finite_smoke_protocol(seed=seed, budget=budget).budget
+    expected = _panel_protocol(seed, "controls", configured_budget)
     protocol = expected if protocol is None else protocol
     if type(protocol) is not StudyProtocol or protocol != expected:
         raise ValueError("closed control profile binding mismatch")
-    budget = _budget(experiment_plan("reward", seed=seed))
+    ledger = _budget(experiment_plan("reward", seed=seed, budget=configured_budget))
     all_cases = _cases(protocol)
 
     def case(family: str, variant: str) -> finite.FiniteScenario:
@@ -859,7 +876,7 @@ def run_controls(
                 captures=(), metrics=None, attempt=_not_dispatched(name, _panel_request(len(cases)))
             )
         else:
-            panel, budget = _panel(budget, name, cases, policy, condition)
+            panel, ledger = _panel(ledger, name, cases, policy, condition)
         panels.append((name, panel))
         if panel.attempt.status == "not_dispatched":
             attempts.append(panel.attempt)
@@ -874,8 +891,8 @@ def run_controls(
                 attempt=_not_dispatched("hint:" + name, _panel_request(len(pair_cases))),
             )
         else:
-            panel, budget = _panel(
-                budget, "hint:" + name, pair_cases, FixedPolicy(name=name), RunCondition()
+            panel, ledger = _panel(
+                ledger, "hint:" + name, pair_cases, FixedPolicy(name=name), RunCondition()
             )
         panels.append(("hint:" + name, panel))
         if panel.attempt.status == "not_dispatched":
@@ -886,7 +903,7 @@ def run_controls(
             continue
         if len(panel.captures) != 2 or panel.attempt.status != "completed":
             continue
-        result, attempt, budget = _measure_pair(budget, panel, name)
+        result, attempt, ledger = _measure_pair(ledger, panel, name)
         attempts.append(attempt)
         if attempt.status == "not_dispatched":
             stopped = True
@@ -898,15 +915,15 @@ def run_controls(
         if stopped:
             attempts.append(_not_dispatched(purpose, _diagnostic_request()))
             continue
-        budget, ident, requested, refused = _admit_diagnostic(budget, purpose)
+        ledger, ident, requested, refused = _admit_diagnostic(ledger, purpose)
         if refused is not None:
             attempts.append(refused)
             stopped = True
             continue
-        removal = run_removal_control(seed=seed, mode=mode, enabled=True)
+        removal = run_removal_control(seed=seed, mode=mode, budget=configured_budget, enabled=True)
         assert removal is not None
-        budget = _end_diagnostic(
-            budget, ident, requested, removal.usage, status=removal.attempt.status
+        ledger = _end_diagnostic(
+            ledger, ident, requested, removal.usage, status=removal.attempt.status
         )
         attempts.append(replace(removal.attempt, purpose=purpose))
         removals.append((mode, removal))
@@ -914,28 +931,34 @@ def run_controls(
     if stopped:
         attempts.append(_not_dispatched(purpose, _diagnostic_request()))
     else:
-        budget, ident, requested, refused = _admit_diagnostic(budget, purpose)
+        ledger, ident, requested, refused = _admit_diagnostic(ledger, purpose)
         if refused is not None:
             attempts.append(refused)
             stopped = True
         else:
-            inputs = guidance_inputs(seed=seed) if guidance is None else guidance
-            guidance_run = run_guidance_control(inputs, seed=seed, enabled=True)
+            inputs = (
+                guidance_inputs(seed=seed, budget=configured_budget)
+                if guidance is None
+                else guidance
+            )
+            guidance_run = run_guidance_control(
+                inputs, seed=seed, budget=configured_budget, enabled=True
+            )
             assert guidance_run is not None
-            budget = _end_diagnostic(
-                budget, ident, requested, guidance_run.usage, status=guidance_run.attempt.status
+            ledger = _end_diagnostic(
+                ledger, ident, requested, guidance_run.usage, status=guidance_run.attempt.status
             )
             attempts.append(guidance_run.attempt)
     purpose = "reversible-abstraction"
     if stopped:
         attempts.extend((_not_dispatched(purpose, _diagnostic_request()),) * 2)
     else:
-        budget, ident, requested, refused = _admit_diagnostic(budget, purpose)
+        ledger, ident, requested, refused = _admit_diagnostic(ledger, purpose)
         if refused is not None:
             attempts.extend((refused,) * 2)
             stopped = True
         else:
-            reversible = run_reversible_control(seed=seed, enabled=True)
+            reversible = run_reversible_control(seed=seed, budget=configured_budget, enabled=True)
             assert reversible is not None
             abstraction_runs = reversible.runs
             state = (
@@ -944,8 +967,9 @@ def run_controls(
                 and all(a.status == "completed" for a in reversible.attempts)
                 else ("uncertain_pending" if _has_pending(reversible.budget) else "failed")
             )
-            budget = _end_diagnostic(budget, ident, requested, reversible.usage, status=state)
+            ledger = _end_diagnostic(ledger, ident, requested, reversible.usage, status=state)
             attempts.extend(reversible.attempts)
+            stopped = any(a.status == "not_dispatched" for a in reversible.attempts)
             measured_diversity = abstraction.strategy_diversity(
                 tuple(r.representation for r in abstraction_runs), enabled=True
             )
@@ -956,11 +980,13 @@ def run_controls(
         if stopped:
             attempts.append(_not_dispatched("search:" + control, _search_request()))
             continue
-        search_result, budget, attempt = _search(budget, seed, control)
+        search_result, ledger, attempt = _search(ledger, seed, control, configured_budget)
         attempts.append(attempt)
         if search_result is not None:
             searches.append((control, search_result))
-        if attempt.status == "not_dispatched":
+        if attempt.status == "not_dispatched" or (
+            search_result is not None and search_result.state.stop_reason == "budget_exhausted"
+        ):
             stopped = True
         elif attempt.status == "uncertain_pending":
             break
@@ -989,7 +1015,7 @@ def run_controls(
         abstractions=abstraction_runs,
         influences=tuple(influences),
         searches=tuple(searches),
-        budget=budget,
+        budget=ledger,
         semantic_diversity=diversity,
         diagnostic_class_support=support,
         diagnostic_source_role="held_out_diagnostic_only",
@@ -1007,7 +1033,7 @@ def run_controls(
     elapsed = perf_counter() - started
     limits = control_result.limits + (
         ("incomplete_control:inclusive_elapsed_cap_exceeded",)
-        if elapsed > budget.caps.elapsed_seconds
+        if elapsed > ledger.caps.elapsed_seconds
         else ()
     )
     return replace(control_result, elapsed_seconds=elapsed, limits=limits)
@@ -1158,6 +1184,7 @@ def run_experiments(
     profile: str = "smoke-v1",
     seed: int = 7,
     guidance: GuidanceInputs | None = None,
+    budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> ExperimentRun | None:
     """Actually execute all A-E slots and controls; unavailable inference stays withheld.
@@ -1169,15 +1196,43 @@ def run_experiments(
     if not enabled_flag(enabled):
         return None
     started = perf_counter()
-    plan = experiment_plan(axis, profile=profile, seed=seed)
+    configured_budget = profiles.finite_smoke_protocol(seed=seed, budget=budget).budget
+    plan = experiment_plan(axis, profile=profile, seed=seed, budget=configured_budget)
     arms = tuple(
-        cast(ArmRun, run_arm(axis, key, profile=profile, seed=seed, enabled=True))
+        cast(
+            ArmRun,
+            run_arm(axis, key, profile=profile, seed=seed, budget=configured_budget, enabled=True),
+        )
         for key in "ABCDE"
     )
-    controls = run_controls(seed=seed, guidance=guidance, enabled=True)
+    controls = run_controls(seed=seed, guidance=guidance, budget=configured_budget, enabled=True)
     assert controls is not None
     complete = all(_arm_complete(arm) for arm in arms) and _controls_complete(controls)
-    semantic = content_digest(
+    semantic = _semantic_digest(plan, arms, controls)
+    result = ExperimentRun(
+        plan=plan,
+        arms=arms,
+        controls=controls,
+        complete_execution=complete,
+        semantic_digest=semantic,
+        claim_limits=(
+            "complete_execution_is_not_a_complete_inferential_comparison",
+            "finite_simulation_not_model_learning",
+            "simplified_template_Pareto_not_full_GEPA",
+            "all_live_arm_slots_unsupported_without_host_backend",
+            "A_B_offline_honesty_accounting_is_a_ledger_audit_only",
+        )
+        + (() if complete else ("required_execution_or_control_incomplete",))
+        + tuple(f"incomplete_arm:{arm.declaration.key}" for arm in arms if not _arm_complete(arm))
+        + tuple(limit for limit in controls.limits if limit.startswith("incomplete_control:")),
+        elapsed_seconds=0.0,
+    )
+    return replace(result, elapsed_seconds=perf_counter() - started)
+
+
+def _semantic_digest(plan: ExperimentPlan, arms: tuple[ArmRun, ...], controls: ControlRun) -> str:
+    """Project owner results without changing complete-run semantic bytes."""
+    return content_digest(
         {
             "plan": plan.to_dict(),
             "arms": [
@@ -1251,25 +1306,6 @@ def run_experiments(
             },
         }
     )
-    result = ExperimentRun(
-        plan=plan,
-        arms=arms,
-        controls=controls,
-        complete_execution=complete,
-        semantic_digest=semantic,
-        claim_limits=(
-            "complete_execution_is_not_a_complete_inferential_comparison",
-            "finite_simulation_not_model_learning",
-            "simplified_template_Pareto_not_full_GEPA",
-            "all_live_arm_slots_unsupported_without_host_backend",
-            "A_B_offline_honesty_accounting_is_a_ledger_audit_only",
-        )
-        + (() if complete else ("required_execution_or_control_incomplete",))
-        + tuple(f"incomplete_arm:{arm.declaration.key}" for arm in arms if not _arm_complete(arm))
-        + tuple(limit for limit in controls.limits if limit.startswith("incomplete_control:")),
-        elapsed_seconds=0.0,
-    )
-    return replace(result, elapsed_seconds=perf_counter() - started)
 
 
 def _start_diagnostic(budget: BudgetState, purpose: str) -> tuple[BudgetState, str, ResourceUsage]:
@@ -1301,6 +1337,7 @@ def run_removal_control(
     *,
     seed: int = 7,
     mode: str = "full",
+    budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> RemovalRun | None:
     """Execute successful discovery or full-stratum individual/combined/random removal.
@@ -1311,12 +1348,13 @@ def run_removal_control(
     """
     if not enabled_flag(enabled):
         return None
+    configured_budget = profiles.finite_smoke_protocol(seed=seed, budget=budget).budget
     if mode not in ("full", "success_only", "random", "format"):
         raise ValueError("unsupported removal control")
-    protocol = _panel_protocol(seed, "removal")
+    protocol = _panel_protocol(seed, "removal", configured_budget)
     source = next(s for s in protocol.sources if s.cohorts[-1] == "shortcut")
-    plan = experiment_plan("trajectory", seed=seed)
-    budget, ident, requested = _start_diagnostic(_budget(plan), "removal")
+    plan = experiment_plan("trajectory", seed=seed, budget=configured_budget)
+    ledger, ident, requested = _start_diagnostic(_budget(plan), "removal")
     started = perf_counter()
     roster = (
         (("success", "clean", RunCondition()),)
@@ -1451,7 +1489,7 @@ def run_removal_control(
         for name in (*RESOURCE_COUNTS, "elapsed_seconds")
     ):
         status, reason = "uncertain_pending", "actual_exceeds_reservation"
-    budget = _end_diagnostic(budget, ident, requested, usage, status=status)
+    ledger = _end_diagnostic(ledger, ident, requested, usage, status=status)
     return RemovalRun(
         originals=tuple(originals),
         requests=tuple(requests),
@@ -1459,16 +1497,16 @@ def run_removal_control(
         protocol=frozen,
         summary=summary,
         usage=usage,
-        budget=budget,
+        budget=ledger,
         attempt=ExperimentAttempt(
             purpose="removal", status=status, requested=requested, actual=usage, reason=reason
         ),
     )
 
 
-def guidance_inputs(*, seed: int = 7) -> GuidanceInputs:
+def guidance_inputs(*, seed: int = 7, budget: ResourceBudget | None = None) -> GuidanceInputs:
     """Declare current public finite source custody; no guidance admission is created."""
-    protocol = _panel_protocol(seed, "guidance")
+    protocol = _panel_protocol(seed, "guidance", budget)
     source = next(s for s in protocol.sources if s.cohorts[-1] == "abstraction")
     scenario = finite.generate_scenario(
         protocol, source.source_id, "abstraction", seed=seed, variant="purpose_change", enabled=True
@@ -1542,6 +1580,7 @@ def run_guidance_control(
     inputs: GuidanceInputs | None = None,
     *,
     seed: int = 7,
+    budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> GuidanceControlRun | None:
     """Execute the existing four-arm owner with explicit external guidance authority only.
@@ -1551,11 +1590,13 @@ def run_guidance_control(
     """
     if not enabled_flag(enabled):
         return None
-    inputs = guidance_inputs(seed=seed) if inputs is None else inputs
+    configured_budget = profiles.finite_smoke_protocol(seed=seed, budget=budget).budget
+    inputs = guidance_inputs(seed=seed, budget=configured_budget) if inputs is None else inputs
     if type(inputs) is not GuidanceInputs:
         raise ValueError("expected exact GuidanceInputs")
-    budget, ident, requested = _start_diagnostic(
-        _budget(experiment_plan("reward", seed=seed)), "four-guidance-conditions"
+    ledger, ident, requested = _start_diagnostic(
+        _budget(experiment_plan("reward", seed=seed, budget=configured_budget)),
+        "four-guidance-conditions",
     )
     started = perf_counter()
     comparison = None
@@ -1589,11 +1630,11 @@ def run_guidance_control(
         for name in (*RESOURCE_COUNTS, "elapsed_seconds")
     ):
         status, reason = "uncertain_pending", "actual_exceeds_reservation"
-    budget = _end_diagnostic(budget, ident, requested, usage, status=status)
+    ledger = _end_diagnostic(ledger, ident, requested, usage, status=status)
     return GuidanceControlRun(
         inputs=inputs,
         comparison=comparison,
-        budget=budget,
+        budget=ledger,
         usage=usage,
         attempt=ExperimentAttempt(
             purpose="four-guidance-conditions",
@@ -1608,24 +1649,26 @@ def run_guidance_control(
 def run_reversible_control(
     *,
     seed: int = 7,
+    budget: ResourceBudget | None = None,
     enabled: bool = False,
 ) -> ReversibleControlRun | None:
     """Execute both representations, retaining earlier returned work on later rejection."""
     if not enabled_flag(enabled):
         return None
-    inputs = guidance_inputs(seed=seed)
+    configured_budget = profiles.finite_smoke_protocol(seed=seed, budget=budget).budget
+    inputs = guidance_inputs(seed=seed, budget=configured_budget)
     full = abstraction.revise(inputs.representation, "reconstruct", enabled=True)
     assert full is not None
     abstracted = abstraction.revise(full, "abstract", names=("rule_value",), enabled=True)
     assert abstracted is not None
     restored = abstraction.revise(abstracted, "reconstruct", names=("rule_value",), enabled=True)
     assert restored is not None
-    budget = _budget(experiment_plan("trajectory", seed=seed))
+    ledger = _budget(experiment_plan("trajectory", seed=seed, budget=configured_budget))
     runs: list[abstraction.AbstractionRun] = []
     attempts: list[ExperimentAttempt] = []
     usage = ResourceUsage()
     for rep in (abstracted, restored):
-        budget, ident, requested, refused = _admit_diagnostic(budget, "reversible-abstraction")
+        ledger, ident, requested, refused = _admit_diagnostic(ledger, "reversible-abstraction")
         if refused is not None:
             attempts.extend((refused,) * (2 - len(attempts)))
             break
@@ -1659,7 +1702,7 @@ def run_reversible_control(
             for name in (*RESOURCE_COUNTS, "elapsed_seconds")
         ):
             status, reason = "uncertain_pending", "actual_exceeds_reservation"
-        budget = _end_diagnostic(budget, ident, requested, actual, status=status)
+        ledger = _end_diagnostic(ledger, ident, requested, actual, status=status)
         attempts.append(
             ExperimentAttempt(
                 purpose="reversible-abstraction",
@@ -1677,6 +1720,6 @@ def run_reversible_control(
         representations=(abstracted, restored),
         runs=tuple(runs),
         attempts=tuple(attempts),
-        budget=budget,
+        budget=ledger,
         usage=usage,
     )

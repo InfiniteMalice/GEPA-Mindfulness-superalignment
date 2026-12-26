@@ -17,9 +17,10 @@ Large empirical studies may remain unexecuted, with explicit missing evidence.
 ## Current bounded generator API
 
 The implemented foundation consists of `evaluation.rmro.records`, `budget`, `selection`,
-and `strategy`. The in-memory finite search below composes these owners. The CPU training
-bridge, persistent run artifacts, experiment rosters and their commands arrive in later stages. The following declarations do not execute a model,
-admit evidence, authorize training, or establish improvement:
+and `strategy`. Finite search and experiment owners compose that foundation; the artifact/CLI
+adapter retains their evidence. The CPU training bridge remains a separate host-bound stage.
+The following declarations do not execute a model, admit evidence, authorize training or
+establish improvement:
 
 ```python
 from evaluation.improvement_records import record_digest
@@ -181,14 +182,16 @@ assert continued.state.budget == paused.state.budget
 ```
 
 `run_offline(protocol=None, *, seed=7, mode="frozen_policy", control="recursive",
-profile="substantive-v1", max_dispatches=None, max_members=None, enabled=False)` and
+profile="substantive-v1", budget=None, max_dispatches=None, max_members=None, enabled=False)` and
 `advance_search(state, custody, *, max_dispatches=None, max_members=None, enabled=False)`
 return `SearchRun | None`. Exact `False` returns before inspecting other inputs; non-Boolean
 flags reject. There is no file, CLI, model-loading or network action. With
 `profile="substantive-v1"`, a caller may supply a valid changed `ResourceBudget` while preserving
 the frozen source, objective, seed, checkpoint, model, harness and evaluator bindings. With
-`profile="smoke-v1"`, the complete closed protocol, including its caps, must match; budget overrides
-are currently unsupported.
+`profile="smoke-v1"`, every nonbudget field must match the exact closed profile. A validated
+`ResourceBudget` override changes only resource ceilings and reserve. Both named protocol
+constructors and `run_offline` accept the typed optional `budget` keyword. An explicit protocol
+and conflicting budget override reject before admission.
 
 Each complete run constructs six hypotheses with multiple implementations in each of two
 executed generations. One development-only revision separates them. Every generation freezes
@@ -389,8 +392,8 @@ operator, with one realization each. The existing authenticated update still cha
 allocations/retries and proposal settings. Every operator retains its exploration floor.
 
 Enabled `search.run_offline(profile="smoke-v1", ...)` accepts only that complete exact profile,
-including its sources, all 31 objectives, seed, evaluator, base identities, caps and resampling
-policy. A matching `protocol_id` alone does not select smoke behavior. No arbitrary source roster
+including its sources, all 31 objectives, seed, evaluator, base identities and resampling
+policy. Resource ceilings are validated before normalizing only the budget field for recognition. A matching `protocol_id` alone does not select smoke behavior. No arbitrary source roster
 borrows the finite host's capture authority. The substantive default retains two initial
 realizations per hypothesis. `ProposalBatch` and all existing record schemas are unchanged.
 The smoke search diagnostic uses the first one matching retained careful shortcut capture;
@@ -410,7 +413,7 @@ assert reward.complete_execution and trajectory.complete_execution
 # arm = run_arm("reward", "C", enabled=True)
 ```
 
-`experiment_plan(axis, *, profile="smoke-v1", seed=7)` is a pure declaration constructor.
+`experiment_plan(axis, *, profile="smoke-v1", seed=7, budget=None)` is a pure declaration constructor.
 The `run_arm`, `run_experiments`, `run_controls`, `run_removal_control`, `run_guidance_control`
 and `run_reversible_control` functions require exact Boolean enablement before inspecting other
 inputs. They perform no file I/O, network access, model loading, weight update or deployment.
@@ -438,8 +441,10 @@ plus four independent payroll-control changes. Those sources are disjoint from s
 meta-development and confirmation sources. The selected implementation keeps its original search
 binding; attribution executes its frozen policy/condition without forging a rebound implementation.
 Every arm has identical base identities, source opportunities, seed, deterministic decoding and
-all-in caps. The caps are 1,000,000 for each count field and 3,600 seconds. Each nested canonical
-search retains its own original confirmation reserve. Inclusive outer ledgers copy each nested
+all-in caps. Default caps remain 1,000,000 for each count field and 3,600 seconds. The typed
+optional `budget` keyword propagates through all experiment/control owners. The attribution
+plan retains the configured budget; outer ledgers zero only its confirmation reserve. Each
+nested canonical search retains its separate exact configured smoke protocol and reserve. Inclusive outer ledgers copy each nested
 actual charge once. Fixed-exposure usage and end-to-end discovery usage remain separate.
 
 `ArmRun.elapsed_seconds`, `ControlRun.elapsed_seconds` and `ExperimentRun.elapsed_seconds` measure
@@ -489,9 +494,9 @@ never substitutes for sealed confirmation. A missing incorrect class leaves that
 unavailable. Transfer, retention, model effect and later-checkpoint improvement remain unavailable
 without their required observations; successful scripted practice is not learned transfer.
 
-`guidance_inputs(seed=7)` constructs current retained public source captures, a representation and
+`guidance_inputs(seed=7, budget=None)` constructs current retained public source captures, a representation and
 an exact source-recovery callback. It does not approve a lesson. `run_guidance_control(inputs=None,
-*, seed=7, enabled=False)` calls the existing four-condition abstraction owner. With no explicit
+*, seed=7, budget=None, enabled=False)` calls the existing four-condition abstraction owner. With no explicit
 operator/host guidance callback, all four conditions execute and guidance remains missing/withheld.
 For an admitted finite test contrast, the caller supplies `GuidanceInputs.lesson` and
 `authenticate_guidance`. The existing owner passes the complete bounded lesson/scope/version/time
@@ -530,7 +535,7 @@ controls can be `None`; already returned members remain present. Every A–E roo
 retained, and any refusal prevents completion. Standalone initial diagnostic admission can raise
 `BudgetExhaustedError`, a `ValueError` subclass. Prior budget validation occurs outside the narrow
 new-reservation refusal catch, so corrupted input is rejected rather than reported as undispatched.
-This result surface does not itself add configurable experiment budgets or a CLI.
+The configured-budget and artifact/CLI adapter below composes this result surface.
 
 `complete_execution` requires every scheduled arm and control panel, removal, guidance,
 abstraction, influence and canonical search diagnostic to finish and return its required result,
@@ -539,6 +544,45 @@ and adds a claim limit; retaining a successfully executed panel cannot override 
 means adequate inferential support. All substantive coordinate, noninferiority and cluster rules
 remain unchanged, so insufficient smoke support stays inconclusive/withheld. Dollars and peak
 memory remain unmeasured. Existing strict-record defaults and ordinary imports remain compatible.
+
+## Current artifact and CLI adapter
+
+`evaluation.rmro.artifacts` provides exact-default-off `run_offline`, `write_run`,
+`write_experiment`, `validate_run`, `resume_run` and `generate_report`. The separate search owner
+remains memory-only. `run_offline(..., output_dir=None)` also stays in memory; an explicit unused
+destination is claimed before paid work. `write_experiment` consumes the exact returned
+ExperimentRun, retaining all A–E declarations and partial/undispatched evidence. The executable
+working guide is [docs/rmro.md](../rmro.md); `python -m evaluation.rmro` without `--enabled` does
+not parse configuration or touch paths. CPU execution requires its separate current host.
+
+Nine count ceilings, elapsed seconds, finite confirmation reserve members and generation/depth
+ceilings are configurable under the accounting owner's existing maxima. Counts are positive
+integers<=1000000, time is finite positive<=86400, reserve is0..total, and generation/depth is1..32.
+The supported schedule stays at most two development runs/depth1; larger caps add no work.
+Changing a cap never admits a changed source/objective/authority identity. Saved-artifact flags
+assert existing seed/caps only. A too-small valid request preserves paid prefixes and ordered
+undispatched slots; invalid prior state still rejects.
+
+`rmro-artifact-v1` uses exclusive bounded data chunks, ordered indexes and append-only numbered
+epochs. A committed checkpoint binds the exact prior checkpoint, files and redacted summaries.
+The next exclusive intent precedes dispatch. An incomplete intent is an unknown outcome and
+blocks retry; no data is erased or replayed to complete publication. File4MiB, summary262144B,
+chunk256-member, segment32768-member/1024-chunk/4096-file/1GiB, search32-graph, output4GiB and
+snapshot161 ceilings are admission bounds, not capacity claims. Complete evidence is never
+trimmed. Full owner records retain raw timing separately from unchanged semantic projections.
+
+`SearchRun` publishes active/partial selections, comparisons, groups and discovery cost, plus
+exact parent/child `MetaArmRecords` and typed `SelectionOutcome` records. These exports preserve
+returned proposal/outcome evidence through child transitions. Raw custody binds current and keyed
+meta discovery scalars and all retained evidence; execution scheduling is unchanged.
+
+`resume_run(path, *, host=None, max_dispatches=None, max_members=None, enabled=False)` requires
+the operator's exact latest live SearchRun. Complete saved/public graph equality precedes the
+existing owner's exact state/custody admission. Detached snapshots omit custody and callbacks;
+no serialized identity restores either. Standalone CLI resume fails explicitly without that
+host. Terminal/uncertain and zero-dispatch no-ops create no extra epoch or charge. Whole-roster
+scheduling has no resume boundary. Reports allow only coarse statuses/counts/usage/digests and
+exclude source identifiers, protected values, raw payloads/exceptions and capabilities.
 
 ## Existing owners and gaps
 
@@ -590,7 +634,8 @@ authentication, protected evaluation and review; no lower level receives write a
 
 The finite demo selects among fixed action policies using rewards on synthetic development
 examples. It reruns chosen policies on fresh scenarios with an independent outcome oracle.
-It never simulates gradient updates. At least two complete generations execute. Parent and
+It never simulates gradient updates. A complete default schedule executes two development runs;
+a generation cap1 retains the first completed run and stops incomplete before child/L3 work. Parent and
 child generators share fresh family rosters, initial proposals and total caps. Frozen strategy,
 no-memory, uniform allocation and random removal controls remain separately identified.
 Both five-arm experiment axes preserve unavailable live slots with reasons.
