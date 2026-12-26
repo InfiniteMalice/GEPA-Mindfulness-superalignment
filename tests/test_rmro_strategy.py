@@ -1012,3 +1012,55 @@ def test_grouped_update_rejects_cumulative_cost_duplicates_and_cross_callback_mu
     )
     with pytest.raises(ValueError, match="cap exhausted"):
         update_strategy_grouped(strategy, expensive, protocol, enabled=True)
+
+
+def test_nullable_confirmation_bindings_preserve_legacy_history_and_proposal_settings(
+    monkeypatch: Any,
+) -> None:
+    from evaluation.causal_records import content_digest
+    from evaluation.rmro import strategy as owner
+    from evaluation.rmro.records import RESOURCE_COUNTS
+
+    protocol = protocol_fixture()
+    strategy = initial_strategy(protocol)
+    batch = propose(strategy, protocol, enabled=True)
+    implementation = batch.implementations[0]
+    evidence = capture(protocol, strategy, implementation)
+
+    def legacy_projection(row: Any, strategy_id: str) -> str:
+        # BASE's exact development semantic projection, applied to the old schema.
+        data = row.to_dict()
+        data.pop("id")
+        data["strategy_digest"] = strategy_id
+        data["usage"] = {name: getattr(row.usage, name) for name in RESOURCE_COUNTS}
+        if data["comparison"] is not None:
+            data["comparison"].pop("confirmation_plan_digest")
+            data["comparison"].pop("familywise_divisor")
+            data["comparison"].pop("id")
+            data["comparison"]["failure_count"] = len(data["comparison"].pop("failure_ids"))
+        return content_digest(data)
+
+    expected = tuple(legacy_projection(row, strategy.id) for row in evidence)
+    actual = tuple(owner._semantic_evidence(row, strategy.id) for row in evidence)
+    assert actual == expected
+    current = update_strategy(
+        strategy,
+        evidence,
+        protocol,
+        authenticate=review(strategy, evidence, protocol),
+        enabled=True,
+    )
+    monkeypatch.setattr(owner, "_semantic_evidence", legacy_projection)
+    legacy = update_strategy(
+        strategy,
+        evidence,
+        protocol,
+        authenticate=review(strategy, evidence, protocol),
+        enabled=True,
+    )
+    assert current.to_dict() == legacy.to_dict()
+    assert current.history_semantic_digests == legacy.history_semantic_digests
+    assert (
+        propose(current, protocol, enabled=True).to_dict()
+        == propose(legacy, protocol, enabled=True).to_dict()
+    )

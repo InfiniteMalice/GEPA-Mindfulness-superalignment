@@ -1,4 +1,4 @@
-"""Exploratory, authenticated development comparisons without promotion authority."""
+"""Authenticated paired screening and frozen confirmation without promotion authority."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import authenticated, e
 from ..causal_records import content_digest
 from ..improvement_records import MetricSpec, record_digest
 from ..improvement_statistics import PairedObservation, estimate_paired
+from .confirmation_records import ConfirmationPlan
 from .records import (
     Comparison,
     CoordinateResult,
@@ -97,13 +98,22 @@ def compare_candidate(
     *,
     authenticate: Callable[[dict[str, Any]], bool] | None = None,
     phase: str = "development",
+    confirmation_plan: ConfirmationPlan | None = None,
     enabled: bool = False,
 ) -> Comparison | None:
-    """Compare a frozen development roster; intervals are exploratory screening only."""
+    """Compare a frozen roster; confirmation additionally binds its whole reviewed family.
+
+    Development and meta-development retain their exploratory behavior. Confirmation
+    uses the predeclared familywise correction and cannot enter a search frontier.
+    """
     if not enabled_flag(enabled):
         return None
-    if type(phase) is not str or phase not in ("development", "meta_development"):
+    if type(phase) is not str or phase not in ("development", "meta_development", "confirmation"):
         raise ValueError("unsupported comparison phase")
+    if phase == "confirmation" and type(confirmation_plan) is not ConfirmationPlan:
+        raise ValueError("frozen confirmation plan required")
+    if phase != "confirmation" and confirmation_plan is not None:
+        raise ValueError("confirmation plan requires confirmation phase")
     if type(protocol) is not StudyProtocol or type(observations) is not tuple or not observations:
         raise ValueError("protocol and nonempty observation tuple required")
     protocol.__post_init__()
@@ -134,6 +144,35 @@ def compare_candidate(
     ):
         raise ValueError("comparison resampling work limit exceeded")
     first = observations[0]
+    plan_snapshot = None
+    if confirmation_plan is not None:
+        confirmation_plan.__post_init__()
+        plan_snapshot = confirmation_plan.to_dict()
+        finalist = next(
+            (f for f in confirmation_plan.tested if f.finalist_digest == first.candidate_digest),
+            None,
+        )
+        if (
+            confirmation_plan.protocol_digest != protocol_digest
+            or confirmation_plan.source_ids != tuple(s.source_id for s in sources.values())
+            or confirmation_plan.source_refs
+            != tuple(
+                SourceReference(content_digest=s.content_digest, restriction=s.restriction)
+                for s in sources.values()
+            )
+            or confirmation_plan.seeds != protocol.seeds
+            or confirmation_plan.objectives_digest
+            != content_digest([o.to_dict() for o in protocol.objectives])
+            or confirmation_plan.resampling_digest != record_digest(protocol.resampling_policy)
+            or finalist is None
+            or (first.candidate_id, first.candidate_digest)
+            != (finalist.candidate.id, finalist.candidate.digest)
+            or (first.anchor_id, first.anchor_digest)
+            != (finalist.anchor.id, finalist.anchor.digest)
+            or (first.parent_id, first.parent_digest)
+            != (finalist.parent.id, finalist.parent.digest)
+        ):
+            raise ValueError("frozen confirmation protocol/finalist/reference binding mismatch")
     bindings = (
         first.candidate_id,
         first.candidate_digest,
@@ -180,10 +219,13 @@ def compare_candidate(
         "protocol": protocol.to_dict(),
         "observations": [row.to_dict() for row in observations],
     }
+    if plan_snapshot is not None:
+        payload["confirmation_plan"] = plan_snapshot
     accepted = authenticated(payload, authenticate, max_bytes=MAX_AUTH_BYTES)
     if (
         protocol.to_dict() != payload["protocol"]
         or [row.to_dict() for row in observations] != payload["observations"]
+        or (confirmation_plan is not None and confirmation_plan.to_dict() != plan_snapshot)
     ):
         raise ValueError("comparison inputs changed during authentication")
     source_refs = tuple(
@@ -192,7 +234,9 @@ def compare_candidate(
     )
     coordinates = []
     decisions = []
-    divisor = max(1, 2 * len(objectives))
+    divisor = max(1, 2 * len(objectives)) * (
+        len(confirmation_plan.tested) if confirmation_plan is not None else 1
+    )
     for obj in objectives.values():
         roster = sorted(k for k in expected if k[2:] == (obj.name, obj.cohort))
         for ref in ("anchor", "parent"):
@@ -246,7 +290,7 @@ def compare_candidate(
                     PairedObservation(
                         pair_id,
                         row.source_id,
-                        "development",
+                        "confirmation" if phase == "confirmation" else "development",
                         row.seed,
                         clusters[row.source_id],
                         protocol_digest,
@@ -383,6 +427,11 @@ def compare_candidate(
         decision=decision,
         model_effect_available=False,
         phase=phase,
+        source_restriction="HIDDEN_EVAL" if phase == "confirmation" else "DEVELOPMENT",
+        confirmation_plan_digest=(
+            record_digest(confirmation_plan) if confirmation_plan is not None else None
+        ),
+        familywise_divisor=divisor if confirmation_plan is not None else None,
         reasons=reasons,
         failure_ids=failure_ids,
     )

@@ -502,6 +502,13 @@ def _semantic_evidence(row: DevelopmentEvidence, strategy_id: str) -> str:
     data["strategy_digest"] = strategy_id
     data["usage"] = {name: getattr(row.usage, name) for name in RESOURCE_COUNTS}
     if data["comparison"] is not None:
+        if (
+            data["comparison"]["confirmation_plan_digest"] is None
+            and data["comparison"]["familywise_divisor"] is None
+        ):
+            # Schema-only confirmation defaults cannot steer development proposal IDs.
+            del data["comparison"]["confirmation_plan_digest"]
+            del data["comparison"]["familywise_divisor"]
         del data["comparison"]["id"]
         data["comparison"]["failure_count"] = len(data["comparison"].pop("failure_ids"))
     return content_digest(data)
