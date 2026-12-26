@@ -123,8 +123,13 @@ class _Source:
         self.by_alias = {alias: parts for parts, alias in self.aliases.items()}
         self.locations: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {}
         self.documents: dict[tuple[str, ...], Any] = {}
-        for parts in self.paths:
-            if parts[-1].startswith("data-") and parts[-1].endswith(".json"):
+        for epoch in range(sequence + 1):
+            epoch_parts = ("private", f"epoch-{epoch:06d}")
+            epoch_checkpoint = source.reader.json(epoch_parts + ("checkpoint.json",))
+            for descriptor in epoch_checkpoint["files"]:
+                if not descriptor["name"].startswith("data-"):
+                    continue
+                parts = epoch_parts + (descriptor["name"],)
                 document = source.reader.json(parts)
                 self.documents[parts] = document
                 for n, member in enumerate(document["members"]):

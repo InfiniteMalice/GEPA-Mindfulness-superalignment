@@ -492,10 +492,7 @@ def test_constructor_only_experiment_protocol_is_embedded_and_partial(
     )
 
 
-def test_cpu_count_field_projection_preserves_scalar_rule_and_incomplete_source(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def ready_cpu_run(monkeypatch: pytest.MonkeyPatch) -> Any:
     torch = pytest.importorskip("torch")
     from evaluation.rmro import cpu
     from evaluation.rmro.budget import new_budget
@@ -530,7 +527,15 @@ def test_cpu_count_field_projection_preserves_scalar_rule_and_incomplete_source(
     budget = new_budget(protocol, enabled=True)
     assert budget is not None
     run = CPURun(plan, budget)
-    run = replace(run, semantic_digest=cpu.semantic_digest(run))
+    return replace(run, semantic_digest=cpu.semantic_digest(run))
+
+
+def test_cpu_count_field_projection_preserves_scalar_rule_and_incomplete_source(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = ready_cpu_run(monkeypatch)
+    protocol = run.plan.protocol
     path = tmp_path / "cpu"
     writer = store.begin(path, protocol, "cpu", "native-cpu-v1", operation="snapshot")
     try:
@@ -602,6 +607,82 @@ def test_cpu_count_field_projection_preserves_scalar_rule_and_incomplete_source(
     finally:
         pinned.close()
     assert not (tmp_path / "cards").exists()
+
+
+@pytest.mark.parametrize("payload", ("metadata", "binary", "graph"))
+def test_native_data_names_remain_opaque_to_graph_discovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
+) -> None:
+    run = ready_cpu_run(monkeypatch)
+    path = tmp_path / "cpu"
+    writer = store.begin(path, run.plan.protocol, "cpu", "native-cpu-v1", operation="snapshot")
+    try:
+        writer.finish(run)
+    finally:
+        writer.close()
+    protocol_key = (
+        "evaluation.rmro.records.StudyProtocol",
+        record_digest(run.plan.protocol),
+    )
+    pinned = store.ReadRun(path)
+    try:
+        # Retain a real, immutable member from epoch zero in an opaque native payload.
+        graph_bytes = store.graph.canonical(
+            {"format": store.FORMAT, "members": [pinned.members[protocol_key]]}
+        )
+        writer = pinned.append(None, None)
+    finally:
+        pinned.close()
+    native_parts = ("native", f"data-{payload}.json")
+    raw = {"metadata": b"{}", "binary": b"\x00PRIVATE_BINARY_CANARY\xff", "graph": graph_bytes}[
+        payload
+    ]
+    try:
+        path.joinpath(*native_parts).write_bytes(raw)
+        run = replace(run, native_files=store.cpu_native_inventory(path))
+        writer.finish(run)
+    finally:
+        writer.close()
+    pinned = store.ReadRun(path)
+    try:
+        assert pinned.snapshot.sequence == 1
+        assert pinned.snapshot.run.status == "ready" and not pinned.snapshot.run.trials
+        assert pinned.snapshot.run.native_files == run.native_files
+        assert pinned.reader.read(native_parts) == raw
+    finally:
+        pinned.close()
+    request = claim(
+        "rmro_cpu_updates",
+        "cpu",
+        proposed_claim="The source recorded applied updates greater than zero.",
+    )
+    output = tmp_path / "cards"
+    host = FixtureHost(path)
+    result = api().write_rmro_cards(
+        path, output, claims=(request,), authenticate=host, enabled=True
+    )
+    assert result[0].status == "missing_evidence"
+    assert result[0].reason == "incomplete_execution"
+    assert set(host.reviewed) == set(host.files) and native_parts in host.reviewed
+    assert not output.exists()
+    pinned = store.ReadRun(path)
+    try:
+        context = api()._Source(pinned, (request,))
+        assert native_parts not in context.documents
+        assert all(parts[0] == "private" for parts, _ in context.locations.values())
+        assert context.locations[context.root][0][:2] == ("private", "epoch-000001")
+        assert context.protocol_parts[:2] == ("private", "epoch-000000")
+        assert context.resolve(context.protocol_pointer) == run.plan.protocol.to_dict()
+        assert context.resolve(context.pointer(context.root)) == pinned.members[context.root]
+        binding = context.binding(request, context.root)
+        protocol_bytes = path.joinpath(*context.protocol_parts).read_bytes()
+        assert binding.protocol_sha256 == store.sha(protocol_bytes)
+        assert binding.artifact_sha256 == store.sha(
+            path.joinpath(*context.locations[context.root][0]).read_bytes()
+        )
+        assert context.aliases[native_parts] in context.by_alias
+    finally:
+        pinned.close()
 
 
 def test_partial_source_and_mixed_unavailable_claims_withhold_whole_request(tmp_path: Path) -> None:
