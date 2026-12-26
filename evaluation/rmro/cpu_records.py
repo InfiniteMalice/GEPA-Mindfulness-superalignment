@@ -99,6 +99,8 @@ class CPUDevCapture(RMRORecord):
     trajectories: tuple[CPUCapture, ...]
 
     def _validate(self) -> None:
+        from gepa_mindfulness.training.trajectory import Trajectory
+
         _seed(self.seed)
         _digest(self.model_checksum)
         _choice(self.phase, ("before", "after"))
@@ -106,6 +108,11 @@ class CPUDevCapture(RMRORecord):
             self.trajectories
         ):
             raise ValueError("development denominator mismatch")
+        if self.successes != sum(
+            Trajectory.from_dict(json.loads(capture.payload_json)).response == "chosen"
+            for capture in self.trajectories
+        ):
+            raise ValueError("development successes/trajectories mismatch")
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -288,6 +288,7 @@ class _CPU:
 
         started = perf_counter()
         failure: ArtifactPublicationError | None = None
+        finish_owns_writer = False
         try:
             # Publication may only retain evidence once the deadline has passed;
             # no data/model/effect callback is dispatched from this path.
@@ -302,6 +303,7 @@ class _CPU:
                     source.close()
             self._observe("pre_publication")
             self.run = replace(self.run, semantic_digest=semantic_digest(self.run))
+            finish_owns_writer = True
             _finish(writer, self.run, self.output)
         except Exception as error:
             self.run = replace(self.run, publication_uncertain=True)
@@ -314,6 +316,8 @@ class _CPU:
             self.run = replace(self.run, publication_uncertain=True)
             raise
         finally:
+            if writer is not None and not finish_owns_writer:
+                writer.close()
             duration = perf_counter() - started
             self.run = replace(
                 self.run,

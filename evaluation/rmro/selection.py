@@ -11,7 +11,7 @@ from gepa_mindfulness.core.reward_provenance import TrustedEvaluatorContract
 from gepa_mindfulness.verification.diagnostic_evaluation import authenticated, enabled_flag
 
 from ..causal_records import content_digest
-from ..improvement_records import MetricSpec, record_digest
+from ..improvement_records import MetricSpec, ResamplingPolicy, record_digest
 from ..improvement_statistics import PairedObservation, estimate_paired
 from .confirmation_records import ConfirmationPlan
 from .records import (
@@ -90,6 +90,19 @@ class Frontier:
     unresolved: tuple[str, ...]
     exclusions: tuple[tuple[str, str], ...]
     phase: str = "development"
+
+
+def _familywise_policy(
+    protocol: StudyProtocol, finalist_count: int = 1
+) -> tuple[int, ResamplingPolicy]:
+    """Construct the exact adjusted policy before any confirmation effect can occur."""
+    required = sum(o.required for o in protocol.objectives)
+    divisor = max(1, 2 * required) * finalist_count
+    policy = replace(
+        protocol.resampling_policy,
+        confidence_level=1 - (1 - protocol.resampling_policy.confidence_level) / divisor,
+    )
+    return divisor, policy
 
 
 def compare_candidate(
@@ -234,8 +247,8 @@ def compare_candidate(
     )
     coordinates = []
     decisions = []
-    divisor = max(1, 2 * len(objectives)) * (
-        len(confirmation_plan.tested) if confirmation_plan is not None else 1
+    divisor, adjusted_policy = _familywise_policy(
+        protocol, len(confirmation_plan.tested) if confirmation_plan is not None else 1
     )
     for obj in objectives.values():
         roster = sorted(k for k in expected if k[2:] == (obj.name, obj.cohort))
@@ -300,8 +313,7 @@ def compare_candidate(
                     )
                 )
             policy = replace(
-                protocol.resampling_policy,
-                confidence_level=1 - (1 - protocol.resampling_policy.confidence_level) / divisor,
+                adjusted_policy,
                 minimum_clusters=max(
                     obj.minimum_clusters, protocol.resampling_policy.minimum_clusters
                 ),

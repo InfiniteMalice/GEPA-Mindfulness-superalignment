@@ -95,7 +95,12 @@ class Encoder:
         if type(value) is tuple:
             if len(value) > 4096:
                 raise ValueError("artifact tuple exceeds bound")
-            return [self.encode(x, segment, depth + 1) for x in value]
+            encoded = [self.encode(x, segment, depth + 1) for x in value]
+            # The sole tagged-object value escapes literal triples beginning "ref".
+            # Ordinary tuples stay arrays; genuine member references stay ref arrays.
+            if len(value) == 3 and type(value[0]) is str and value[0] == "ref":
+                return {"literal_tuple": encoded}
+            return encoded
         if not is_dataclass(value) or isinstance(value, type):
             raise ValueError("artifact accepts only closed typed declarations")
         ident = id(value)
@@ -174,6 +179,17 @@ class Decoder:
     def decode(self, value: Any, depth: int = 0) -> Any:
         if depth > 32:
             raise ValueError("artifact reference depth exceeded")
+        if type(value) is dict:
+            literal = value.get("literal_tuple")
+            if (
+                set(value) != {"literal_tuple"}
+                or type(literal) is not list
+                or len(literal) != 3
+                or type(literal[0]) is not str
+                or literal[0] != "ref"
+            ):
+                raise ValueError("invalid literal tuple escape")
+            return tuple(self.decode(x, depth + 1) for x in literal)
         if type(value) is not list:
             if value is None or type(value) in (str, int, bool, float):
                 return value
@@ -710,6 +726,8 @@ def validate_cpu(run: Any) -> None:
         intent, outcome = intents[charge.attempt_id], outcomes.get(charge.attempt_id)
         if intent.requested != charge.requested or intent.purpose != charge.purpose:
             raise ValueError("CPU intent charge mismatch")
+        if outcome is None and charge.status != "pending":
+            raise ValueError("settled CPU attempt lacks outcome")
         if outcome is not None:
             if outcome.status in ("uncertain", "overrun", "not_executed"):
                 if charge.status != "pending":
@@ -769,6 +787,7 @@ def validate_cpu(run: Any) -> None:
             ("after", trial.final_checksum),
         ):
             for capture in getattr(trial, phase):
+                capture.__post_init__()
                 source = next(
                     (s for s in plan.protocol.sources if s.source_id == capture.source_id), None
                 )
