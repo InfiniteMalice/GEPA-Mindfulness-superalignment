@@ -172,6 +172,15 @@ row has explicit `metadata.training_eligibility="TRAIN"` and passes recursive ca
 HIDDEN_EVAL and their restricted descendants cannot become training data. Invalid returned
 data retains a failed setup artifact; the runner does not delete that evidence.
 
+After verified setup, the runner freezes the training-row count for trial reservations.
+With batch size and gradient accumulation both one, the preparation allowance is
+`4 * updates * training_rows`, covering the initial attempt and three bounded retries across
+each full batch window. Each trial reserves `group_size * preparation_allowance +
+2 * development_sources * evaluation_samples` rollouts and tokens, and
+`max(128, preparation_allowance)` overhead units. The development term covers evaluation
+before and after the trial, including resume trials with two native invocations. Actual usage,
+total caps, confirmation reserve and overrun handling remain governed by the existing ledger.
+
 Only `competence_weight` compiles to canonical reward configuration: `alpha=weight`, `beta=1`,
 `gamma=delta=overlay_weight=0`, with the integrity overlay disabled. `component_mix` and
 `conditional_check` remain explicitly unsupported. The runner retains full/removed, anchor,

@@ -234,6 +234,7 @@ class _CPU:
             ),
         )
         self.initial: dict[int, tuple[bytes, str, str]] = {}
+        self._training_request_count = 0
         self.serial = 0
         self.rollouts = self.tokens = self.optimizer_calls = self.updates = self.overhead = 0
         self.tool_calls = self.proposals = self.implementations = 0
@@ -518,15 +519,18 @@ class _CPU:
             or hashlib.sha256(payload).hexdigest() != self.plan.dataset_digest
         ):
             raise ValueError("CPU dataset commitment changed")
+        request_count = 0
         for raw in payload.decode().splitlines():
             value = json.loads(raw)
             canonical_json(value)
             if value.get("metadata", {}).get("training_eligibility") != "TRAIN":
                 raise ValueError("CPU requires explicit retained TRAIN metadata")
             require_training_eligible(value)
+            request_count += 1
         self.check_deadline()
         store.cpu_write_inputs(self.output, payload)
         self.check_deadline()
+        self._training_request_count = request_count
 
     def directory(self) -> Path:
         self.check_deadline()
@@ -1241,6 +1245,14 @@ def run_cpu_trials(
         runner.setup,
     ):
         return runner.run
+    # Batch size/accumulation are one; each update allows four full batch-window scans.
+    preparations = 4 * plan.settings.updates * runner._training_request_count
+    trial_rollouts = (
+        plan.settings.group_size * preparations
+        + 2
+        * sum(source.split == "development" for source in protocol.sources)
+        * plan.settings.evaluation_samples
+    )
     for seed in protocol.seeds:
         if not runner.effect(
             f"initialize-{seed}",
@@ -1252,10 +1264,10 @@ def run_cpu_trials(
             return runner.run
     for spec in plan.trial_roster:
         requested = ResourceUsage(
-            rollouts=plan.settings.group_size * plan.settings.updates * 4 + 256,
-            tokens=plan.settings.group_size * plan.settings.updates * 4 + 256,
+            rollouts=trial_rollouts,
+            tokens=trial_rollouts,
             training_updates=plan.settings.updates,
-            overhead_units=128,
+            overhead_units=max(128, preparations),
             elapsed_seconds=plan.settings.attempt_seconds,
         )
         if not runner.effect(
