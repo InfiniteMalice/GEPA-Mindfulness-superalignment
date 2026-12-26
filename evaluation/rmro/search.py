@@ -437,6 +437,9 @@ class _Runner:
         for strategy in self.strategies:
             if any(ref.content_digest not in groups for ref in strategy.history_source_refs):
                 raise ValueError("complete retained feedback ancestry required")
+        resume_budget(self.budget, state.protocol, enabled=True)
+        if record_digest(self._state()) != record_digest(state):
+            raise ValueError("retained continuation state custody changed")
 
     def _authenticate(self, packet: dict) -> bool:
         # The only allowlist entries are complete packets formed from current measured
