@@ -251,8 +251,13 @@ terminal state does not replay its effects or settle it again. Stop reasons are 
 at 24 decisions, checks real wall time between members and at settlement, and separately checks
 whole-run wall time. The finite owner does not interrupt an individual Python call mid-decision.
 
-Continuation requires the identical latest state object and its current `SearchCustody`. The
-host checks raw protocol/checkpoint/source bindings, complete `validate_lineage` ancestry,
+Continuation requires the identical latest state object and its current `SearchCustody`.
+At continuation entry, including zero dispatch, the host validates its live budget through the
+canonical owner and requires the complete canonical digest of its freshly derived `SearchState`
+to match the authenticated state's digest. This binds accounting and represented continuation fields.
+A mismatch raises before advance or publication without repairing the ledger or replacing the
+authenticated state. Host attributes absent from `SearchState` remain outside this comparison.
+The host checks raw protocol/checkpoint/source bindings, complete `validate_lineage` ancestry,
 feedback history, work/usage records, exact retained finite/metric captures, frozen replay requests,
 replay captures and abstraction captures. The host also binds all three ordered cache maps:
 `scenario_pool`, `selection_pool` and `executions`, including each complete key-to-record relationship.
