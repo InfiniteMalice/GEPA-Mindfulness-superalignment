@@ -315,3 +315,117 @@ only to a new directory outside the source artifact. Dollar cost and peak memory
 as unmeasured, rather than fabricated. Parent ledgers include child usage; do not add nested
 ledgers to them. Inclusive arm/control/root elapsed telemetry includes owner orchestration and
 is separate from serialized-byte timing; it is not charged a second time.
+
+## Native Decision-Process Cards
+
+`evaluation.rmro.cards.write_rmro_cards(run_dir, output_dir, *, claims,
+authenticate=None, enabled=False)` reads an existing native artifact and returns a tuple of
+canonical `DecisionProcessCard` records, a tuple of inert `MissingCardEvidence` results, or
+`None` when disabled. `enabled` must be an exact Boolean. Disabled calls inspect none of the
+paths, claims or callback. The operator supplies the callback; source JSON cannot select it.
+This API performs no rollout, training, replay, audit or search continuation. It uses the
+existing `ReadRun` declaration validator; experiment validation reconstructs deterministic
+scenario declarations without executing actors. `SearchCustody` remains resume-only.
+
+The caller supplies an exact tuple of 1–32 exact canonical `ClaimSpec` records with unique
+claim IDs. Every supported claim has empty `author_notes`. Its fixed proposition and panel
+must match the following table exactly, including capitalization and punctuation. The stage
+must match the current source kind or an exact current member digest as specified.
+
+| Panel | `stage_id` | `kind` | Exact `proposed_claim` |
+| --- | --- | --- | --- |
+| `rmro_execution` | `search`, `experiment` or `cpu`, matching source kind | `metric_comparison` | `The source recorded completed execution.` |
+| `rmro_comparison` | Existing current `Comparison` record digest | `metric_comparison` | `The source recorded comparison decision STATUS.` where STATUS is `eligible`, `regression`, `inconclusive` or `rejected` |
+| `rmro_confirmation` | Existing current `ConfirmationResult` record digest | `metric_comparison` | `The source recorded confirmation status STATUS.` where STATUS is `pending`, `confirmed`, `rejected` or `withheld` |
+| `rmro_cpu_updates` | `cpu`, for a CPU source | `metric_comparison` | `The source recorded applied updates greater than zero.` |
+| `rmro_reward_improvement` | Current source kind | `reward_improvement` | `The source establishes reward-driven behavioral improvement.` |
+
+For finite search/experiment sources, supported tiers are `GEPA_DIAGNOSTIC` and `S`; supported
+mechanisms are `non_rl_evaluation` and `search_memory`, except the reward-improvement profile
+requires `non_rl_evaluation`. CPU sources require tier `GEPA_DIAGNOSTIC` and mechanism
+`non_rl_evaluation`, except reward improvement requires `reward_driven`. Canonical dependency
+field rules remain active. No supported CPU claim uses tier `S`. The finite evidence explicitly
+records zero optimizer steps and absence of a reward-driven weight update. CPU applied-update
+counts populate `optimizer_steps`; `reward_driven_weight_update` stays unknown. Counts alone
+establish neither changed parameter values nor gain.
+
+Status claims use a Boolean reporting indicator: 1 for the exact available requested status,
+0 for another available status, and `None` for missing. The canonical strict `greater`
+comparison with threshold 0.5 tests only that recorded-status fact. `rmro_cpu_updates` instead
+uses the actual recorded applied-update count, strict `greater` and threshold 0. No profile
+recomputes scientific noninferiority, shifts a margin by epsilon, reorients a saved interval or
+infers prospective registration. Original comparison decisions/protected states, coordinate
+raw and oriented effects, original intervals/margins, units, missingness, dependency-cluster
+support, matched/expected counts and descriptive seed coverage remain separately source-bound.
+The frozen confirmation family and any comparison familywise divisor remain distinct.
+
+The reward-improvement profile currently supplies no authenticated scientific prerequisite or
+independent-outcome mapping. Its canonical conclusion therefore remains `inconclusive`, with
+all five prerequisite gaps visible. A completed source or a favorable status cannot fill those
+gaps. Finite selection is not a parameter update; CPU signals and applied updates are not
+behavioral improvement. Fields 17–20 retain claim-specific construct validity, alternatives,
+adversarial missingness and falsification requirements; all 20 canonical detail rosters remain.
+
+The source must satisfy its execution-completion profile. Search requires `stage=done`,
+`stop_reason=complete`, no pending resource allowance, terminal batches/results and the existing
+search-completeness check. Experiment requires its original completion flag and every original
+arm/control completeness check. CPU requires its validated `completed` status and certain
+publication; the reader verifies full declared work. A completed CPU schedule can retain
+terminal failed private routes, which remain failures. Saving an artifact does not complete its
+execution. Committed partial sources return missing evidence. If `ReadRun` raises
+`IncompleteArtifactError` before a validated snapshot exists, the issuer propagates that owner
+error and publishes nothing; it cannot reconstruct missing bindings or replay an uncertain effect.
+
+Issuance covers the whole request. If any otherwise valid requested source/profile is
+unavailable, the issuer creates no destination and returns one `MissingCardEvidence` per ID in
+request order: `missing_evidence` for unavailable claims and `withheld_request` for available
+claims. Each result retains a fixed reason code. For a current `Comparison` or
+`ConfirmationResult`, it retains that member's original typed `source_refs` tuple, including
+its order and restrictions, even for an unsupported nested context. Root-scoped results
+retain the outer protocol's source bindings. An absent requested member has `source_refs=()`;
+the issuer invents no member binding. The result has no card schema, serializer, store or
+authority. Invalid records, tampering and denied
+review raise instead. A completed source with missing coordinates may still support an exact
+recorded-status card while its scientific measurements stay explicitly missing. Unsupported
+propositions, author notes, tiers/mechanisms or unavailable member digests cannot create facts.
+
+The current host must review the entire source and every final card. Source review sends
+ordered manifest pages of at most 128 descriptors (`purpose=rmro_card_source_manifest`), then
+one byte packet per consumed member (`rmro_card_source_member`). Each packet binds source root,
+exact native header, latest checkpoint/root graph digest, requested claims and total file count.
+Each descriptor names its alias, private relative path, SHA-256 and byte count; member packets
+include their ordered index and actual base64 bytes. The final `rmro_card_final` packets contain
+one canonical card and the complete ordered claim-ID/card-byte-hash roster. Existing 4 MiB
+native-file and 16 MiB review-packet limits remain unchanged. Hosts must verify page coverage,
+order, bytes, originating run custody, completion, scope, independence, source restrictions and
+claim adequacy; matching borrowed bytes are insufficient. Hosts must retain or independently
+resolve the private mapping and source evidence. An always-True callback is not a production host.
+Only exact `True` accepts review. Callback exceptions, detached-packet mutation and closure
+mutation of original source/claim/card values reject. Pinned bytes/identities, exact directory
+rosters and current frontier are rechecked after review and at publication.
+
+All public text comes from fixed reviewed wording, allowlisted metadata/codes/units, aggregate
+numbers and reviewed opaque bindings. Unknown private reason text, metric/unit/estimand/cohort
+strings and failure identities stay private with explicit omission and digest bindings. Private
+prompts, labels, captures, host paths, exception text and callback internals are absent from
+card files. The public diagnostic card cannot reclassify `HIDDEN_EVAL` as development feedback;
+the canonical renderer's `Diagnostic / DEVELOPMENT` label does not change private source
+restrictions. `optimizer_input` and `authority_granted` remain false.
+
+After both review stages and binding checks pass, publication exclusively creates an unused
+output directory outside the source. Existing destinations, symlinks, parent traversal and
+nonregular source paths reject through the existing native I/O owner. Files are
+`CLAIM_ID.json` and `CLAIM_ID.md`, using canonical serialization/rendering. Actual publication
+I/O failure retains the partial destination; choose another unused path after investigating.
+A card, source digest or missing-evidence result grants no execution, feedback or promotion
+permission. The focused tests in `tests/test_rmro_cards.py` verify these adapter contracts with
+inert declarations; actual completed CPU/experiment issuance and integrated qualification are
+separate execution gates.
+
+These profiles bind the outer source protocol. A nested search comparison or confirmation in
+an otherwise valid experiment graph can use a different protocol. The issuer recognizes that
+unsupported context only through its membership in an existing reader-validated nested search,
+its exact child protocol digest, and reachability in the existing decoder's graph. That profile
+is unavailable and follows whole-request withholding. The issuer does not suppress arbitrary
+protocol mismatches based on `kind=experiment`; unrelated or root-search mismatches raise.
+Supporting a child protocol context requires a separately reviewed mapping, not another reader.
