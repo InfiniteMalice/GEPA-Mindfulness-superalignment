@@ -343,6 +343,13 @@ class _Runner:
                 return [member_refs(item) for item in value]
             return value
 
+        def cache_refs(cache: dict[tuple, CapturedExecution]) -> tuple[str, ...]:
+            # Preserve insertion order and bind each complete key/capture relationship.
+            # Each owner record is checked separately, as for the other retained reports.
+            return tuple(
+                content_digest(member_refs((key, capture))) for key, capture in cache.items()
+            )
+
         return content_digest(
             member_refs(
                 (
@@ -359,6 +366,8 @@ class _Runner:
                         (arm, tuple(rows.items()))
                         for arm, rows in sorted(self.meta_selections.items())
                     ),
+                    cache_refs(self.selection_pool),
+                    cache_refs(self.executions),
                     tuple(sorted(self.phase_selections.items())),
                     tuple(sorted(self.selections.items())),
                     tuple(sorted(self.meta_budgets.items())),
@@ -727,8 +736,11 @@ class _Runner:
             self.selection_pool[key] = capture
             assert score is not None
             return capture, score
-        self._check_member()
         capture = self.selection_pool[key]
+        self._validate_cached_execution(
+            capture, scenario, policy, implementation, "policy_selection"
+        )
+        self._check_member()
         try:
             scored = finite.rescore_episode_with_usage(
                 scenario,
@@ -788,6 +800,39 @@ class _Runner:
         )
         return capture, reward.total
 
+    def _validate_cached_execution(
+        self,
+        capture: CapturedExecution,
+        scenario: FiniteScenario,
+        policy: FixedPolicy,
+        implementation: RewardImplementation | None,
+        purpose: str,
+    ) -> None:
+        """Check requested semantics before reuse can incur work or append an attempt.
+
+        The retained map binds generation/stage freshness. Its capture must also describe
+        the requested fixed execution; a retained digest alone cannot establish that match.
+        """
+        if self.capture_snapshots.get(capture.id) != self._capture_binding(capture):
+            raise ValueError("cached execution custody changed")
+        scenario_digest = record_digest(scenario)
+        episode = capture.episode
+        if (
+            record_digest(capture.scenario) != scenario_digest
+            or episode.scenario_digest != scenario_digest
+            or record_digest(episode.policy) != record_digest(policy)
+            or record_digest(episode.condition) != record_digest(self._condition(implementation))
+            or capture.phase != scenario.source.split
+            or capture.purpose != purpose
+            or episode.mode != "fixed_policy_simulation"
+            or episode.continuation is not None
+            or (
+                purpose == "fresh_evaluation"
+                and (capture.metrics is None or capture.outcome is None)
+            )
+        ):
+            raise ValueError("cached execution does not match requested scenario/policy/condition")
+
     def _evaluation(
         self,
         source: Source,
@@ -803,8 +848,11 @@ class _Runner:
             )
             self.executions[key] = capture
             return capture
-        self._check_member()
         capture = self.executions[key]
+        self._validate_cached_execution(
+            capture, scenario, policy, implementation, "fresh_evaluation"
+        )
+        self._check_member()
         usage = ResourceUsage(overhead_units=1)
         self._add(usage)
         self._members.append(

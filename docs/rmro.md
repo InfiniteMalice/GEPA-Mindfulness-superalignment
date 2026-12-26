@@ -195,6 +195,11 @@ failed epoch.
 
 Native files live in fresh `native/invocation-NNNN` directories. The canonical backend/engine
 writes checkpoints; the artifact owner commits bounded named file size/hash inventories.
+The artifact's entire `native/` directory admits at most 4096 descendants in total: regular
+files and directories, including empty directories, share this ceiling across all invocations.
+The `native/` root itself is excluded.
+The traversal rejects the first excess entry before stat, file read, or descent. Existing
+depth, per-directory, file-size, identity and no-follow checks also apply.
 Every later inventory can add paths but cannot remove or change an earlier committed path.
 Readers check this relation across every CPU snapshot and check final retained bytes. A mismatch
 does not adopt the changed bytes as a new baseline. Internal same-arm resume consumes a retained

@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("torch")
 import torch
 
+from evaluation.rmro import artifact_io as io
 from evaluation.rmro import artifact_store as store
 from evaluation.rmro import artifacts, cpu, finite
 from evaluation.rmro.cpu_records import CPUTrial
@@ -59,6 +60,16 @@ def ready_native_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> cpu.
     return runner
 
 
+def add_native_entry_overflow(output: Path) -> None:
+    # Together with the retained invocation/file, these reach exactly 128 entries.
+    for index in range(2):
+        parent = output / "native" / f"zz-bound-{index}"
+        parent.mkdir()
+        for leaf in range(62):
+            (parent / f"leaf-{leaf:02d}").mkdir()
+    (output / "native/zz-bound-1/zz-excess/child").mkdir(parents=True)
+
+
 def alter_native(runner: cpu._CPU, change: str) -> None:
     retained = runner.output / "native" / "invocation-0001" / "z-retained.bin"
     if change == "remove":
@@ -69,17 +80,21 @@ def alter_native(runner: cpu._CPU, change: str) -> None:
         directory.mkdir()
         (directory / "observation.bin").write_bytes(b"nested")
         retained.with_name("a-new.bin").write_bytes(b"new")
+    elif change == "entry_overflow":
+        add_native_entry_overflow(runner.output)
     else:
         retained.write_bytes(b"change")
 
 
-@pytest.mark.parametrize("change", ("mutate", "remove", "grow", "overrun_mutate"))
+@pytest.mark.parametrize("change", ("mutate", "remove", "grow", "overrun_mutate", "entry_overflow"))
 def test_cpu_effect_preserves_native_commitments_and_incurred_evidence(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     no_native_effects: None,
     change: str,
 ) -> None:
+    if change == "entry_overflow":
+        monkeypatch.setattr(io, "MAX_FILES", 128)
     runner = ready_native_runner(tmp_path, monkeypatch)
     original = runner.run.native_files
     observed: list[str] = []
@@ -122,7 +137,12 @@ def test_cpu_effect_preserves_native_commitments_and_incurred_evidence(
         with pytest.raises(artifacts.ArtifactPublicationError) as failed:
             runner.effect("inert", "initialization", 11, request, observation)
         returned = failed.value.returned_run
-        assert "native immutable commitment" in str(failed.value.__cause__)
+        cause = (
+            "native cumulative entry bound"
+            if change == "entry_overflow"
+            else "native immutable commitment"
+        )
+        assert cause in str(failed.value.__cause__)
         assert returned.status == "stopped" and returned.publication_uncertain
         assert returned.stop_reason == "native_inventory_mismatch"
         assert returned.native_files == original
@@ -144,6 +164,32 @@ def test_cpu_effect_preserves_native_commitments_and_incurred_evidence(
             runner.effect("must-not-replay", "initialization", 11, request, observation)
     assert observed == ["once"]
     assert _open_artifact_descriptors(runner.output) == {}
+
+
+@pytest.mark.parametrize("action", ("validate", "report"))
+def test_cpu_public_readers_reject_native_entry_overflow_without_effects(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    no_native_effects: None,
+    action: str,
+) -> None:
+    monkeypatch.setattr(io, "MAX_FILES", 128)
+    runner = ready_native_runner(tmp_path, monkeypatch)
+    add_native_entry_overflow(runner.output)
+    before = {
+        path.relative_to(runner.output): path.read_bytes()
+        for path in runner.output.rglob("*")
+        if path.is_file()
+    }
+    report = tmp_path / "report"
+    with pytest.raises(ValueError, match="native cumulative entry bound"):
+        if action == "validate":
+            artifacts.validate_run(runner.output, enabled=True)
+        else:
+            artifacts.generate_report(runner.output, output_dir=report, enabled=True)
+    assert not report.exists()
+    assert _open_artifact_descriptors(runner.output) == {}
+    assert all((runner.output / name).read_bytes() == content for name, content in before.items())
 
 
 @pytest.mark.parametrize("change", ("mutate", "remove", "grow"))

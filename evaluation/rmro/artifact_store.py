@@ -573,13 +573,19 @@ def require_cpu_native_extension(
 def _native_inventory(reader: io.Reader) -> tuple[NativeFile, ...]:
 
     result = []
+    entries = 0
 
     def visit(parts: tuple[str, ...]) -> None:
+        nonlocal entries
         if len(parts) > 10:
             raise ValueError("native directory depth exceeded")
         descriptor = reader.directory(parts)
         try:
             for name in reader.names(parts):
+                # Empty directories consume traversal work without producing file records.
+                entries += 1
+                if entries > io.MAX_FILES:
+                    raise ValueError("native cumulative entry bound exceeded")
                 io.safe_name(name)
                 metadata = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
                 if stat.S_ISDIR(metadata.st_mode):

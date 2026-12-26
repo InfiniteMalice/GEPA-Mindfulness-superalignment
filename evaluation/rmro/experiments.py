@@ -601,7 +601,9 @@ def run_arm(
             if search_run is not None and len(search_run.generations) >= 2
             else None
         )
-        if search_attempt.status == "not_dispatched":
+        if search_attempt.status == "not_dispatched" or (
+            search_run is not None and search_run.state.stop_reason == "budget_exhausted"
+        ):
             refusals = (search_attempt,)
         choices = (
             []
