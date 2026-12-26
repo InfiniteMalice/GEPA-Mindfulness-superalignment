@@ -19,6 +19,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import authenticated, e
 
 from ..causal_records import content_digest
 from .budget import BudgetState, _sum, new_budget, reserve
+from .profiles import is_smoke_protocol
 from .records import (
     OPERATORS,
     RESOURCE_COUNTS,
@@ -206,9 +207,12 @@ def _strategy(strategy: SearchStrategy, protocol: StudyProtocol) -> None:
 
 
 def initial_strategy(protocol: StudyProtocol) -> SearchStrategy:
-    """Declare equal allocation and two distinct realizations per hypothesis."""
+    """Declare equal allocation: substantive has two realizations, exact smoke has one."""
     _protocol(protocol)
-    allocations = tuple(OperatorAllocation(operator=op, count=2, retries=2) for op in OPERATORS)
+    retries = 1 if is_smoke_protocol(protocol) else 2
+    allocations = tuple(
+        OperatorAllocation(operator=op, count=2, retries=retries) for op in OPERATORS
+    )
     digest = record_digest(protocol)
     strategy = SearchStrategy(
         id=_semantic_id(digest, 0, allocations, (), None),
@@ -217,7 +221,7 @@ def initial_strategy(protocol: StudyProtocol) -> SearchStrategy:
         generation=0,
         allocations=allocations,
         history_source_refs=(),
-        justification="Predeclared equal count 2 and retries 2 for each operator.",
+        justification=f"Predeclared equal count 2 and retries {retries} for each operator.",
     )
     # Reject a protocol that cannot construct even the first development batch.
     _reserve_generation(protocol, _generation_usage(allocations))
@@ -502,6 +506,13 @@ def _semantic_evidence(row: DevelopmentEvidence, strategy_id: str) -> str:
     data["strategy_digest"] = strategy_id
     data["usage"] = {name: getattr(row.usage, name) for name in RESOURCE_COUNTS}
     if data["comparison"] is not None:
+        if (
+            data["comparison"]["confirmation_plan_digest"] is None
+            and data["comparison"]["familywise_divisor"] is None
+        ):
+            # Schema-only confirmation defaults cannot steer development proposal IDs.
+            del data["comparison"]["confirmation_plan_digest"]
+            del data["comparison"]["familywise_divisor"]
         del data["comparison"]["id"]
         data["comparison"]["failure_count"] = len(data["comparison"].pop("failure_ids"))
     return content_digest(data)

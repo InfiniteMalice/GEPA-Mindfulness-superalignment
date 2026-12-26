@@ -718,6 +718,8 @@ class Comparison(RMRORecord):
     failure_ids: tuple[str, ...] = ()
     phase: str = "development"
     source_restriction: str = "DEVELOPMENT"
+    confirmation_plan_digest: str | None = None
+    familywise_divisor: int | None = None
 
     @property
     def source_digests(self) -> tuple[str, ...]:
@@ -725,7 +727,17 @@ class Comparison(RMRORecord):
 
     def _validate(self) -> None:
         _validate_derivation(self.source_refs, self.source_restriction)
-        _choice(self.phase, ("development", "meta_development"))
+        _choice(self.phase, ("development", "meta_development", "confirmation"))
+        if self.phase == "confirmation":
+            if (
+                self.source_restriction != "HIDDEN_EVAL"
+                or self.confirmation_plan_digest is None
+                or self.familywise_divisor is None
+                or self.familywise_divisor < 2
+            ):
+                raise ValueError("confirmation comparison requires its frozen family")
+        elif self.confirmation_plan_digest is not None or self.familywise_divisor is not None:
+            raise ValueError("development comparison cannot claim confirmation bindings")
         _choice(self.protected_status, ("passed", "failed", "unknown"))
         _choice(self.decision, ("eligible", "regression", "inconclusive", "rejected"))
         _unique(

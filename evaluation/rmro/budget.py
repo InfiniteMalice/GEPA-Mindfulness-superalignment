@@ -26,6 +26,10 @@ DEPTH_LIMIT = 32
 CAPPED = (*RESOURCE_COUNTS, "elapsed_seconds")
 
 
+class BudgetExhaustedError(ValueError):
+    """A validated allowance would exceed a global or development resource cap."""
+
+
 def _enabled(enabled: bool) -> bool:
     if type(enabled) is not bool:
         raise ValueError("enabled must be an exact boolean")
@@ -139,19 +143,19 @@ class BudgetState(RMRORecord):
             if a.purpose == "development"
         )
         if _elapsed(used) > Fraction(self.caps.elapsed_seconds):
-            raise ValueError("elapsed_seconds cap exhausted")
+            raise BudgetExhaustedError("elapsed_seconds cap exhausted")
         if _elapsed(dev) > (
             Fraction(self.caps.elapsed_seconds)
             - Fraction(self.caps.confirmation_reserve.elapsed_seconds)
         ):
-            raise ValueError("elapsed_seconds development cap exhausted")
+            raise BudgetExhaustedError("elapsed_seconds development cap exhausted")
         for name in RESOURCE_COUNTS:
             if sum(getattr(u, name) for u in used) > getattr(self.caps, name):
-                raise ValueError(f"{name} cap exhausted")
+                raise BudgetExhaustedError(f"{name} cap exhausted")
             if sum(getattr(u, name) for u in dev) > (
                 getattr(self.caps, name) - getattr(self.caps.confirmation_reserve, name)
             ):
-                raise ValueError(f"{name} development cap exhausted")
+                raise BudgetExhaustedError(f"{name} development cap exhausted")
 
 
 def _state(state: BudgetState) -> None:

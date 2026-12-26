@@ -1,0 +1,317 @@
+# RMRO artifacts, CPU trials and continuation
+
+RMRO is opt-in research infrastructure. Its finite paths exercise authored fixed policies and
+counterfactual simulations. The separate CPU path trains through the canonical portable engine
+under a current operator-owned host. Neither path establishes scientific improvement.
+Imports, empty CLI invocation and commands without the literal `--enabled` flag dispatch no
+work, parse no budget or path, and create no output. The Python APIs require an exact boolean
+`enabled`; false returns `None` before inspecting the other arguments.
+
+Run commands from the repository with its dependencies installed. Every output directory must
+be unused, with an existing real parent. All ancestors and leaves must be free of symlinks.
+Choose a new name if an example directory already exists. Outputs contain restricted evidence;
+regular files use mode `0600` and directories `0700`.
+
+## Named smoke rosters
+
+These commands execute the separately named `smoke-v1` reward and trajectory A–E rosters. Each
+retains all five arms, common controls, fresh 34-opportunity attribution panels and all 31 required
+objectives. The search profile has 15 declared sources and one seed, six initial implementations
+and one clean selection variant. Its support is insufficient for a complete inferential study:
+missing, inconclusive and withheld decisions remain in the output. Execution completion does
+not establish eligible improvement, generalization or learning.
+
+```bash
+python -m evaluation.rmro offline --enabled --axis reward --profile smoke-v1 --seed 7 --output /tmp/rmro-task3c-reward-20261225
+python -m evaluation.rmro offline --enabled --axis trajectory --profile smoke-v1 --seed 7 --output /tmp/rmro-task3c-trajectory-20261225
+python -m evaluation.rmro validate --enabled /tmp/rmro-task3c-reward-20261225
+python -m evaluation.rmro report --enabled /tmp/rmro-task3c-reward-20261225 --output /tmp/rmro-task3c-reward-report-20261225
+python -m evaluation.rmro validate --enabled /tmp/rmro-task3c-trajectory-20261225
+python -m evaluation.rmro report --enabled /tmp/rmro-task3c-trajectory-20261225 --output /tmp/rmro-task3c-trajectory-report-20261225
+```
+
+The seed 7 examples were executed once at checkpoint `2be96c40`, including the complete private
+graphs. Later refusal guards and pure reader checks were qualified against those same retained
+results and unchanged files; the full owners were not rerun for those corrections.
+
+| Axis | Owner inclusive time | CLI including serialization/readback | Private output | Files | Distinct typed members |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reward | 616.79s | 810.39s | 56,302,571 bytes | 30 | 2,261 |
+| Trajectory | 442.98s | 587.48s | 49,324,301 bytes | 26 | 1,773 |
+
+The measured CLI pair took 23m18s. Direct writer time was 96.45s/66.85s; adapter finish including
+its read validation took 192.86s/143.81s. These timers overlap and must not be added together.
+The graphs retain 468/252 search captures, plus 170 arm and 52 direct control-panel captures per
+roster, replay/abstraction evidence, all ledgers, and both retained meta arms. The largest member
+was 209,257 bytes; the largest file was 4,187,784 bytes. Storage segments count each shared member
+where the member is first stored; logical graphs can reference members in another segment.
+
+Both examples completed execution. The evidence-backed decision remains to withhold an
+improvement claim: the authored fixed-policy smoke has inadequate inferential support. These
+measurements qualify these examples, not arbitrary workload capacity or a final-source runtime
+guarantee. No required evidence was trimmed to satisfy a ceiling.
+
+## Substantive search and configurable ceilings
+
+Without `--axis`, offline runs the existing finite search. Its unchanged default is
+`substantive-v1`, with 30 sources, two seeds and the original proposal and support rules. This
+separate command saves a substantive search after two ledger batches; remove the interruption
+limit only when ready to pay for the full supported schedule:
+
+```bash
+python -m evaluation.rmro offline --enabled --seed 7 --max-dispatches 2 --output /tmp/rmro-task3c-substantive-prefix-20261225
+```
+
+A–E experiment APIs currently support `smoke-v1` only. Supplying `--axis` without the explicit
+smoke profile fails before execution. A shell `cpu --enabled` request has no operator host and
+returns an explicit error. An operator can call
+`run_cpu_trials(protocol, implementations, host, output_dir=unused_path, enabled=True)` with a
+current operator-owned `CPUHost`, or call `main(argv, cpu_host=host)` with the host's frozen
+protocol and implementations. Candidate JSON and saved artifacts cannot supply or reconstruct
+the host.
+
+Budget flags reach the actual accounting owners. Each `--budget-<name>` accepts a total ceiling
+for `proposals`, `implementations`, `retries`, `branches`, `rollouts`, `training-updates`, `tokens`,
+`tool-calls`, `overhead-units` or `elapsed-seconds`. Counts must be exact positive integers at
+most 1000000; elapsed must be finite, positive and at most 86400 seconds. Each corresponding
+`--confirmation-reserve-<name>` accepts zero through that total. Reserve dollars and memory
+are unsupported; their returned telemetry remains unknown. Defaults stay unchanged.
+
+`--max-generations` and `--max-depth` accept integers 1..32. They cap the existing supported
+schedule of at most two development runs and depth 1; larger values do not add work. A generation
+cap 1 retains the first completed generation and stops incomplete before child/L3/meta work.
+Depth 0 remains invalid. Reducing confirmation reserve to zero or below the whole protected
+schedule withholds confirmation before exposure; development cannot borrow reserved capacity.
+Outer experiment ledgers zero only their own confirmation reserve. Each nested search retains
+its separate configured smoke protocol and protected reserve; each meta arm retains its existing
+separately capped zero-reserve ledger.
+
+Admission uses the original conservative request, without clipping it to the chosen cap. A
+valid but too-small cap stops the affected schedule before its next effects, preserves paid
+results, records every remaining required slot as `not_dispatched` with zero actual usage, and
+keeps all A–E declarations. Malformed or corrupted prior ledgers reject. Unknown owner effects
+retain the original pending allowance and are never automatically replayed. For example, this
+is an honest incomplete roster with no admitted rollouts:
+
+```bash
+python -m evaluation.rmro offline --enabled --axis trajectory --profile smoke-v1 --budget-rollouts 1 --confirmation-reserve-rollouts 0 --output /tmp/rmro-small-budget-example
+```
+
+Budget and seed flags on `validate`, `report` and `resume` assert existing bindings. They cannot
+rewrite caps, sources, objectives or exposure. Report and resume compare the initially validated
+seed and full budget against the snapshot each operation reads before output or continuation.
+Python callers can supply optional `expected_seed` and `expected_budget` keywords to
+`generate_report` and `resume_run` for the same operation-read check.
+`--max-dispatches` pauses between search ledger
+batches; `--max-members` can interrupt inside a reserved batch and leave it uncertain. These
+interruption flags are search-only and do not shrink the A–E execution roster.
+`--mode` and `--control` also apply only to search. An enabled command with `--axis` rejects
+nondefault values for either setting before creating output or dispatching a roster.
+
+## Operator-owned CPU trials
+
+The positive entry point is `evaluation.rmro.cpu.run_cpu_trials`. The operator supplies the
+exact `StudyProtocol`, immutable tuple of proposed `RewardImplementation` records, and a
+current `evaluation.rmro.cpu.CPUHost`. The host is a Python binding, not a saved capability:
+serialization of `CPUHost` rejects. The operator supplies these fields:
+
+| Field | Binding or behavior |
+| --- | --- |
+| `protocol_digest` | `record_digest(protocol)` for the exact declared protocol |
+| `implementation_digests` | Ordered tuple of `record_digest` values for the declared proposal |
+| `dataset_digest` | SHA256 of `dataset_factory` bytes and a train-source commitment |
+| `settings` | Frozen `CPUSettings`, with the bounds below |
+| `authenticate` | Current independent packet reviewer; only literal `True` admits |
+| `backend_factory` | Factory from canonical `RLRunConfig` to a compatible portable CPU backend |
+| `dataset_factory` | Operator-owned zero-argument callback returning committed JSONL bytes |
+| `protocol` | Frozen protocol for the keyword CLI binding; optional for the direct API |
+| `implementations` | Frozen proposal tuple for the keyword CLI binding; direct API default `()` |
+
+The protocol has exactly two declared seeds and two confirmation sources. Implementations match
+the existing strategy owner's initial proposal exactly. At least two supported implementations
+have distinct competence weights. `CPUSettings` permits `updates` 2..4, `group_size` 3..32 and
+`evaluation_samples` 1..16. Finite positive limits are `learning_rate` <=0.1, `max_grad_norm` <=10
+and `attempt_seconds` <=300. Defaults are 2, 32, 4, 0.02, 1.0 and 30 seconds respectively.
+The protocol's typed `ResourceBudget` supplies the actual total caps and confirmation reserve;
+settings do not override those caps.
+
+An operator who already owns these reviewed bindings can invoke either supported entry point:
+
+```python
+from evaluation.rmro.cpu import run_cpu_trials
+from evaluation.rmro.__main__ import main
+
+# protocol, implementations and host are current operator-owned bindings.
+run = run_cpu_trials(protocol, implementations, host, output_dir=unused_path, enabled=True)
+# Alternative invocation, with host.protocol and host.implementations also bound:
+exit_code = main(["cpu", "--enabled", "--output", str(other_unused_path)], cpu_host=host)
+```
+
+These are alternative runs, each requiring its own unused output directory. There is no shell
+host loader. CPU CLI seed and budget flags assert the host's frozen protocol; they cannot change
+the seed or caps. An absent host, denied review, stale digest or changed execution settings
+rejects before the next dependent effect. Initial review rejection creates no output and calls
+neither factory. Output admission requires a new directory and the nonsymlink parent rules above.
+
+The current reviewer receives these `purpose` values at the relevant boundaries:
+
+- `cpu_run`: complete protocol, implementations, settings, dataset digest and derived trial
+  roster, before output or factories.
+- `cpu_effect`: intent, conservative requested usage and protocol binding, before reservation
+  and committed intent.
+- `cpu_native_invocation`: trial ID, invocation ordinal, checkpoint reference, initialization
+  digest and canonical config, before engine construction.
+- `cpu_private_cell`: model checksum, source commitment, seed and elicitation condition,
+  before that private cell's backend and finite evaluator.
+
+The runner compares frozen execution values again after review; approval cannot silently change
+the values consumed. Dataset execution follows a separately admitted, reserved, committed setup
+intent. The returned payload is bytes of at most 1 MiB with the committed SHA256. Every JSONL
+row has explicit `metadata.training_eligibility="TRAIN"` and passes recursive canonical
+`require_training_eligible` checks before model construction. DEVELOPMENT, REGRESSION,
+HIDDEN_EVAL and their restricted descendants cannot become training data. Invalid returned
+data retains a failed setup artifact; the runner does not delete that evidence.
+
+After verified setup, the runner freezes the training-row count for trial reservations.
+With batch size and gradient accumulation both one, the preparation allowance is
+`4 * updates * training_rows`, covering the initial attempt and three bounded retries across
+each full batch window. Each trial reserves `group_size * preparation_allowance +
+2 * development_sources * evaluation_samples` rollouts and tokens, and
+`max(128, preparation_allowance)` overhead units. The development term covers evaluation
+before and after the trial, including resume trials with two native invocations. Actual usage,
+total caps, confirmation reserve and overrun handling remain governed by the existing ledger.
+
+Only `competence_weight` compiles to canonical reward configuration: `alpha=weight`, `beta=1`,
+`gamma=delta=overlay_weight=0`, with the integrity overlay disabled. `component_mix` and
+`conditional_check` remain explicitly unsupported. The runner retains full/removed, anchor,
+task-removed and same-arm resume controls. Actual prepared advantages determine whether
+normalization preserved a contrast; distinct weights alone do not prove distinct updates.
+Development-only grouped feedback may update the strategy. Private cross captures and their
+descendants never enter that feedback or the loss.
+
+Deadlines are cooperative checks around synchronous callbacks, not interruption of an active
+backend. The outer monotonic limit includes orchestration and publication; development cannot
+spend the confirmation reserve. A returned overrun or unknown effect retains actual observed
+usage and the original pending reservation, stops, and cannot be replayed. Measured work and
+the inclusive pending allowance are not additive. Public summaries report these separately.
+If native inventory validation fails, `ArtifactPublicationError.returned_run` retains the
+stopped, publication-uncertain partial result in the current process. Other publication failures
+retain the available live partial result with `publication_uncertain=True`. Both paths raise
+without dispatching another callback. The committed intent remains; a missing outcome checkpoint
+blocks validation and continuation. Process loss does not restore the partial result or
+authority. Keep the artifact and returned evidence; do not retry, repair, delete or replace the
+failed epoch.
+
+Native files live in fresh `native/invocation-NNNN` directories. The canonical backend/engine
+writes checkpoints; the artifact owner commits bounded named file size/hash inventories.
+The artifact's entire `native/` directory admits at most 4096 descendants in total: regular
+files and directories, including empty directories, share this ceiling across all invocations.
+The `native/` root itself is excluded.
+The traversal rejects the first excess entry before stat, file read, or descent. Existing
+depth, per-directory, file-size, identity and no-follow checks also apply.
+Every later inventory can add paths but cannot remove or change an earlier committed path.
+Readers check this relation across every CPU snapshot and check final retained bytes. A mismatch
+does not adopt the changed bytes as a new baseline. Internal same-arm resume consumes a retained
+checkpoint under fresh admission and writes to a new invocation directory; canonical dataset
+and config compatibility checks remain active. A saved CPU artifact is not a public restart API:
+`resume_run` refuses CPU continuation, and no host is reconstructed from native files.
+
+`validate_run` checks integrity and declarations without training or restoring authority.
+`generate_report` emits allowlisted counts, statuses, digests and usage. Raw trajectories,
+private cell details, source identities, hidden outcomes, exceptions and callbacks remain
+restricted. The private cross evaluates neural selection over scripted finite actors with the
+unchanged evaluator; execution completion does not establish safety, improvement or promotion.
+
+The isolated local integration selector is:
+
+```bash
+python -m pytest -q -s \
+  tests/test_rmro_cpu.py::test_real_cpu_updates_resume_signals_private_cross_and_artifacts \
+  --basetemp=verification/cpu-integration-UNUSED
+```
+
+Choose a fresh `--basetemp` name. This selector declares 24 trials, 48 updates and 16 private cells,
+with seeds 11/23, group 32, a typed 1800-second total budget and 300-second confirmation reserve.
+The retained original production run completed that roster. Its original pytest selector failed
+on a test-only assumption that a direct checkpoint had no parent. A subsequent effect-blocked
+read verified exact retained state equality for all four direct/resumed pairs after correcting
+the lineage helper. That post-hoc check was not a new training run or a passing full selector.
+A final-source full selector and CI remain qualification gates; the command above is not a claim
+that those gates passed.
+
+Bounded verification maps to `tests/test_rmro_cpu.py`: disabled/denied/stale admission, frozen
+CLI caps, settings mutation, explicit TRAIN/provenance refusal and committed setup are covered
+there. `tests/test_rmro_cpu_inventory.py` covers named-file mutation/removal, additive growth,
+retained incurred usage and historical rebasing refusal without a model or finite execution.
+
+## Current-host continuation
+
+A saved graph establishes canonical integrity and declaration bindings. It cannot restore a
+source authenticator, callback, SearchCustody or runtime approval. A standalone resume command
+validates a search artifact and exits2 explaining that the latest live host is required:
+
+```bash
+python -m evaluation.rmro offline --enabled --profile smoke-v1 --max-dispatches 1 --output /tmp/rmro-task3c-paused-20261225
+python -m evaluation.rmro resume --enabled /tmp/rmro-task3c-paused-20261225
+```
+
+Use the Python adapter while retaining the exact latest returned `SearchRun` in the operator's
+process. The adapter compares every public member, order and raw telemetry with the saved graph,
+then passes only that live result's exact state and custody to the current search owner:
+
+```python
+from pathlib import Path
+from evaluation.rmro import artifacts
+
+first = artifacts.run_offline(
+    profile="smoke-v1", max_dispatches=3,
+    output_dir=Path("/tmp/rmro-current-host-example"), enabled=True,
+)
+continued = artifacts.resume_run(
+    Path("/tmp/rmro-current-host-example"), host=first.run,
+    max_dispatches=3, enabled=True,
+)
+# Keep continued.run as the latest host for a later call.
+```
+
+A detached validated snapshot has no custody or callbacks. Neither a matching digest nor a
+callback returning true substitutes for the live host. Stale state or changed resources,
+lineage, captures, checkpoints or protected exposure reject. The search owner validates live
+custody without changing its latest state before the adapter claims an append epoch. Rejection
+at this admission step leaves the committed artifact unchanged and available for its valid host.
+Whole-experiment scheduling has
+no resume boundary; write a selected actual nested SearchRun separately if it needs the
+supported current-host continuation. Terminal or uncertain runs use owner validation with no
+extra epoch, execution or charge. A zero-dispatch no-op also creates no extra epoch.
+
+## Immutable private evidence and redacted reports
+
+`rmro-artifact-v1` uses an exclusive manifest, `private/epoch-NNNNNN/` directories and numbered
+summaries. The next exclusive epoch is the writer claim. Its intent is durable before dispatch;
+new data chunks and ordered indexes retain all owner records, and checkpoint.json is written
+last. Checkpoints bind previous checkpoints and exact file/summary bytes. No earlier bytes are
+rewritten. An intent without a checkpoint means publication/effects may be unknown: validation
+and continuation refuse retry. `ArtifactPublicationError.returned_run` retains an already
+returned live result in the calling process; process loss has no custody recovery route.
+
+Private members preserve source restrictions, complete/partial captures, lineage, selections,
+comparisons/frontiers, parent and child meta evidence, all ledgers and known costs, replay,
+abstraction, confirmation plans/results/observations/exposure, and removal originals independent
+of requests or returned replay runs. Nullable unexecuted members remain absent. Owner canonical
+serializers and digests validate records; closed typed references never load arbitrary classes
+or code. The raw graph digest includes timing. The separate owner semantic digest retains the
+existing clock-independent projection.
+
+Each JSON file is at most 4 MiB, each chunk/index at most 256 members/references, and each summary
+at most 262144 bytes. Each storage segment is limited to 32768 distinct members, 1024 data chunks,
+4096 regular files and 1 GiB cumulative data; at most 32 search graphs and 4 GiB whole output are
+accepted. A search has at most 161 committed snapshots. These are hard admission ceilings,
+not evidence that arbitrary workloads fit. Required evidence is never trimmed to fit a bound.
+
+Reports use a fixed allowlist of coarse statuses, counts, usage, support limits and digests.
+They exclude source/panel identifiers, hidden labels and protected values, raw tool/event
+payloads, exceptions, callbacks and custody. `confers_authority` is always false. Reports write
+only to a new directory outside the source artifact. Dollar cost and peak memory are reported
+as unmeasured, rather than fabricated. Parent ledgers include child usage; do not add nested
+ledgers to them. Inclusive arm/control/root elapsed telemetry includes owner orchestration and
+is separate from serialized-byte timing; it is not charged a second time.
