@@ -254,7 +254,20 @@ whole-run wall time. The finite owner does not interrupt an individual Python ca
 Continuation requires the identical latest state object and its current `SearchCustody`. The
 host checks raw protocol/checkpoint/source bindings, complete `validate_lineage` ancestry,
 feedback history, work/usage records, exact retained finite/metric captures, frozen replay requests,
-replay captures and abstraction captures. A restored `SearchState` is a declaration and cannot
+replay captures and abstraction captures. The host also binds both ordered cache maps,
+`selection_pool` and `executions`, including each complete key-to-capture relationship.
+Before continuation effects, including a zero-dispatch continuation, the host rejects changed
+cache membership, order, keys or capture content. Those keys retain generation/stage freshness.
+Before either cache reuses a capture, the host checks the captured scenario, fixed policy and
+effective run condition against the request, plus the capture's phase. The required purpose is
+`policy_selection` for `selection_pool` and `fresh_evaluation` for `executions`.
+Evaluation reuse requires retained measurement and outcome records; both caches require a fixed
+execution rather than a counterfactual continuation. A mismatch rejects before member accounting,
+execution or auditing. Different reward implementations may reuse a capture when their effective
+condition is identical. Existing execution costs remain charged once, and each new rescore audit
+retains its own cost.
+`tests/test_rmro_search_cache_custody.py` covers these custody and reuse boundaries.
+A restored `SearchState` is a declaration and cannot
 advance by supplying identifiers or matching serialized bytes. A new process needs an existing
 host to independently reestablish custody, pending-effect status and panel exposure; this module
 provides no restoration-to-authority API. The final development-generation finalizer freezes a
