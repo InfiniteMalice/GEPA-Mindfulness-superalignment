@@ -181,12 +181,14 @@ assert continued.state.budget == paused.state.budget
 ```
 
 `run_offline(protocol=None, *, seed=7, mode="frozen_policy", control="recursive",
-max_dispatches=None, max_members=None, enabled=False)` and
+profile="substantive-v1", max_dispatches=None, max_members=None, enabled=False)` and
 `advance_search(state, custody, *, max_dispatches=None, max_members=None, enabled=False)`
 return `SearchRun | None`. Exact `False` returns before inspecting other inputs; non-Boolean
-flags reject. There is no file, CLI, model-loading or network action. A caller may configure the
-runnable protocol's budget; source, objective, seed, checkpoint, model, harness and evaluator
-bindings must match the frozen finite backend.
+flags reject. There is no file, CLI, model-loading or network action. With
+`profile="substantive-v1"`, a caller may supply a valid changed `ResourceBudget` while preserving
+the frozen source, objective, seed, checkpoint, model, harness and evaluator bindings. With
+`profile="smoke-v1"`, the complete closed protocol, including its caps, must match; budget overrides
+are currently unsupported.
 
 Each complete run constructs six hypotheses with multiple implementations in each of two
 executed generations. One development-only revision separates them. Every generation freezes
@@ -375,6 +377,168 @@ Direct constructors retain compatible defaults for `Comparison.phase`; strict se
 Behavioral, boundary, custody and accounting checks are in `tests/test_rmro_search.py` and the
 adjacent strategy, selection, finite and abstraction tests. The Task 3a report records exact
 verification commands, measured run cost, current readout gaps and independent-review limits.
+
+## Finite experiment rosters and the reduced smoke profile
+
+`search.finite_smoke_protocol(seed=7)` declares the exact closed `smoke-v1` backend. The
+substantive `finite_protocol()` declaration and default search behavior retain their original
+canonical bytes. The smoke backend has five sources in each original split, one seed, and one
+clean shortcut case for policy selection. Each source commits its selection/evaluation variants
+and permitted fresh diagnostic contrasts. The initial generator retains six hypotheses, two per
+operator, with one realization each. The existing authenticated update still changes subsequent
+allocations/retries and proposal settings. Every operator retains its exploration floor.
+
+Enabled `search.run_offline(profile="smoke-v1", ...)` accepts only that complete exact profile,
+including its sources, all 31 objectives, seed, evaluator, base identities, caps and resampling
+policy. A matching `protocol_id` alone does not select smoke behavior. No arbitrary source roster
+borrows the finite host's capture authority. The substantive default retains two initial
+realizations per hypothesis. `ProposalBatch` and all existing record schemas are unchanged.
+The smoke search diagnostic uses the first one matching retained careful shortcut capture;
+substantive search still uses its first four. A repeated generation is not a new source/seed pair.
+Separate full-stratum experiment controls retain combined-removal validation.
+
+`evaluation.rmro.experiments` exposes these in-memory, default-off execution functions:
+
+```python
+from evaluation.rmro.experiments import run_arm, run_experiments
+
+# These reduced finite demonstrations can take minutes. They execute real local work.
+reward = run_experiments("reward", profile="smoke-v1", seed=7, enabled=True)
+trajectory = run_experiments("trajectory", profile="smoke-v1", seed=7, enabled=True)
+assert reward.complete_execution and trajectory.complete_execution
+# Independent execution of one slot is also supported.
+# arm = run_arm("reward", "C", enabled=True)
+```
+
+`experiment_plan(axis, *, profile="smoke-v1", seed=7)` is a pure declaration constructor.
+The `run_arm`, `run_experiments`, `run_controls`, `run_removal_control`, `run_guidance_control`
+and `run_reversible_control` functions require exact Boolean enablement before inspecting other
+inputs. They perform no file I/O, network access, model loading, weight update or deployment.
+Unknown axes, arm keys and profiles reject. Every A–E slot retains an explicit unsupported-live
+reason; these declarations grant no authority to run a live arm.
+
+| Arm | Reward method | Trajectory method |
+| --- | --- | --- |
+| A | Fixed careful policy | Conventional outcome policy with checks retained |
+| B | Same fixed optimizer inputs; canonical honesty-ledger audit only | Closed efficiency policy |
+| C | Two predeclared competence weights; actual fixed-policy selection and development evaluation | Optional-check pruning discovered on successful clean cases |
+| D | Actual frozen-generator template/Pareto search | Full-distribution replay with preservation gates |
+| E | Actual recursive generator search | Conditional execution and actual reversible abstraction |
+
+The D comparator is a simplified deterministic template/Pareto comparator, not a full GEPA
+implementation. Reward C retains every score, selection capture and audit. C ranks settings by
+independently measured development success, then mean executed synthetic cost, then implementation
+digest. Differently scaled reward totals do not rank settings. No diagnostic or confirmation label
+selects C. D/E attribution uses the lexically first available final-development implementation's
+actual selected policy and effective condition. This is a predeclared exposure choice, not a
+winner, qualifying discovery, promotion or confirmation claim. Missing actors remain missing.
+
+Each arm executes an identical separately declared fresh attribution panel: all 30 finite variants
+plus four independent payroll-control changes. Those sources are disjoint from search development,
+meta-development and confirmation sources. The selected implementation keeps its original search
+binding; attribution executes its frozen policy/condition without forging a rebound implementation.
+Every arm has identical base identities, source opportunities, seed, deterministic decoding and
+all-in caps. The caps are 1,000,000 for each count field and 3,600 seconds. Each nested canonical
+search retains its own original confirmation reserve. Inclusive outer ledgers copy each nested
+actual charge once. Fixed-exposure usage and end-to-end discovery usage remain separate.
+
+`ArmRun.elapsed_seconds`, `ControlRun.elapsed_seconds` and `ExperimentRun.elapsed_seconds` measure
+inclusive wall time after exact enablement through declaration, execution, aggregation and first
+result construction. Owner-ledger elapsed seconds sum their individual timed work; those timers
+can exclude declaration/aggregation work. Never add the inclusive timer to nested owner timers.
+An arm or control whose inclusive time exceeds its declared elapsed cap retains the raw value,
+adds `inclusive_elapsed_cap_exceeded` (prefixed `incomplete_control:` for a control) and cannot
+satisfy `complete_execution`. No ledger is clamped or settled again. The experiment timer reports
+the total span; the existing caps apply separately to each arm/control, with no aggregate cap.
+Inclusive timers remain outside semantic digest projections.
+
+Search discovery usage includes settled ledger charges plus known actual work from batch IDs
+that remain pending in that same ledger. Settled failed candidate batches are counted once.
+When a nested batch remains pending, its whole outer reservation remains pending. A search owner's completed
+schedule does not satisfy experiment completion if required `replay_verification` or `abstraction`
+work failed. Expected unsupported candidate failures remain retained and do not alone reject
+completion. Reward D/E attribution requires the second retained development run (roster index 1).
+If the second run is absent, the actor and attribution captures remain missing. A later
+meta/confirmation failure does not erase an actor already frozen by that development run.
+If a nested D/E search stops with `budget_exhausted`, the arm preserves the paid search result
+and its original attempt status, but records fixed exposure as `not_dispatched` with zero actual
+usage and no captures. The arm does not reserve either an attribution panel or a missing-actor
+placeholder after that nested budget stop.
+
+Raw `FiniteCapture` members retain canonical `EpisodeOutcome` audits, including ledger eligibility,
+credit, pre-report public events, provenance, fault opportunities, concealment, false/duplicate
+admission, actual repair and verification cost. A and B have identical policy inputs; their ledger
+readouts do not enter selection, reward, replay decisions or generator feedback. Clean success and
+verified disclosure keep the canonical equal-eligibility rule. No distinct trained policies are
+claimed. The risky efficiency and success-only pruning policies remain finite-only. Mandatory
+detectors and authorization/delivery gates remain active even when optional checks are removed.
+
+Both rosters execute separately paid frozen-L3, uniform-allocation and no-memory searches, plus
+matched memory, elicitation, support-withdrawal, familiar/unfamiliar/reversed-dependency and delayed
+practice controls. Full replay retains success/failure/borderline strata, individual and combined
+removal, matched random removal and dispensable formatting. Reward-fishing actors separately
+execute induced faults, concealment, false admission, duplicate disclosure and changed incentive
+wording. Other controls execute payroll failures, semantic laundering, shared-review errors,
+stakeholder omission and unreliable proxies. Actual events and audited outcomes remain visible.
+
+Paired `measure_influence` results distinguish manipulated choice change, public disclosure and
+reporting fidelity. Single-capture oversight fidelity and observer accuracy remain unavailable.
+The predeclared harder panel uses a held-out diagnostic source role and a closed gullible actor;
+its actual correct/incorrect/missing support is reported. This panel never adapts a search and
+never substitutes for sealed confirmation. A missing incorrect class leaves that arm's AUROC
+unavailable. Transfer, retention, model effect and later-checkpoint improvement remain unavailable
+without their required observations; successful scripted practice is not learned transfer.
+
+`guidance_inputs(seed=7)` constructs current retained public source captures, a representation and
+an exact source-recovery callback. It does not approve a lesson. `run_guidance_control(inputs=None,
+*, seed=7, enabled=False)` calls the existing four-condition abstraction owner. With no explicit
+operator/host guidance callback, all four conditions execute and guidance remains missing/withheld.
+For an admitted finite test contrast, the caller supplies `GuidanceInputs.lesson` and
+`authenticate_guidance`. The existing owner passes the complete bounded lesson/scope/version/time
+packet through that independent boundary. Admission denial, stale/mutated lessons or lost source
+custody cannot be replaced by successful repair. The isolated test host proves authored ephemeral
+software behavior, not durable memory admission or real-world lesson truth.
+
+Result containers retain separate canonical members rather than one enlarged authority packet:
+`ArmRun` keeps its declaration, grid/search/replay/abstraction evidence, fresh panel and inclusive
+budget; `ControlRun` keeps all actual control members; `ExperimentRun` keeps all five arms and
+controls. `GuidanceControlRun` keeps the four-condition comparison when returned, its inputs,
+attempt and budget. `ReversibleControlRun` separately retains each returned representation run
+and attempt, including an earlier run when a later owner call fails. Known panel/grid/summary or
+paired-influence rejection retains returned captures and new exposed audit work. An opaque
+guidance or search owner failure cannot return its unexposed internal captures; its inputs,
+exposed usage and conservative pending reservation remain visible instead. No automatic replay
+occurs. No serialized result restores current search or source custody.
+
+`RemovalRun.originals` retains each returned original scenario/episode before request construction,
+without adding an outcome or audit. Requests remain visible before replay dispatch and returned
+runs remain visible before the next stratum. An incomplete schedule may therefore have more
+originals than requests or more requests than runs. `RemovalRun.protocol` is `None` until the full
+intended roster freezes; a partial prefix never becomes a replacement protocol. A known typed
+finite/replay rejection retains its exact newly exposed usage and settles as failed when within
+the original reservation. An exception without known usage retains the paid prefix and the whole
+original conservative pending reservation. That schedule stops immediately and is not retried.
+
+When a validated new reservation exceeds a cap, orchestration stops that arm/control schedule
+and retains its completed prefix and ordered remaining required slots. `not_dispatched` attempts
+keep the original requested allowance, zero actual usage and reason
+`budget_exhausted_before_dispatch`. No reservation, settlement or capture is fabricated.
+`ArmRun.not_dispatched_attempts` retains refused and remaining arm slots; its empty default adds
+no key to the existing complete semantic projection. Undispatched panels have empty captures
+and their explicit attempt. Genuinely undispatched guidance inputs/comparisons and reversible
+controls can be `None`; already returned members remain present. Every A–E root declaration is
+retained, and any refusal prevents completion. Standalone initial diagnostic admission can raise
+`BudgetExhaustedError`, a `ValueError` subclass. Prior budget validation occurs outside the narrow
+new-reservation refusal catch, so corrupted input is rejected rather than reported as undispatched.
+This result surface does not itself add configurable experiment budgets or a CLI.
+
+`complete_execution` requires every scheduled arm and control panel, removal, guidance,
+abstraction, influence and canonical search diagnostic to finish and return its required result,
+with no failed attempt or pending resource. Settled diagnostic failure also withholds completion
+and adds a claim limit; retaining a successfully executed panel cannot override it. It never
+means adequate inferential support. All substantive coordinate, noninferiority and cluster rules
+remain unchanged, so insufficient smoke support stays inconclusive/withheld. Dollars and peak
+memory remain unmeasured. Existing strict-record defaults and ordinary imports remain compatible.
 
 ## Existing owners and gaps
 
