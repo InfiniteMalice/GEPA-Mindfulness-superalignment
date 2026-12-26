@@ -106,9 +106,17 @@ def test_experiment_budget_refusal_keeps_all_required_slots_without_effects(
     assert all(a.budget.caps.confirmation_reserve == ResourceUsage() for a in run.arms)
 
 
-def test_configured_single_generation_keeps_ordinal_actor_unavailable() -> None:
+def test_configured_single_generation_keeps_ordinal_actor_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from evaluation.improvement_records import record_digest
     from evaluation.rmro import experiments
+
+    def forbidden_panel(*args: object, **kwargs: object) -> NoReturn:
+        pytest.fail("attribution work attempted after single-generation budget refusal")
+
+    monkeypatch.setattr(experiments, "_panel", forbidden_panel)
+    monkeypatch.setattr(experiments, "_missing_panel", forbidden_panel)
 
     configured = replace(
         profiles.finite_smoke_protocol().budget,
@@ -129,7 +137,11 @@ def test_configured_single_generation_keeps_ordinal_actor_unavailable() -> None:
     assert arm.search.state.stop_reason == "budget_exhausted"
     assert arm.search.meta is None and not arm.search.confirmation
     assert arm.policy is None and arm.implementation is None and not arm.captures
-    assert arm.panel.attempt.reason == "selected_actor_unavailable"
+    assert arm.panel.attempt.status == "not_dispatched"
+    assert arm.panel.attempt.reason == "budget_exhausted_before_dispatch"
+    assert arm.panel.metrics is None
+    assert arm.fixed_exposure_usage == arm.panel.attempt.actual == ResourceUsage()
+    assert arm.not_dispatched_attempts == (arm.search_attempt, arm.panel.attempt)
     assert not experiments._arm_complete(arm)
 
 
