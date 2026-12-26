@@ -408,6 +408,13 @@ class _CPU:
             self.check_deadline()
         except _OuterDeadline:
             return self._not_executed(ident, writer)
+        except Exception as error:
+            from .artifacts import ArtifactPublicationError
+
+            self.run = replace(self.run, publication_uncertain=True)
+            if writer is not None:
+                writer.close()
+            raise ArtifactPublicationError(self.run) from error
         self.rollouts = self.tokens = self.optimizer_calls = self.updates = self.overhead = 0
         self.tool_calls = self.proposals = self.implementations = 0
         self.observation_complete = True
@@ -778,7 +785,9 @@ class _CPU:
                 if checkpoint is not None and not isinstance(checkpoint, CheckpointManifest):
                     raise ValueError("CPU canonical checkpoint owner returned an invalid manifest")
                 latest = (
-                    None if checkpoint is None else str(checkpoint.path.relative_to(self.output))
+                    None
+                    if checkpoint is None
+                    else str(checkpoint.path.relative_to(self.output.resolve()))
                 )
                 if result.log_directory is not None:
                     for line in (result.log_directory / "metrics.jsonl").read_text().splitlines():
