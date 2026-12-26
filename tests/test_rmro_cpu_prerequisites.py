@@ -345,6 +345,227 @@ def test_cpu_finish_failure_retains_returned_paid_work(
     assert _open_artifact_descriptors(runner.output) == {}
 
 
+class PublicationAbort(BaseException):
+    """An inert interruption sentinel, distinct from an ordinary publication failure."""
+
+
+@dataclass
+class PublicationProbe:
+    runner: cpu._CPU
+    prefix: dict[Path, bytes]
+    writers: list[store.Writer] = field(default_factory=list)
+    closed: list[store.Writer] = field(default_factory=list)
+    finished: list[store.Writer] = field(default_factory=list)
+    callbacks: list[str] = field(default_factory=list)
+    origins: list[str] = field(default_factory=list)
+    active: bool = False
+    writer: store.Writer | None = None
+    before_fault: CPURun | None = None
+    faults: int = 0
+
+    def fail(self, failure: BaseException) -> NoReturn:
+        self.faults += 1
+        self.before_fault = self.runner.run
+        clock = cpu.perf_counter
+        assert isinstance(clock, SyntheticClock)
+        clock.value += 0.125
+        raise failure
+
+    def work(self) -> None:
+        self.callbacks.append("once")
+        self.runner.rollouts = self.runner.tokens = self.runner.overhead = 1
+        clock = cpu.perf_counter
+        assert isinstance(clock, SyntheticClock)
+        clock.value += 0.25
+
+
+def publication_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> PublicationProbe:
+    runner = paid_runner(tmp_path, monkeypatch)
+    probe = PublicationProbe(runner, _bytes(runner.output))
+    publish, append = runner._publish, store.ReadRun.append
+    finish, close = artifacts._finish, store.Writer.close
+
+    def observed_publish(writer: store.Writer | None = None) -> None:
+        probe.active = True
+        probe.origins.append("allocated" if writer is None else "supplied")
+        probe.writer = writer
+        if writer is not None:
+            probe.writers.append(writer)
+        try:
+            publish(writer)
+        finally:
+            probe.active = False
+
+    def observed_append(source: store.ReadRun, dispatches: Any, members: Any) -> store.Writer:
+        writer = append(source, dispatches, members)
+        if probe.active:
+            probe.writer = writer
+            probe.writers.append(writer)
+        return writer
+
+    def observed_finish(writer: store.Writer, run: Any, path: Path) -> store.ArtifactSnapshot:
+        probe.finished.append(writer)
+        return finish(writer, run, path)
+
+    def observed_close(writer: store.Writer) -> None:
+        if writer in probe.writers:
+            probe.closed.append(writer)
+        close(writer)
+
+    monkeypatch.setattr(runner, "_publish", observed_publish)
+    monkeypatch.setattr(store.ReadRun, "append", observed_append)
+    monkeypatch.setattr(artifacts, "_finish", observed_finish)
+    monkeypatch.setattr(store.Writer, "close", observed_close)
+    return probe
+
+
+def assert_publication_failure(
+    probe: PublicationProbe, failure: BaseException, *, finish_owned: bool
+) -> None:
+    caught: BaseException | None = None
+    try:
+        probe.runner.effect(TARGET, "initialization", 11, REQUEST, probe.work)
+    except BaseException as error:
+        caught = error
+    finally:
+        leaked = _open_artifact_descriptors(probe.runner.output)
+        closed_before_cleanup = tuple(probe.closed)
+        print({"descriptors_before_test_cleanup": leaked})
+        # Preserve RED's leak observation, then close only this test's owned descriptors.
+        for writer in probe.writers:
+            if (
+                not any(writer is closed for closed in closed_before_cleanup)
+                and writer.root in leaked
+                and writer.epoch in leaked
+            ):
+                writer.close()
+    assert probe.faults == 1 and probe.before_fault is not None
+    if isinstance(failure, Exception):
+        assert isinstance(caught, artifacts.ArtifactPublicationError)
+        assert caught.__cause__ is failure and caught.returned_run is probe.runner.run
+    else:
+        assert caught is failure
+    before, returned = probe.before_fault, probe.runner.run
+    assert returned.publication_uncertain
+    for name in (
+        "budget",
+        "intents",
+        "outcomes",
+        "trials",
+        "native_files",
+        "status",
+        "stop_reason",
+    ):
+        assert getattr(returned, name) == getattr(before, name)
+    assert returned.publication_seconds == before.publication_seconds + 0.125
+    assert returned.last_publication_seconds == 0.125
+    assert returned.observation_boundary == "post_publication"
+    clock = cpu.perf_counter
+    assert isinstance(clock, SyntheticClock)
+    assert returned.elapsed_seconds == clock.value
+    assert returned.orchestration_seconds == 0.125
+    assert all(
+        (probe.runner.output / path).read_bytes() == data for path, data in probe.prefix.items()
+    )
+    assert probe.writer is not None
+    assert (probe.writer in probe.finished) is finish_owned
+    supplied = probe.origins[-1] == "supplied"
+    assert probe.callbacks == (["once"] if supplied else [])
+    assert returned.budget.charged.rollouts == (3 if supplied else 2)
+    assert returned.budget.charged.tokens == (4 if supplied else 3)
+    assert returned.budget.pending == (ResourceUsage() if supplied else REQUEST)
+    epoch = probe.runner.output / "private" / f"epoch-{probe.writer.sequence:06d}"
+    assert (epoch / "intent.json").exists() and not (epoch / "checkpoint.json").exists()
+    with pytest.raises(store.IncompleteArtifactError, match="cannot replay"):
+        artifacts.validate_run(probe.runner.output, enabled=True)
+    with pytest.raises(ValueError, match="duplicate attempt"):
+        probe.runner.effect(TARGET, "initialization", 11, REQUEST, probe.work)
+    assert probe.callbacks == (["once"] if supplied else [])
+    assert leaked == {}
+    assert all(closed_before_cleanup.count(writer) == 1 for writer in probe.writers)
+    assert _open_artifact_descriptors(probe.runner.output) == {}
+
+
+@pytest.mark.parametrize(
+    "boundary,interrupted",
+    (
+        ("reader-close", False),
+        ("reader-close", True),
+        ("pre-observe", False),
+        ("pre-observe", True),
+    ),
+    ids=(
+        "allocated-reader-close-ordinary",
+        "allocated-reader-close-base",
+        "supplied-pre-observe-ordinary",
+        "supplied-pre-observe-base",
+    ),
+)
+def test_publish_pre_finish_failure_closes_owned_writer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boundary: str, interrupted: bool
+) -> None:
+    probe = publication_probe(tmp_path, monkeypatch)
+    failure = (
+        PublicationAbort("inert publication interruption") if interrupted else OSError(boundary)
+    )
+    close, observe = store.ReadRun.close, probe.runner._observe
+
+    def rejected_close(source: store.ReadRun) -> None:
+        close(source)
+        if boundary == "reader-close" and probe.active and probe.writer is not None:
+            if probe.origins[-1] == "allocated" and not probe.faults:
+                probe.fail(failure)
+
+    def rejected_observe(phase: str) -> None:
+        if boundary == "pre-observe" and phase == "pre_publication" and probe.active:
+            if probe.origins[-1] == "supplied" and not probe.faults:
+                probe.fail(failure)
+        observe(phase)
+
+    monkeypatch.setattr(store.ReadRun, "close", rejected_close)
+    monkeypatch.setattr(probe.runner, "_observe", rejected_observe)
+    assert_publication_failure(probe, failure, finish_owned=False)
+
+
+def test_publish_success_transfers_cleanup_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    probe = publication_probe(tmp_path, monkeypatch)
+    assert probe.runner.effect(TARGET, "initialization", 11, REQUEST, probe.work)
+    assert probe.origins == ["allocated", "supplied"] and len(probe.writers) == 2
+    assert probe.finished == probe.writers and probe.closed == probe.writers
+    assert probe.callbacks == ["once"] and probe.faults == 0
+    assert not probe.runner.run.publication_uncertain
+    assert probe.runner.run.budget.pending == ResourceUsage()
+    assert probe.runner.run.budget.charged.rollouts == 3
+    assert probe.runner.run.budget.charged.tokens == 4
+    assert all(
+        (probe.runner.output / path).read_bytes() == data for path, data in probe.prefix.items()
+    )
+    snapshot = artifacts.validate_run(probe.runner.output, enabled=True)
+    assert snapshot is not None and snapshot.run.budget == probe.runner.run.budget
+    assert snapshot.run.outcomes == probe.runner.run.outcomes
+    assert _open_artifact_descriptors(probe.runner.output) == {}
+
+
+@pytest.mark.parametrize("origin", ("allocated", "supplied"))
+@pytest.mark.parametrize("interrupted", (False, True), ids=("ordinary", "base"))
+def test_publish_finish_failure_preserves_cleanup_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, origin: str, interrupted: bool
+) -> None:
+    probe = publication_probe(tmp_path, monkeypatch)
+    failure = PublicationAbort("inert finish interruption") if interrupted else OSError("finish")
+    finish = store.Writer.finish
+
+    def rejected_finish(writer: store.Writer, run: Any) -> store.ArtifactSnapshot:
+        if probe.active and probe.origins[-1] == origin and not probe.faults:
+            probe.fail(failure)
+        return finish(writer, run)
+
+    monkeypatch.setattr(store.Writer, "finish", rejected_finish)
+    assert_publication_failure(probe, failure, finish_owned=True)
+
+
 if TYPE_CHECKING:
     _ConcretePath = Path
 else:

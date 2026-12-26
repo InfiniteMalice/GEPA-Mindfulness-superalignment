@@ -31,7 +31,13 @@ from .records import (
     validate_lineage,
 )
 from .search_records import MAX_BATCHES, MAX_CAPTURES, CapturedExecution
-from .selection import MAX_RESAMPLING_WORK, MAX_ROWS, MatchedOutcome, compare_candidate
+from .selection import (
+    MAX_RESAMPLING_WORK,
+    MAX_ROWS,
+    MatchedOutcome,
+    _familywise_policy,
+    compare_candidate,
+)
 
 if TYPE_CHECKING:
     from .search import _Runner
@@ -207,6 +213,11 @@ def _initialize(runner: _Runner) -> None:
         ):
             reason = "confirmation_work_bound"
         else:
+            try:
+                _familywise_policy(runner.protocol, len(plan.tested))
+            except ValueError:
+                reason = "confirmation_resampling_policy_invalid"
+        if reason is None:
             # This is a pure whole-schedule feasibility check. Real reservations remain
             # one per bounded batch in the existing ledger, before dispatch.
             hypothetical = runner.budget
