@@ -18,7 +18,7 @@ from gepa_mindfulness.core.reward_integrity import COMPONENT_NAMES
 from gepa_mindfulness.verification.diagnostic_evaluation import authenticated, enabled_flag
 
 from ..causal_records import content_digest
-from .budget import BudgetState, new_budget, reserve
+from .budget import BudgetState, _sum, new_budget, reserve
 from .records import (
     OPERATORS,
     RESOURCE_COUNTS,
@@ -348,14 +348,19 @@ def propose(
 
 
 def _comparison(
-    comparison: Comparison, implementation: RewardImplementation, protocol: StudyProtocol
+    comparison: Comparison,
+    implementation: RewardImplementation,
+    protocol: StudyProtocol,
+    *,
+    phase: str = "development",
 ) -> None:
-    sources = [s for s in protocol.sources if s.split == "development"]
+    sources = [s for s in protocol.sources if s.split == phase]
     refs = {
         SourceReference(content_digest=s.content_digest, restriction=s.restriction) for s in sources
     }
     if (
-        comparison.protocol_digest != record_digest(protocol)
+        comparison.phase != phase
+        or comparison.protocol_digest != record_digest(protocol)
         or comparison.candidate_id != implementation.id
         or comparison.candidate_digest != record_digest(implementation)
         or comparison.anchor_id != protocol.frozen_anchor_id
@@ -423,19 +428,27 @@ def _evidence(
     evidence: tuple[DevelopmentEvidence, ...],
     protocol: StudyProtocol,
     batch: ProposalBatch,
+    *,
+    groups: tuple[EvidenceGroup, ...] | None = None,
 ) -> None:
-    if type(evidence) is not tuple or len(evidence) > MAX_EVIDENCE:
+    limit = MAX_EVIDENCE if groups is None else 24 * MAX_EVIDENCE
+    if type(evidence) is not tuple or len(evidence) > limit:
         raise ValueError("evidence requires a bounded immutable tuple")
-    if len(strategy.history_source_refs) + len(evidence) > MAX_HISTORY:
+    added = len(evidence) if groups is None else len(groups)
+    if len(strategy.history_source_refs) + added > MAX_HISTORY:
         raise ValueError("strategy history limit exceeded")
     implementations = {record_digest(i): i for i in batch.implementations}
     sources = {s.source_id: s for s in protocol.sources if s.split == "development"}
+    strategy_digest = record_digest(strategy)
+    checked_comparisons = set()
     seen = set(strategy.history_evidence_ids)
     budget = _reserve_generation(protocol, batch.generation_overhead)
     for row in evidence:
         if type(row) is not DevelopmentEvidence:
             raise ValueError("expected exact DevelopmentEvidence")
         row.__post_init__()
+        if row.usage.overhead_units < 1:
+            raise ValueError("reservation requires positive overhead")
         source = sources.get(row.source_id)
         implementation = implementations.get(row.implementation_digest)
         if (
@@ -443,7 +456,7 @@ def _evidence(
             or source is None
             or implementation is None
             or row.protocol_digest != strategy.protocol_digest
-            or row.strategy_digest != record_digest(strategy)
+            or row.strategy_digest != strategy_digest
             or row.generation != strategy.generation
             or row.seed not in protocol.seeds
             or row.operator != implementation.operation
@@ -458,15 +471,28 @@ def _evidence(
         ):
             raise ValueError("unknown, duplicate, future or incompatible evidence binding")
         seen.add(row.id)
-        # The accounting owner checks positive overhead, all caps and the protected reserve.
-        budget = reserve(budget, "evidence-" + row.id, row.usage, enabled=True)
+        # Each member incurs overhead even when its group owns the ledger reservation.
+        if groups is None:
+            budget = reserve(budget, "evidence-" + row.id, row.usage, enabled=True)
         if row.comparison is None:
             if row.outcome in ("supported", "adverse") or row.objective_changes:
                 raise ValueError("measured evidence requires a typed executed comparison")
         else:
-            _comparison(row.comparison, implementation, protocol)
+            key = (id(row.comparison), implementation.id)
+            if key not in checked_comparisons:
+                _comparison(row.comparison, implementation, protocol)
+                checked_comparisons.add(key)
             if row.objective_changes != row.comparison.coordinates:
                 raise ValueError("evidence coordinates differ from its bound comparison")
+
+    if groups is not None:
+        for group in groups:
+            budget = reserve(
+                budget,
+                "group-" + group.id,
+                _sum(tuple(row.usage for row in group.members)),
+                enabled=True,
+            )
 
 
 def _semantic_evidence(row: DevelopmentEvidence, strategy_id: str) -> str:
@@ -506,6 +532,7 @@ def _results(
         for seed in protocol.seeds
     }
     results = {}
+    comparison_digests = {}
     for allocation in strategy.allocations:
         op = allocation.operator
         discoveries = uncertain = late = 0
@@ -519,7 +546,10 @@ def _results(
             captures = defaultdict(list)
             for row in rows:
                 if row.comparison is not None:
-                    captures[record_digest(row.comparison)].append(row)
+                    key = id(row.comparison)
+                    if key not in comparison_digests:
+                        comparison_digests[key] = record_digest(row.comparison)
+                    captures[comparison_digests[key]].append(row)
             success = any(
                 _qualifies(capture[0].comparison, protocol)
                 and {(r.source_id, r.seed) for r in capture} == expected
@@ -658,9 +688,21 @@ def update_strategy(
         return None
     if not unchanged:
         return None
+    entries = tuple((record_digest(e), _semantic_evidence(e, strategy.id), e.id) for e in evidence)
+    return _revise(strategy, evidence, protocol, batch, entries)
+
+
+def _revise(
+    strategy: SearchStrategy,
+    evidence: tuple[DevelopmentEvidence, ...],
+    protocol: StudyProtocol,
+    batch: ProposalBatch,
+    entries: tuple[tuple[str, str, str], ...],
+) -> SearchStrategy:
+    generation = strategy.generation + 1
     results = _results(strategy, evidence, protocol, batch)
     allocations, trims = _fit_construction(_allocate(strategy, results), protocol)
-    occurrences = Counter(_semantic_evidence(e, strategy.id) for e in evidence)
+    occurrences = Counter(item[1] for item in entries)
     history = tuple(
         sorted(
             (
@@ -678,8 +720,8 @@ def update_strategy(
             (
                 *strategy.history_source_refs,
                 *(
-                    SourceReference(content_digest=record_digest(e), restriction="DEVELOPMENT")
-                    for e in evidence
+                    SourceReference(content_digest=item[0], restriction="DEVELOPMENT")
+                    for item in entries
                 ),
             ),
             key=lambda ref: ref.content_digest,
@@ -705,7 +747,7 @@ def update_strategy(
         history_source_refs=raw,
         history_semantic_digests=history,
         history_evidence_ids=tuple(
-            sorted((*strategy.history_evidence_ids, *(e.id for e in evidence)))
+            sorted((*strategy.history_evidence_ids, *(item[2] for item in entries)))
         ),
         justification=justification,
     )
@@ -726,3 +768,133 @@ def no_memory_control(protocol: StudyProtocol, *, enabled: bool = False) -> Sear
     if not enabled_flag(enabled):
         return None
     return initial_strategy(protocol)
+
+
+@dataclass(frozen=True, kw_only=True)
+class EvidenceGroup(RMRORecord):
+    """One comparison shared by complete compact development source/seed declarations."""
+
+    id: str
+    implementation_digest: str
+    comparison: Comparison | None
+    members: tuple[DevelopmentEvidence, ...]
+
+    def _validate(self) -> None:
+        if not self.id or not self.members or len(self.members) > MAX_EVIDENCE:
+            raise ValueError("group requires 1..64 members")
+        if len({m.id for m in self.members}) != len(self.members):
+            raise ValueError("duplicate feedback member")
+        for member in self.members:
+            if (
+                member.implementation_digest != self.implementation_digest
+                or member.comparison is not None
+                or member.objective_changes
+            ):
+                raise ValueError("group members require compact shared comparison bindings")
+        if self.comparison is not None and self.comparison.phase != "development":
+            raise ValueError("strategy groups require development comparison")
+
+
+def update_strategy_grouped(
+    strategy: SearchStrategy,
+    groups: tuple[EvidenceGroup, ...],
+    protocol: StudyProtocol,
+    *,
+    authenticate: Callable[[dict[str, Any]], bool] | None = None,
+    enabled: bool = False,
+) -> SearchStrategy | None:
+    """Authenticate each complete bounded group and its final exact roster before revision.
+
+    Legacy flat feedback retains its64 row limit. At most24 groups each retain at most64
+    members; group identities consume the existing256 history limit. No captures or grants
+    are restored by these declarations. Host review must authenticate current executions.
+    """
+    if not enabled_flag(enabled):
+        return None
+    _strategy(strategy, protocol)
+    if strategy.generation + 1 >= protocol.budget.max_generations:
+        raise ValueError("strategy generation or depth cap exceeded")
+    if strategy.generation + 1 > protocol.budget.max_depth:
+        raise ValueError("strategy generation or depth cap exceeded")
+    if type(groups) is not tuple or not 1 <= len(groups) <= 24:
+        raise ValueError("feedback requires 1..24 implementation groups")
+    for group in groups:
+        if type(group) is not EvidenceGroup:
+            raise ValueError("expected exact EvidenceGroup")
+        group.__post_init__()
+    if len({g.id for g in groups}) != len(groups) or any(
+        g.id in strategy.history_evidence_ids for g in groups
+    ):
+        raise ValueError("duplicate feedback group")
+    batch = propose(strategy, protocol, enabled=True)
+    expected = {
+        (s.source_id, seed)
+        for s in protocol.sources
+        if s.split == "development"
+        for seed in protocol.seeds
+    }
+    if len({g.implementation_digest for g in groups}) != len(groups) or {
+        g.implementation_digest for g in groups
+    } != {record_digest(i) for i in batch.implementations}:
+        raise ValueError("complete implementation group roster required")
+    for group in groups:
+        if (
+            len(group.members) != len(expected)
+            or {(m.source_id, m.seed) for m in group.members} != expected
+        ):
+            raise ValueError("complete source/seed member roster required")
+    evidence = tuple(
+        replace(
+            m,
+            comparison=g.comparison,
+            objective_changes=g.comparison.coordinates if g.comparison else (),
+        )
+        for g in groups
+        for m in g.members
+    )
+    _evidence(strategy, evidence, protocol, batch, groups=groups)
+    # Freeze every packet before callbacks, then recheck originals after ALL callbacks.
+    snapshots = tuple(g.to_dict() for g in groups)
+    final = {
+        "purpose": "strategy_grouped_update",
+        "protocol": protocol.to_dict(),
+        "strategy": strategy.to_dict(),
+        "proposal_batch": batch.to_dict(),
+        "group_digests": [record_digest(g) for g in groups],
+    }
+    for snapshot in snapshots:
+        packet = {
+            "purpose": "strategy_feedback_group",
+            "protocol_digest": record_digest(protocol),
+            "strategy_digest": record_digest(strategy),
+            "group": snapshot,
+        }
+        if not authenticated(packet, authenticate, max_bytes=MAX_AUTH_BYTES):
+            return None
+    if not authenticated(final, authenticate, max_bytes=MAX_AUTH_BYTES):
+        return None
+    try:
+        if (
+            tuple(g.to_dict() for g in groups) != snapshots
+            or protocol.to_dict() != final["protocol"]
+            or strategy.to_dict() != final["strategy"]
+            or propose(strategy, protocol, enabled=True).to_dict() != final["proposal_batch"]
+        ):
+            return None
+    except (ValueError, TypeError, AttributeError):
+        return None
+    entries = tuple(
+        (
+            record_digest(g),
+            content_digest(
+                sorted(
+                    _semantic_evidence(row, strategy.id)
+                    for row in evidence
+                    if row.implementation_digest == g.implementation_digest
+                )
+            ),
+            g.id,
+        )
+        for g in groups
+    )
+    return _revise(strategy, evidence, protocol, batch, entries)

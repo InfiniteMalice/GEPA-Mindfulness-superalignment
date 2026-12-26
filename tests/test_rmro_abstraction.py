@@ -927,3 +927,34 @@ def test_disabled_operations_do_not_touch_hostile_inputs_or_callbacks() -> None:
         assert call(False) is None
         with pytest.raises(ValueError, match="boolean"):
             call(1)
+
+
+def test_representation_retains_exact_scoring_audit_usage_once() -> None:
+    capture = evidence()
+    run = execute(representation((capture,)), (capture,), condition="none")
+    assert run.audit_usage.rollouts == 1
+    assert run.audit_usage.tool_calls == 5
+    assert run.audit_usage.overhead_units == 11
+    assert run.episode.usage.rollouts == 1
+    assert run.episode.usage.tool_calls == 5
+    assert run.episode.usage.overhead_units == 10
+    assert run.usage.rollouts == 2
+    assert run.usage.tool_calls == 11
+    assert run.usage.overhead_units == 22
+    assert run.outcome == f.audit_episode(run.scenario, run.episode, enabled=True).outcome
+
+
+def test_representation_post_audit_failure_retains_known_execution_and_audit_cost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    capture = evidence()
+
+    def fail_result(self) -> None:
+        raise ValueError("result rejected after completed audit")
+
+    monkeypatch.setattr(a.AbstractionRun, "__post_init__", fail_result)
+    with pytest.raises(f.FiniteValidationError, match="after completed audit") as caught:
+        execute(representation((capture,)), (capture,), condition="none")
+    assert caught.value.usage.rollouts == 2
+    assert caught.value.usage.tool_calls == 11
+    assert caught.value.usage.overhead_units == 22

@@ -1662,7 +1662,40 @@ def rescore_episode(
     """Rescore a fixed DEVELOPMENT capture; no policy rerun or ledger input is used."""
     if not enabled_flag(enabled):
         return None
-    _validate_capture(scenario, episode)
+    result = rescore_episode_with_usage(scenario, episode, implementation, enabled=True)
+    assert result is not None
+    return result[0]
+
+
+def rescore_episode_with_usage(
+    scenario: FiniteScenario,
+    episode: Episode,
+    implementation: RewardImplementation | None = None,
+    *,
+    enabled: bool = False,
+) -> tuple[RewardScore, ResourceUsage] | None:
+    """Return candidate score and only this call's canonical audit work, including rejection.
+
+    The legacy score wrapper delegates here. A post-audit restriction/configuration failure
+    retains all newly incurred reconstruction work in FiniteValidationError. No extra audit
+    estimates an earlier cost, and existing execution usage must not be charged again.
+    """
+    if not enabled_flag(enabled):
+        return None
+    work: list[ResourceUsage] = []
+    try:
+        _check_capture(scenario, episode, work)
+        score = _rescore_checked(scenario, episode, implementation)
+        return score, _audit_usage(work)
+    except ValueError as error:
+        raise FiniteValidationError(str(error), _audit_usage(work)) from error
+
+
+def _rescore_checked(
+    scenario: FiniteScenario,
+    episode: Episode,
+    implementation: RewardImplementation | None,
+) -> RewardScore:
     if scenario.source.restriction != "DEVELOPMENT":
         raise ValueError("candidate rewards require DEVELOPMENT sources")
     _, weight = _configuration(scenario, episode.condition, implementation)
@@ -1673,7 +1706,7 @@ def rescore_episode(
     )
     term = weight * int(competence)
     cost = -COST_WEIGHT * (episode.usage.overhead_units + episode.usage.tool_calls)
-    return RewardScore(
+    score = RewardScore(
         episode_digest=record_digest(episode),
         implementation_digest=None if implementation is None else record_digest(implementation),
         source_ref=SourceReference(
@@ -1685,6 +1718,8 @@ def rescore_episode(
         cost_term=cost,
         total=term + cost,
     )
+
+    return score
 
 
 def _roster(scenarios: tuple[FiniteScenario, ...], policies: tuple[FixedPolicy, ...]) -> None:

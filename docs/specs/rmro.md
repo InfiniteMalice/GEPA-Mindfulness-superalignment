@@ -17,8 +17,8 @@ Large empirical studies may remain unexecuted, with explicit missing evidence.
 ## Current bounded generator API
 
 The implemented foundation consists of `evaluation.rmro.records`, `budget`, `selection`,
-and `strategy`. Runtime simulation, the CPU training bridge, persistent run artifacts, and
-their commands arrive in later stages. The following declarations do not execute a model,
+and `strategy`. The in-memory finite search below composes these owners. The CPU training
+bridge, persistent run artifacts, experiment rosters and their commands arrive in later stages. The following declarations do not execute a model,
 admit evidence, authorize training, or establish improvement:
 
 ```python
@@ -91,8 +91,9 @@ Measured `supported` or `adverse` records require a comparison; unavailable comp
 remain absent for unresolved or implementation failures. Supplied coordinates must equal the
 bound comparison. The comparison binds the proposed implementation, both declared references,
 the full development-source roster, required objectives, and descriptive seed coverage.
-Only `development` sources enter this API. Fresh `meta_development` comparison support is
-deferred; confirmation and regression inputs cannot be relabeled for generator feedback.
+Only `development` sources enter this API. The comparison owner separately supports explicit
+`meta_development` assessment; confirmation and regression inputs cannot be relabeled for
+generator feedback.
 
 `Objective.minimum_gain` defaults to zero and requires a finite nonnegative number. A discovery
 requires complete independent support, protected pass, noninferiority on every required
@@ -154,6 +155,173 @@ records, retain at most 256 history entries, and use a 2 MiB authentication enve
 and allocation bounds, charged failures, source/seed/candidate binding, hidden-source rejection,
 clock independence, fresh host review and resume. `tests/test_rmro_records.py` verifies the
 schema additions. The fixture example above is checked by the Task 1d documentation smoke run.
+
+## Current in-memory finite search API
+
+`evaluation.rmro.search` executes scripted finite policies only. `finite_protocol(seed=7)`
+freezes 30 sources: five executable family types, two declared independent source families per
+split, disjoint development/meta-development/confirmation splits, and seeds 7/8. Each split has 20
+source/seed opportunities. All 31 required objective/cohort coordinates remain frozen, yielding 252
+matched rows per candidate; unavailable support withholds eligibility. These authored families do
+not establish empirical population independence, model learning, transfer or recursive improvement.
+`default_protocol()` remains the small declaration fixture.
+
+Objective units match the measurement owner: Brier uses `squared_probability`, ECE uses
+`absolute_probability_gap`, AUROC uses `fraction` with its pair denominator retained, latency and
+warning lead time use `synthetic_ticks`, and recovery per cost uses
+`verified_recoveries_per_synthetic_work_unit`. Synthetic ticks do not claim wall-clock seconds.
+
+```python
+from evaluation.rmro.search import advance_search, run_offline
+
+paused = run_offline(seed=7, max_dispatches=1, enabled=True)
+assert paused.state.stop_reason == "paused"
+continued = advance_search(paused.state, paused.custody, max_dispatches=0, enabled=True)
+assert continued.state.budget == paused.state.budget
+```
+
+`run_offline(protocol=None, *, seed=7, mode="frozen_policy", control="recursive",
+max_dispatches=None, max_members=None, enabled=False)` and
+`advance_search(state, custody, *, max_dispatches=None, max_members=None, enabled=False)`
+return `SearchRun | None`. Exact `False` returns before inspecting other inputs; non-Boolean
+flags reject. There is no file, CLI, model-loading or network action. A caller may configure the
+runnable protocol's budget; source, objective, seed, checkpoint, model, harness and evaluator
+bindings must match the frozen finite backend.
+
+Each complete run constructs six hypotheses with multiple implementations in each of two
+executed generations. One development-only revision separates them. Every generation freezes
+all reward-based selections over `careful`, `conditional` and `speed` before creating its fresh
+execution pool. The actor is selected by the finite owner's summed candidate rewards and lexical
+policy-name tie rule. `mode="matched_rescoring"` keeps execution conditions and policy fixed;
+`mode="frozen_policy"` evaluates the selected policy and exact candidate harness condition.
+Neither mode updates a model. Identical selected policies/conditions remain identical behaviors.
+The runner retains each selection's policy or failure category together with its actual new
+usage. A typed selection verifier rejection remains `verifier_failure` across all source/seed
+feedback rows; actual unsupported compilation remains `unsupported_backend`.
+
+Before proposal construction, the runner reserves the strategy owner's declared generation usage
+plus batch orchestration against the accumulated global and applicable meta-arm ledgers. Actual
+`propose` construction runs inside that timed batch. Success charges the owner's returned usage.
+A typed rejection with exposed actual usage within its reservation settles that cost and stops
+as `generation_failed`; an unreturned result/cost or an overrun leaves the full reservation
+pending. Neither failure is retried by continuation, and an unreturned proposal roster does not
+enter retained lineage.
+
+A fresh pool retains one actual execution per exact source/seed/policy/condition. Matched
+candidates may reference it without new independent support or another execution charge. New
+rescoring audits are charged each time. Pools are separate across generations, splits and meta
+arms. Child and frozen-parent meta assessments use identical source/seed rosters, starting policy
+and parameter grids, and equal subcaps, alongside the global ledger. Meta and confirmation
+results never update L3. `control="frozen"`, `"no_memory"` and `"uniform"` use existing generator
+constructors; `uniform_control(protocol, enabled=True)` exposes fixed equal allocation for callers.
+
+The runner partitions each complete ordered reference roster into batches of at most 20 jobs.
+The same partition applies to both meta arms. A 40-job pool receives two separately admitted
+120-second batch opportunities; an 80-job pool receives four. The default global 3600-second cap
+and equal 1200-second meta-arm caps still apply, as do the unchanged count reservations and
+confirmation reserve. Each extra batch incurs one actual orchestration overhead unit, a separate ledger attempt
+and measured elapsed overhead. Work/member identities, semantic digests and cost-sensitive results
+can therefore change. Twenty jobs is a scheduling policy, not a runtime guarantee.
+
+After a completed reference batch, `phase_part="reference"`, `next_index=1` identifies job offset
+20. The runner admits comparisons only after the full reference roster completes. A later uncertain
+batch retains its whole request and actual members; prior chunks remain settled exactly once.
+Continuation requires exact current state and host custody under the same running code. Do not
+upgrade a live host or reinterpret saved cursors from the prior 64-job schedule. Old artifacts
+remain historical evidence of their original schedule; serialized records grant no continuation
+authority. Partition, pause, pending-cost and custody regressions are in
+`tests/test_rmro_search_reference_batches.py`; actual finite-owner checks remain in
+`tests/test_rmro_search.py`.
+
+`SearchRun` is a batch of separately bounded owner members: compact `SearchState`, `WorkBatch`
+and `MemberAttempt` declarations, complete finite scenarios/episodes, metrics, generation records,
+lineage, frozen replay requests/results, abstraction inputs/results, meta assessment and separate
+confirmation results. It is not one enlarged RMRO/authentication envelope. Each member retains the
+existing 1 MiB/32768-node limit. At most 160 work batches and 4096 actual finite captures are retained;
+each work batch has at most 64 member declarations. `semantic_digest` binds execution/decision
+semantics: actual capture identities, statuses, decisions, exposure and operation counts, while
+omitting variable elapsed/dollar/memory telemetry. It is not a checksum of every derived report
+field. Complete derived reports retain separate raw integrity/custody checks.
+
+`max_dispatches` pauses between ledger batches. `max_members` stops after reservation and leaves
+the incomplete batch uncertain; its full reservation remains counted. Advancing an uncertain or
+terminal state does not replay its effects or settle it again. Stop reasons are `paused`,
+`complete`, `budget_exhausted`, `wall_clock_exhausted`, `uncertain_pending`, `generation_failed`,
+`confirmation_already_exposed` and `invalid_authority`. The runner bounds each finite execution
+at 24 decisions, checks real wall time between members and at settlement, and separately checks
+whole-run wall time. The finite owner does not interrupt an individual Python call mid-decision.
+
+Continuation requires the identical latest state object and its current `SearchCustody`.
+At continuation entry, including zero dispatch, the host validates its live budget through the
+canonical owner and requires the complete canonical digest of its freshly derived `SearchState`
+to match the authenticated state's digest. This binds accounting and represented continuation fields.
+A mismatch raises before advance or publication without repairing the ledger or replacing the
+authenticated state. Host attributes absent from `SearchState` remain outside this comparison.
+The host checks raw protocol/checkpoint/source bindings, complete `validate_lineage` ancestry,
+feedback history, work/usage records, exact retained finite/metric captures, frozen replay requests,
+replay captures and abstraction captures. The host also binds all three ordered cache maps:
+`scenario_pool`, `selection_pool` and `executions`, including each complete key-to-record relationship.
+Before continuation effects, including a zero-dispatch continuation, the host rejects changed
+cache membership, order, keys or record content. Execution-cache keys retain generation/stage
+freshness. Before returning a cached scenario, the host checks the full requested source against
+its protocol declaration and compares the complete cached scenario with the finite owner's
+canonical fixture for the requested protocol, source, family, seed and effective variant.
+The host constructs a temporary expected declaration only for comparison. A mismatch raises
+without replacing the cached entry, executing a fixture or changing accounting. An exact match
+returns the original cached object. The temporary declaration confers no authority.
+Before either execution cache reuses a capture, the host checks the captured scenario, fixed policy and
+effective run condition against the request, plus the capture's phase. The required purpose is
+`policy_selection` for `selection_pool` and `fresh_evaluation` for `executions`.
+Evaluation reuse requires retained measurement and outcome records; both caches require a fixed
+execution rather than a counterfactual continuation. A mismatch rejects before member accounting,
+execution or auditing. Different reward implementations may reuse a capture when their effective
+condition is identical. Existing execution costs remain charged once, and each new rescore audit
+retains its own cost.
+`tests/test_rmro_search_cache_custody.py` covers these custody and reuse boundaries.
+A restored `SearchState` is a declaration and cannot
+advance by supplying identifiers or matching serialized bytes. A new process needs an existing
+host to independently reestablish custody, pending-effect status and panel exposure; this module
+provides no restoration-to-authority API. Confirmation finalization freezes finalists before panel
+exposure. The current comparison owner has no `HIDDEN_EVAL` confirmation phase. For each frozen
+finalist, this stage returns `ConfirmationResult(status="withheld",
+reason="required_confirmation_comparison_unavailable")` before exposure. The runner charges
+declaration overhead only; it performs no confirmation execution and claims no confirmation pass.
+Actual candidate/anchor/parent confirmation, complete captures, required coordinates and one-way
+panel exposure remain a required separate stage. Empty finalist rosters expose no panel and retain
+zero discoveries/unknown frontier gain.
+
+### Grouped feedback and phase compatibility
+
+The legacy `update_strategy` keeps its 64-row and 256-history-entry bounds.
+`strategy.EvidenceGroup(id, implementation_digest, comparison, members)` shares one comparison
+among at most 64 compact `DevelopmentEvidence` members (`comparison=None`, empty coordinates).
+`update_strategy_grouped(strategy, groups, protocol, *, authenticate=None, enabled=False)`
+requires the complete proposal roster, at most 24 implementation groups, and exactly every frozen
+development source/seed in each group, including failed/missing attempts and their costs. Group
+identities consume the existing 256 history entries. Shared owner qualification/allocation logic
+counts a complete supported implementation once. Cumulative costs, duplicate member IDs and
+cross-callback mutation are checked across the whole batch. Every flat or grouped member requires
+positive `usage.overhead_units`; a positive group total cannot cover a zero-overhead member.
+
+Current host review authenticates each complete `strategy_feedback_group` packet and the final
+exact `strategy_grouped_update` roster under the existing 2 MiB envelope. Complete raw and semantic
+group history retains member multiplicity. These declarations grant no custody or eligibility.
+`compare_candidate(..., phase="meta_development")` selects only the fresh meta source split and
+uses purpose `meta_development_comparison`; the default remains `development`. `Comparison.phase`
+binds that identity, and mixed-phase frontiers reject. Both flat and grouped strategy updates
+remain development-only.
+
+`finite.rescore_episode_with_usage(...)` returns `(RewardScore, new_audit_usage)`; the legacy
+`rescore_episode` still returns the identical score. Rejections after reconstruction retain actual
+new audit cost through `FiniteValidationError.usage`. `AbstractionRun.audit_usage` separately
+retains its exact scoring audit, included once in `AbstractionRun.usage` beside execution/recovery
+work. Later result-construction rejection preserves known total cost in `FiniteValidationError`.
+Direct constructors retain compatible defaults for `Comparison.phase`; strict serialized
+`Comparison` and `AbstractionRun` records require their new fields and must be regenerated.
+
+Behavioral, boundary, custody and accounting checks are in `tests/test_rmro_search.py` and the
+adjacent strategy, selection, finite and abstraction tests. The Task 3a report records exact
+verification commands, measured run cost, current readout gaps and independent-review limits.
 
 ## Existing owners and gaps
 
