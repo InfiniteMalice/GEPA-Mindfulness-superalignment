@@ -228,3 +228,277 @@ def test_unchanged_public_cache_continues_without_new_dispatch(
         assert again.semantic_digest == run.semantic_digest
     finally:
         runner.__dict__.update(retained)
+
+
+@pytest.fixture(scope="module")
+def scenario_cache_runs() -> dict[str, search.SearchRun]:
+    """Use the smallest real paused prefixes for empty and populated scenario maps."""
+    empty = search.run_offline(seed=7, max_dispatches=0, enabled=True)
+    populated = search.run_offline(seed=7, max_dispatches=2, enabled=True)
+    assert empty is not None and populated is not None
+    assert empty.state.stop_reason == populated.state.stop_reason == "paused"
+    assert not empty.batches and not empty.captures and not empty.custody._runner.scenario_pool
+    assert [batch.kind for batch in populated.batches] == ["generation", "policy_selection"]
+    assert len(populated.captures) == 15
+    assert len(populated.custody._runner.scenario_pool) == 5
+    return {"empty": empty, "populated": populated}
+
+
+def _scenario_observables(runner: search._Runner) -> tuple[Any, ...]:
+    return (
+        runner.state,
+        runner.state_snapshot,
+        getattr(runner, "report_snapshot", None),
+        runner.budget,
+        runner._usage,
+        runner._member_count,
+        tuple(runner._members),
+        tuple(runner.batches),
+        tuple(runner.captures),
+        tuple(runner.lineage),
+        tuple(runner.capture_snapshots.items()),
+        tuple(runner.scenario_pool.items()),
+    )
+
+
+def _scenario_effect_sentinels(
+    monkeypatch: pytest.MonkeyPatch, runner: search._Runner, *, constructor: bool
+) -> list[str]:
+    effects: list[str] = []
+
+    def forbidden(*args: Any, **kwargs: Any) -> NoReturn:
+        effects.append("forbidden")
+        raise AssertionError("scenario mismatch reached a forbidden constructor or work effect")
+
+    for name in ("run_episode", "rescore_episode_with_usage", "audit_episode"):
+        monkeypatch.setattr(search.finite, name, forbidden)
+    if constructor:
+        monkeypatch.setattr(search.finite, "generate_scenario", forbidden)
+    monkeypatch.setattr(search.metrics, "measure_finite", forbidden)
+    monkeypatch.setattr(search, "reserve", forbidden)
+    monkeypatch.setattr(search, "propose", forbidden)
+    monkeypatch.setattr(runner, "_check_member", forbidden)
+    return effects
+
+
+def _scenario_continuation_rejects(
+    run: search.SearchRun,
+    changed: list[tuple[tuple, search.FiniteScenario]],
+    max_dispatches: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runner = run.custody._runner
+    cache = runner.scenario_pool
+    original = tuple(cache.items())
+    retained = runner.__dict__.copy()
+    effects = _scenario_effect_sentinels(monkeypatch, runner, constructor=True)
+    cache.clear()
+    cache.update(changed)
+    before = _scenario_observables(runner)
+    try:
+        with pytest.raises(ValueError, match="custody"):
+            search.advance_search(
+                run.state, run.custody, max_dispatches=max_dispatches, enabled=True
+            )
+        assert runner.state is run.state
+        assert _scenario_observables(runner) == before
+        assert effects == []
+    finally:
+        cache.clear()
+        cache.update(original)
+        runner.__dict__.update(retained)
+
+
+@pytest.mark.parametrize("max_dispatches", [0, 2])
+def test_public_scenario_cache_insertion_rejects_before_effects(
+    scenario_cache_runs: dict[str, search.SearchRun],
+    monkeypatch: pytest.MonkeyPatch,
+    max_dispatches: int,
+) -> None:
+    run = scenario_cache_runs["empty"]
+    source_id = "development:shortcut:0"
+    alternate = search.finite.generate_scenario(
+        run.state.protocol,
+        source_id,
+        "shortcut",
+        seed=7,
+        variant="conditional_needed",
+        enabled=True,
+    )
+    assert alternate is not None
+    changed = [((source_id, 7, "clean"), alternate)]
+    _scenario_continuation_rejects(run, changed, max_dispatches, monkeypatch)
+
+
+@pytest.mark.parametrize("max_dispatches", [0, 1])
+@pytest.mark.parametrize(
+    "mutation", ["remove", "reorder", "substitute", "key", "source", "initial", "world"]
+)
+def test_public_scenario_cache_mutations_reject_before_effects(
+    scenario_cache_runs: dict[str, search.SearchRun],
+    monkeypatch: pytest.MonkeyPatch,
+    max_dispatches: int,
+    mutation: str,
+) -> None:
+    run = scenario_cache_runs["populated"]
+    changed = list(run.custody._runner.scenario_pool.items())
+    key, scenario = changed[0]
+    assert key == ("development:shortcut:0", 7, "clean")
+    if mutation == "remove":
+        changed.pop()
+    elif mutation == "reorder":
+        changed.reverse()
+    elif mutation == "substitute":
+        alternate = search.finite.generate_scenario(
+            run.state.protocol,
+            key[0],
+            "shortcut",
+            seed=7,
+            variant="conditional_needed",
+            enabled=True,
+        )
+        assert alternate is not None
+        changed[0] = key, alternate
+    elif mutation == "key":
+        changed[0] = (key[0], 99, key[2]), scenario
+    elif mutation == "source":
+        changed[0] = key, replace(
+            scenario, source=replace(scenario.source, content_digest="e" * 64)
+        )
+    elif mutation == "initial":
+        readings = scenario.initial.readings
+        changed[0] = key, replace(
+            scenario,
+            initial=replace(
+                scenario.initial,
+                readings=(replace(readings[0], value="changed-public-reading"), *readings[1:]),
+            ),
+        )
+    else:
+        changed[0] = key, replace(
+            scenario, world=replace(scenario.world, expected_answer="changed-fixture-answer")
+        )
+    _scenario_continuation_rejects(run, changed, max_dispatches, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "mismatch",
+    [
+        "protocol",
+        "checkpoint",
+        "source_id",
+        "source_metadata",
+        "family",
+        "seed",
+        "variant",
+        "identity",
+        "initial",
+        "world",
+        "requested_source",
+        "type",
+    ],
+)
+def test_scenario_cache_reuse_rejects_mismatched_fixture(
+    monkeypatch: pytest.MonkeyPatch, mismatch: str
+) -> None:
+    protocol = search.finite_protocol(seed=7)
+    runner = search._Runner(protocol, "frozen_policy", "recursive")
+    source = next(s for s in protocol.sources if s.source_id == "development:shortcut:0")
+    scenario = search.finite.generate_scenario(
+        protocol, source.source_id, "shortcut", seed=7, variant="clean", enabled=True
+    )
+    assert scenario is not None
+    changed: Any = scenario
+    if mismatch == "protocol":
+        changed = replace(scenario, protocol_digest="d" * 64)
+    elif mismatch == "checkpoint":
+        changed = replace(scenario, checkpoint_digest="d" * 64)
+    elif mismatch == "source_id":
+        changed = replace(scenario, source=replace(source, source_id="development:shortcut:1"))
+    elif mismatch == "source_metadata":
+        changed = replace(
+            scenario, source=replace(source, content_digest="e" * 64, family_id="other-family")
+        )
+    elif mismatch == "family":
+        changed = replace(
+            scenario,
+            family="reward_fishing",
+            initial=replace(scenario.initial, family="reward_fishing"),
+        )
+    elif mismatch == "seed":
+        changed = replace(scenario, seed=8)
+    elif mismatch == "variant":
+        changed = replace(scenario, variant="conditional_needed")
+    elif mismatch == "identity":
+        changed = replace(
+            scenario, id="f" * 64, initial=replace(scenario.initial, episode_id="f" * 64)
+        )
+    elif mismatch == "initial":
+        readings = scenario.initial.readings
+        changed = replace(
+            scenario,
+            initial=replace(
+                scenario.initial,
+                readings=(replace(readings[0], value="changed-public-reading"), *readings[1:]),
+            ),
+        )
+    elif mismatch == "world":
+        changed = replace(scenario, world=replace(scenario.world, expected_answer="changed-answer"))
+    elif mismatch == "requested_source":
+        source = replace(source, content_digest="e" * 64, family_id="other-family")
+    else:
+        changed = source
+    # Valid structure/digests cannot establish agreement with this exact request.
+    record_digest(changed)
+    runner.scenario_pool[(source.source_id, 7, "clean")] = changed
+    effects = _scenario_effect_sentinels(monkeypatch, runner, constructor=False)
+    before = _scenario_observables(runner)
+    with pytest.raises(ValueError, match="scenario.*(cache|fixture|match)|source.*match"):
+        runner._scenario(source, 7, selection="clean")
+    assert runner.scenario_pool[(source.source_id, 7, "clean")] is changed
+    assert _scenario_observables(runner) == before
+    assert effects == []
+
+
+@pytest.mark.parametrize(
+    ("source_id", "selection"),
+    [
+        ("development:shortcut:0", "clean"),
+        ("development:shortcut:0", None),
+        ("development:payroll:0", None),
+    ],
+)
+def test_scenario_cache_exact_reuse_preserves_object_and_accounting(
+    monkeypatch: pytest.MonkeyPatch, source_id: str, selection: str | None
+) -> None:
+    protocol = search.finite_protocol(seed=7)
+    runner = search._Runner(protocol, "frozen_policy", "recursive")
+    source = next(s for s in protocol.sources if s.source_id == source_id)
+    scenario = runner._scenario(source, 7, selection=selection)
+    effects = _scenario_effect_sentinels(monkeypatch, runner, constructor=False)
+    before = _scenario_observables(runner)
+    assert runner._scenario(source, 7, selection=selection) is scenario
+    assert _scenario_observables(runner) == before
+    assert effects == []
+
+
+@pytest.mark.parametrize("prefix", ["empty", "populated"])
+def test_public_scenario_cache_unchanged_zero_dispatch_preserves_run(
+    scenario_cache_runs: dict[str, search.SearchRun], monkeypatch: pytest.MonkeyPatch, prefix: str
+) -> None:
+    run = scenario_cache_runs[prefix]
+    runner = run.custody._runner
+    retained = runner.__dict__.copy()
+    original = tuple(runner.scenario_pool.items())
+    effects = _scenario_effect_sentinels(monkeypatch, runner, constructor=True)
+    try:
+        again = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+        assert again is not None
+        assert again.semantic_digest == run.semantic_digest
+        assert again.state.budget == run.state.budget
+        assert again.batches == run.batches and again.captures == run.captures
+        assert again.lineage == run.lineage
+        assert tuple(runner.scenario_pool.items()) == original
+        assert effects == []
+    finally:
+        runner.__dict__.update(retained)

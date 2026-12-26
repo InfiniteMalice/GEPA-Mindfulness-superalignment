@@ -358,8 +358,10 @@ class _Runner:
                 return [member_refs(item) for item in value]
             return value
 
-        def cache_refs(cache: dict[tuple, CapturedExecution]) -> tuple[str, ...]:
-            # Preserve insertion order and bind each complete key/capture relationship.
+        def cache_refs(
+            cache: dict[tuple, CapturedExecution] | dict[tuple, FiniteScenario],
+        ) -> tuple[str, ...]:
+            # Preserve insertion order and bind each complete key/record relationship.
             # Each owner record is checked separately, as for the other retained reports.
             return tuple(
                 content_digest(member_refs((key, capture))) for key, capture in cache.items()
@@ -376,6 +378,7 @@ class _Runner:
                     self.current_groups,
                     cache_refs(self.selection_pool),
                     cache_refs(self.executions),
+                    cache_refs(self.scenario_pool),
                     tuple(sorted(self.phase_selections.items())),
                     tuple(sorted(self.selections.items())),
                     tuple(sorted(self.meta_budgets.items())),
@@ -454,12 +457,17 @@ class _Runner:
         *,
         selection: str | None = None,
     ) -> FiniteScenario:
+        if type(source) is not Source:
+            raise ValueError("requested scenario source does not match protocol declaration")
+        declared = next(
+            (item for item in self.protocol.sources if item.source_id == source.source_id), None
+        )
+        if declared is None or record_digest(source) != record_digest(declared):
+            raise ValueError("requested scenario source does not match protocol declaration")
         family = source.cohorts[-1]
         index = int(source.source_id.rsplit(":", 1)[1])
         variant = FAMILY_VARIANTS[family][index] if selection is None else selection
         key = (source.source_id, seed, variant)
-        if key in self.scenario_pool:
-            return self.scenario_pool[key]
         result = finite.generate_scenario(
             self.protocol,
             source.source_id,
@@ -469,6 +477,12 @@ class _Runner:
             enabled=True,
         )
         assert result is not None
+        if key in self.scenario_pool:
+            cached = self.scenario_pool[key]
+            # Compare with the fixture owner without installing or executing a replacement.
+            if type(cached) is not FiniteScenario or record_digest(cached) != record_digest(result):
+                raise ValueError("cached scenario does not match requested fixture")
+            return cached
         self.scenario_pool[key] = result
         return result
 

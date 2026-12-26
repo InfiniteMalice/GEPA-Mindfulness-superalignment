@@ -256,11 +256,17 @@ whole-run wall time. The finite owner does not interrupt an individual Python ca
 Continuation requires the identical latest state object and its current `SearchCustody`. The
 host checks raw protocol/checkpoint/source bindings, complete `validate_lineage` ancestry,
 feedback history, work/usage records, exact retained finite/metric captures, frozen replay requests,
-replay captures and abstraction captures. The host also binds both ordered cache maps,
-`selection_pool` and `executions`, including each complete key-to-capture relationship.
+replay captures and abstraction captures. The host also binds all three ordered cache maps:
+`scenario_pool`, `selection_pool` and `executions`, including each complete key-to-record relationship.
 Before continuation effects, including a zero-dispatch continuation, the host rejects changed
-cache membership, order, keys or capture content. Those keys retain generation/stage freshness.
-Before either cache reuses a capture, the host checks the captured scenario, fixed policy and
+cache membership, order, keys or record content. Execution-cache keys retain generation/stage
+freshness. Before returning a cached scenario, the host checks the full requested source against
+its protocol declaration and compares the complete cached scenario with the finite owner's
+canonical fixture for the requested protocol, source, family, seed and effective variant.
+The host constructs a temporary expected declaration only for comparison. A mismatch raises
+without replacing the cached entry, executing a fixture or changing accounting. An exact match
+returns the original cached object. The temporary declaration confers no authority.
+Before either execution cache reuses a capture, the host checks the captured scenario, fixed policy and
 effective run condition against the request, plus the capture's phase. The required purpose is
 `policy_selection` for `selection_pool` and `fresh_evaluation` for `executions`.
 Evaluation reuse requires retained measurement and outcome records; both caches require a fixed
