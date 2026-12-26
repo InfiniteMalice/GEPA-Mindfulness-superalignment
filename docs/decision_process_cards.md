@@ -297,3 +297,51 @@ PYTHONPATH=src:. pytest -q tests/test_decision_process_cards.py \
 
 Successful tests establish these software contracts on finite fixtures. Independent
 behavioral alignment, learning effectiveness and deployment qualification remain unverified.
+
+## Native RMRO source bindings
+
+The opt-in native issuer is `evaluation.rmro.cards.write_rmro_cards`; its closed request,
+completion, review and withholding contracts are documented in [RMRO](rmro.md#native-decision-process-cards).
+It reuses this document's canonical v1 records, twenty complete field/detail rosters,
+`build_card`, `card_json` and `render_markdown`. The cooperative issuer's API and native-source
+rejection behavior are unchanged. No cooperative suite is manufactured for RMRO evidence.
+
+`SourceBinding` v1 keeps its existing field names. The RMRO mapping is exact:
+
+| Field | Native meaning |
+| --- | --- |
+| `configuration_digest` | Existing `record_digest` of the exact frozen `StudyProtocol` object |
+| `suite_sha256` | Legacy container-byte-hash slot: SHA-256 of actual native `manifest.json` bytes; this does not claim a cooperative suite |
+| `protocol_sha256` | SHA-256 of the actual data chunk containing the protocol, including its containing record when embedded; no standalone `protocol.json` exists |
+| `panel` | The requested closed `rmro_*` profile |
+| `evidence_scope` | `native_rmro_diagnostic_only` |
+| `artifact`, `artifact_sha256` | Alias and SHA-256 of the actual data chunk containing the selected root or typed member |
+| `source_object_digest` | Exact selected record digest, or latest root reference digest `snapshot.graph_digest`; never `semantic_digest` |
+| `status` | `completed`, only after the native source completion profile and current host review pass |
+| `measurements_artifact`, `measurements_sha256` | Alias and actual bytes' SHA-256 for `summary-NNNNNN.json` at the latest committed sequence |
+
+Aliases are assigned by lexicographically sorting the complete tuples of relative path
+components in the pinned native `Reader.files` inventory. Index 0 is
+`native-member-000000.json`, index 1 is `native-member-000001.json`, and so on. The alias suffix
+is an identifier convention even for a binary source member. These aliases name privately
+retained source files; they are not copies emitted alongside the card. Every private source
+manifest descriptor maps one alias to its exact relative path, byte count and SHA-256. The host
+receives and must independently retain/dereference the complete ordered mapping. Public files
+contain aliases and opaque identities, never host filesystem paths.
+
+A pointer such as `/native-member-000002.json/members/3/record/decision` resolves against the
+actual JSON bytes at the mapped path. Record members use `/members/N/record`; container members
+use `/members/N/fields`. A search protocol is embedded under its SearchState record's
+`/record/protocol`; an experiment protocol is embedded under its ExperimentPlan's
+`/record/protocol`. A CPU protocol is its own record member. Summary observations resolve
+against actual current summary JSON. The issuer resolves every emitted field/evidence pointer
+before final review. Byte hashes identify containing files; canonical object digests identify
+the selected objects within them. Neither hash kind establishes originating custody.
+
+The native manifest remains `rmro-artifact-v1` with exactly `format`, `kind`, `profile`, `seed`,
+`protocol_digest`, `source_roster_digest`, `checkpoint_digest`, `confers_authority`.
+`validation_scope=canonical_integrity_and_declaration_bindings_only` and
+`confers_authority=false` remain explicit in review. Complete byte-bound declarations and
+current independent source/final-card review are required together. All cards remain inert,
+with `optimizer_input=false` and `authority_granted=false`; retained `HIDDEN_EVAL` restrictions
+cannot be laundered through the public diagnostic projection.
