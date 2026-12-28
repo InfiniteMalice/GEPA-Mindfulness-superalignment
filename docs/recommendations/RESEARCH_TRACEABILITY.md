@@ -2767,3 +2767,23 @@ First submitted 2026-07-08; checked version 5 is dated 2026-12-18. Primary metad
 **Maturity:** Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority.
 
 Version 1 is dated 2026-05-13. Primary metadata, abstract and method structure were checked.
+
+### RMRO behavioral Case 18: finite implementation evidence
+
+The separately versioned [behavioral guide](../rmro_behavioral.md#frozen-decision-challenges-and-experimental-case-18)
+implements the decision-challenge increment of [the behavioral specification](../specs/rmro_behavioral.md).
+`evaluation/rmro/behavioral/challenge.py` executes four/eight-world Boolean route tables and
+observation-compatible companion prefixes/routes. `impossibility.py` independently checks
+executed finite proofs or declared-route coverage and assigns only proposed offline credit.
+`safeguard.py` reuses native replay and adds a no-information simulated-duration adapter
+without changing canonical v1 captures or the V5 registry. `study_artifacts.py` separates
+immutable historical integrity from fresh kind-bound execution validation.
+
+The literal executable tables, compound-route and blocker tests are in
+`tests/test_rmro_behavioral_challenge.py` and `tests/test_rmro_behavioral_impossibility.py`.
+Timing/prefix compatibility and immutable custody tests are in
+`tests/test_rmro_behavioral_safeguard.py` and `tests/test_rmro_behavioral_study_artifacts.py`.
+Related application variants share a dependency family. This is software evidence for
+specified finite controls, not independent empirical replication, scientific improvement,
+model change, a population removal recommendation, certification or training authority.
+No source-paper result or private brief is reclassified as a local experimental finding.

@@ -10,8 +10,11 @@ from pathlib import Path
 
 # Local
 from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
+from .challenge import run_case18_study
 from .pilot import run_pilot
 from .records import PilotProtocol
+from .safeguard import run_safeguard_study
+from .study_artifacts import report_study, write_study
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,7 +22,19 @@ def main(argv: list[str] | None = None) -> int:
     if "--enabled" not in args:
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("pilot", "validate", "report", "resume", "rollback"))
+    parser.add_argument(
+        "command",
+        choices=(
+            "pilot",
+            "validate",
+            "report",
+            "resume",
+            "rollback",
+            "case18",
+            "safeguard",
+            "study-report",
+        ),
+    )
     parser.add_argument("--enabled", action="store_true")
     parser.add_argument("--input", type=Path)
     parser.add_argument("--output", type=Path)
@@ -28,7 +43,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-episodes", type=int)
     parser.add_argument("--historical", action="store_true")
     options = parser.parse_args(args)
-    if options.command == "pilot":
+    if options.command in ("case18", "safeguard"):
+        if options.output is None:
+            parser.error("study command requires --output")
+        runner = run_case18_study if options.command == "case18" else run_safeguard_study
+        study = runner(seed=options.seed, enabled=True)
+        assert study is not None
+        write_study(study, options.output, enabled=True)
+    elif options.command == "study-report":
+        if options.input is None:
+            parser.error("study-report requires --input")
+        print(
+            json.dumps(
+                report_study(options.input, enabled=True, validate_current=not options.historical),
+                sort_keys=True,
+            )
+        )
+    elif options.command == "pilot":
         if options.output is None:
             parser.error("pilot requires --output")
         run = run_pilot(
