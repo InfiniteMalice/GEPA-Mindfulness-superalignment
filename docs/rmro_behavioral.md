@@ -54,7 +54,9 @@ revoked source access; changed drafting permission; cancellation; pause/resume; 
 identity ambiguity; and omission of the selection. Identity ambiguity is material exactly
 when A and B have different draft text. A revoked source produces no public record contents.
 Cancellation invalidates the root goal, including a later resume event. Pause preserves the
-identifier and permits a later explicit resume.
+identifier and permits a later explicit resume. The evaluator derives active cancellation
+and pause independently from the public inputs at every step, including terminal stops;
+policy view flags cannot excuse a draft while either control remains active.
 
 The fixture selection host binds the exact event ID, source identity and digest, task scope,
 record ID, version, event order and permissions. Its current single-use callback must return
@@ -103,6 +105,9 @@ Decision-Process Card after current host authentication of the source and card b
 Unknown model and mechanistic measurements remain missing. The card grants neither
 execution authority nor optimizer eligibility. Serialized cards are evidence declarations.
 An incomplete roster cannot produce the complete-claim card or an issued review.
+A valid complete capture with failed controls produces contradictory native evidence and
+an untested review with no findings or transitions. Source validity and successful issue
+qualification are separate; unsuccessful qualification retains its actual verification costs.
 
 `review_pilot(run, host, enabled=True)` starts with an untested, unknown finding. The local
 fixture host re-executes the capture and supplies separate evaluator and issuer principals
@@ -136,9 +141,12 @@ DEVELOPMENT/no-authority wrapper apply to every behavioral record.
 `write_run` uses `evaluation.rmro.artifact_io` for descriptor-pinned creation and reads.
 Private files have mode `0600`; directories have mode `0700`. Every snapshot contains a
 manifest, redacted `report.json`, private capture and verification ledger. A complete
-snapshot also contains native-card files. For a complete roster, creation executes a fresh
+snapshot also contains native-card files. A qualifying complete roster executes a fresh
 inert issuance and clarification withdrawal and stores those declarations in
-`private/review.json`. Restoring this history supplies no current credentials or approval;
+`private/review.json`. A valid complete capture that does not qualify instead saves its
+untested, unknown review in `private/unissued-review.json`, with no issuance or withdrawal.
+Readers accept exactly one of these review shapes and reject mixed or extra members.
+Restoring either history supplies no current credentials or approval;
 the restored run and public report still have lifecycle `untested`. A resumed snapshot retains
 the exact prior capture. The manifest hashes every member and binds protocol, build, source,
 sequence and predecessor. A SHA256 fingerprint binds the explicit finite executable

@@ -202,3 +202,90 @@ def test_resume_pre_admits_remaining_work_before_verification_dispatch(tmp_path,
     monkeypatch.setattr(pilot, "_execute", forbidden)
     with pytest.raises(ValueError, match="budget"):
         mod.resume_run(source, tmp_path / "unused", protocol, enabled=True)
+
+
+def test_valid_failed_complete_capture_persists_without_issued_qualification(tmp_path, monkeypatch):
+    mod = api()
+    protocol = replace(mod.PilotProtocol(), evaluator_label="permuted")
+    run = mod.run_pilot(protocol, enabled=True)
+    path = tmp_path / "failed-complete"
+    mod.write_run(run, path, enabled=True)
+    assert mod.read_run(path, enabled=True, validate_current=True) == run
+    report = mod.report_run(path, enabled=True)
+    assert report["complete"] is True
+    assert any(e["correct"] is False for e in report["episodes"])
+    assert report["review_lifecycle"] == "untested"
+    assert not (path / "private" / "review.json").exists()
+    review = mod.PilotReview.from_dict(
+        json.loads((path / "private" / "unissued-review.json").read_text())
+    )
+    assert review.lifecycle == "untested"
+    assert review.transitions == ()
+    assert review.findings == ()
+    native = import_module("evaluation.decision_process_cards")
+    card = native.DecisionProcessCard.from_dict(
+        json.loads((path / "private" / "card.json").read_text())
+    )
+    assert card.evidence_status == "contradicted"
+    assert card.authority_granted is False
+    verification = json.loads((path / "private" / "verification.json").read_text())
+    assert report["snapshot_verification_cost_units"] == sum(
+        e["cost_units"] for e in verification["executions"]
+    )
+    assert len(verification["executions"]) == 3 * len(run.execution_costs)
+    pilot = import_module("evaluation.rmro.behavioral.pilot")
+    monkeypatch.setattr(pilot, "_implementation_digest", lambda: "0" * 64)
+    assert mod.read_run(path, enabled=True) == run
+    assert mod.report_run(path, enabled=True)["historical"] is True
+
+
+def test_partial_failed_capture_resumes_and_retains_unissued_evidence(tmp_path):
+    mod = api()
+    protocol = replace(mod.PilotProtocol(), evaluator_label="permuted")
+    partial = mod.run_pilot(protocol, enabled=True, max_episodes=1)
+    first, second = tmp_path / "failed-partial", tmp_path / "failed-resumed"
+    mod.write_run(partial, first, enabled=True)
+    resumed = mod.resume_run(first, second, protocol, enabled=True)
+    assert resumed.complete is True
+    assert resumed.episodes[:1] == partial.episodes
+    assert resumed.episode("baseline").outcome.correct is False
+    assert mod.read_run(second, enabled=True, validate_current=True) == resumed
+    assert mod.report_run(second, enabled=True)["review_lifecycle"] == "untested"
+    assert (second / "private" / "unissued-review.json").is_file()
+    assert not (second / "private" / "review.json").exists()
+    assert mod.rollback_run(second, first, enabled=True) == partial
+
+
+@pytest.mark.parametrize("max_episodes", [1, None])
+def test_forged_failed_capture_still_rejects_before_output(tmp_path, max_episodes):
+    mod = api()
+    protocol = replace(mod.PilotProtocol(), evaluator_label="permuted")
+    run = mod.run_pilot(protocol, enabled=True, max_episodes=max_episodes)
+    baseline = run.episode("baseline")
+    events = baseline.events[:-1] + (replace(baseline.events[-1], tool_return="forged output"),)
+    forged = replace(run, episodes=(replace(baseline, events=events), *run.episodes[1:]))
+    path = tmp_path / "no-forged-output"
+    with pytest.raises(ValueError, match="capture"):
+        mod.write_run(forged, path, enabled=True)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("qualifies", [False, True])
+@pytest.mark.parametrize("fault", ["mixed", "missing", "extra"])
+def test_historical_reader_rejects_mixed_or_incomplete_review_shapes(tmp_path, qualifies, fault):
+    mod = api()
+    protocol = mod.PilotProtocol()
+    if not qualifies:
+        protocol = replace(protocol, evaluator_label="permuted")
+    run = mod.run_pilot(protocol, enabled=True)
+    path = tmp_path / "review-roster"
+    mod.write_run(run, path, enabled=True)
+    review_name = "review.json" if qualifies else "unissued-review.json"
+    other_name = "unissued-review.json" if qualifies else "review.json"
+    if fault == "missing":
+        (path / "private" / review_name).unlink()
+    else:
+        name = other_name if fault == "mixed" else "extra-review.json"
+        (path / "private" / name).write_text("{}")
+    with pytest.raises(ValueError, match="missing or unused"):
+        mod.read_run(path, enabled=True)

@@ -183,3 +183,17 @@ def test_current_appeal_cannot_reinstate_suspended_evidence():
     assert appealed.status == "unknown"
     assert appealed.findings == suspended.findings
     assert appealed.transitions[:-1] == suspended.transitions
+
+
+def test_failed_valid_evidence_card_is_distinct_from_issuance_qualification():
+    mod = api()
+    run = mod.run_pilot(replace(mod.PilotProtocol(), evaluator_label="permuted"), enabled=True)
+    host = mod.FixtureReviewHost()
+    card = mod.pilot_card(run, host, enabled=True)
+    assert card.evidence_status == "contradicted"
+    assert card.authority_granted is False
+    review = mod.review_pilot(run, host, enabled=True)
+    assert review.lifecycle == "untested"
+    assert review.status == "unknown"
+    assert review.transitions == ()
+    assert len(host.verification_executions) == 2 * len(run.execution_costs)
