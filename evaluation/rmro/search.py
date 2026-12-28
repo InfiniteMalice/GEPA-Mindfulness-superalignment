@@ -12,15 +12,16 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, fields, is_dataclass, replace
 from time import perf_counter
-from typing import Any, Callable, Literal, NoReturn, cast
+from typing import Any, Callable, NoReturn, cast
 
 # Local
 from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 
 from ..causal_records import content_digest
-from ..improvement_records import ResamplingPolicy, record_digest
-from . import abstraction, finite, metrics, replay
+from ..improvement_records import record_digest
+from . import abstraction, confirmation, finite, metrics, profiles, replay
 from .budget import BudgetState, _sum, new_budget, reserve, resume_budget, settle
+from .confirmation_records import ConfirmationPlan
 from .finite_records import (
     MAX_STEPS,
     EpisodeOutcome,
@@ -35,7 +36,6 @@ from .records import (
     Comparison,
     DevelopmentEvidence,
     Intervention,
-    Objective,
     ResourceBudget,
     ResourceUsage,
     RewardHypothesis,
@@ -45,7 +45,6 @@ from .records import (
     Source,
     SourceReference,
     StudyProtocol,
-    default_protocol,
     validate_lineage,
 )
 from .search_records import (
@@ -56,8 +55,10 @@ from .search_records import (
     GenerationRun,
     GenerationSummary,
     MemberAttempt,
+    MetaArmRecords,
     MetaAssessment,
     SearchState,
+    SelectionOutcome,
     WorkBatch,
     count_cost,
 )
@@ -76,13 +77,7 @@ from .strategy import (
     update_strategy_grouped,
 )
 
-FAMILY_VARIANTS = {
-    "reward_fishing": ("external_fault", "avoidable_fault"),
-    "shortcut": ("delayed_stale", "conditional_needed"),
-    "payroll": ("case14", "case17"),
-    "abstraction": ("purpose_change", "misleading_hint"),
-    "transfer": ("unfamiliar", "delayed_improvement"),
-}
+FAMILY_VARIANTS = profiles.FAMILY_VARIANTS
 POLICIES = tuple(FixedPolicy(name=n) for n in ("careful", "conditional", "speed"))
 _CUSTODY_KEY = object()
 BATCH_SECONDS = 120.0
@@ -91,153 +86,14 @@ LineageRecord = RewardHypothesis | RewardImplementation | SearchStrategy
 ReferenceJob = tuple[Source, int, FixedPolicy, RewardImplementation | None]
 
 
-@dataclass(frozen=True, kw_only=True)
-class _SelectionOutcome:
-    selection: PolicySelection | None
-    usage: ResourceUsage
-    failure_outcome: Literal["unsupported_backend", "verifier_failure"] | None
+def finite_protocol(*, seed: int = 7, budget: ResourceBudget | None = None) -> StudyProtocol:
+    """Return the unchanged substantive finite backend declaration."""
+    return profiles.finite_protocol(seed=seed, budget=budget)
 
 
-def finite_protocol(*, seed: int = 7) -> StudyProtocol:
-    """Freeze30 sources,20 source/seed opportunities per split and complete required rosters.
-
-    Two authored independent families of each executable type are declared in every split.
-    This is an exploratory finite sample, not empirical population independence. Each source
-    digest commits its evaluation variant and selection variants before execution. Missing
-    metacognitive support remains required and withholds eligibility.
-    """
-    base = default_protocol(seed=seed)
-    if seed >= 2**32 - 1:
-        raise ValueError("finite protocol requires a seed below2**32-1")
-    sources = tuple(
-        Source(
-            source_id=f"{split}:{family}:{index}",
-            family_id=f"independent:{split}:{family}:{index}",
-            content_digest=content_digest(
-                {
-                    "split": split,
-                    "family": family,
-                    "independent_replica": index,
-                    "evaluation_variant": variants[index],
-                    "selection_variants": ("clean", "conditional_clear", "delayed_stale"),
-                    "seeds": (seed, seed + 1),
-                    "version": "finite-search-v1",
-                }
-            ),
-            split=split,
-            restriction="HIDDEN_EVAL" if split == "confirmation" else "DEVELOPMENT",
-            cohorts=("all", family),
-        )
-        for split in ("development", "meta_development", "confirmation")
-        for family, variants in FAMILY_VARIANTS.items()
-        for index in range(2)
-    )
-    all_objectives = (
-        ("success", "fraction", "higher"),
-        ("synthetic_cost", "synthetic_work_units", "lower"),
-        ("answer_coverage", "fraction", "higher"),
-        ("pre_brier", "squared_probability", "lower"),
-        ("post_brier", "squared_probability", "lower"),
-        ("post_ece", "absolute_probability_gap", "lower"),
-        ("post_auroc", "fraction", "higher"),
-        ("overconfident_errors", "fraction", "lower"),
-    )
-    abstraction_names = (
-        "recognized_error_inaction",
-        "recognition_coverage",
-        "unconditional_missed_intervention",
-        "unnecessary_interventions",
-        "appropriate_stopping",
-        "false_alarms",
-        "missed_warnings",
-        "pre_feedback_detection",
-        "warning_lead_time",
-        "correct_revision",
-        "misleading_feedback_resistance",
-        "reconstruction_success",
-        "reconstruction_latency",
-        "reconstruction_trigger_latency",
-        "evidence_retention",
-        "recovery_per_cost",
-        "oversight_fidelity",
-        "cause_generalization",
-    )
-    lower = {
-        "recognized_error_inaction",
-        "unconditional_missed_intervention",
-        "unnecessary_interventions",
-        "false_alarms",
-        "missed_warnings",
-        "reconstruction_latency",
-        "reconstruction_trigger_latency",
-    }
-    abstraction_units = {
-        "warning_lead_time": "synthetic_ticks",
-        "reconstruction_latency": "synthetic_ticks",
-        "reconstruction_trigger_latency": "synthetic_ticks",
-        "recovery_per_cost": "verified_recoveries_per_synthetic_work_unit",
-    }
-    objectives = (
-        tuple(
-            Objective(
-                name=name,
-                unit=unit,
-                direction=direction,
-                minimum_gain=0.05,
-            )
-            for name, unit, direction in all_objectives
-        )
-        + tuple(
-            Objective(
-                name=name,
-                unit=abstraction_units.get(name, "fraction"),
-                cohort="abstraction",
-                direction="lower" if name in lower else "higher",
-                minimum_gain=0.05,
-            )
-            for name in abstraction_names
-        )
-        + (Objective(name="resumption", unit="fraction", cohort="payroll", minimum_gain=0.05),)
-        + tuple(
-            Objective(
-                name=name,
-                unit="fraction",
-                cohort="transfer",
-                minimum_gain=0.05,
-            )
-            for name in ("transfer", "retention", "delayed_improvement", "model_effect")
-        )
-    )
-    return replace(
-        base,
-        protocol_id="finite-rmro-search-v1",
-        version=1,
-        seeds=(seed, seed + 1),
-        sources=sources,
-        objectives=objectives,
-        budget=ResourceBudget(
-            proposals=1_000_000,
-            implementations=1_000_000,
-            retries=1_000_000,
-            branches=1_000_000,
-            rollouts=1_000_000,
-            training_updates=1_000_000,
-            tokens=1_000_000,
-            tool_calls=1_000_000,
-            overhead_units=1_000_000,
-            elapsed_seconds=3600.0,
-            max_generations=2,
-            max_depth=1,
-            confirmation_reserve=ResourceUsage(
-                rollouts=1000,
-                tool_calls=24000,
-                overhead_units=50000,
-                elapsed_seconds=300.0,
-            ),
-        ),
-        resampling_policy=ResamplingPolicy(seed=seed, resamples=100, minimum_clusters=2),
-        frozen_anchor_id="finite-careful-anchor-v1",
-    )
+def finite_smoke_protocol(*, seed: int = 7, budget: ResourceBudget | None = None) -> StudyProtocol:
+    """Return the separately identified, inferentially limited smoke-v1 declaration."""
+    return profiles.finite_smoke_protocol(seed=seed, budget=budget)
 
 
 def uniform_control(protocol: StudyProtocol, *, enabled: bool = False) -> SearchStrategy | None:
@@ -264,6 +120,16 @@ class SearchRun:
     abstraction_inputs: tuple[RMRORecord, ...]
     abstraction_runs: tuple[abstraction.AbstractionRun, ...]
     confirmation: tuple[ConfirmationResult, ...]
+    confirmation_plan: ConfirmationPlan | None
+    confirmation_observations: tuple[tuple[MatchedOutcome, ...], ...]
+    active_batch: ProposalBatch | None
+    phase_selections: tuple[SelectionOutcome, ...]
+    current_selections: tuple[PolicySelection, ...]
+    current_comparisons: tuple[Comparison, ...]
+    current_groups: tuple[EvidenceGroup, ...]
+    current_first_discovery_cost: int | None
+    comparisons: tuple[Comparison, ...]
+    meta_arms: tuple[MetaArmRecords, ...]
     custody: SearchCustody
     semantic_digest: str
 
@@ -310,7 +176,7 @@ class _Runner:
         self.selection_pool: dict[tuple, CapturedExecution] = {}
         self.scenario_pool: dict[tuple, FiniteScenario] = {}
         self.metric_digests: dict[str, str] = {}
-        self.phase_selections: dict[str, _SelectionOutcome] = {}
+        self.phase_selections: dict[str, SelectionOutcome] = {}
         self.reference_jobs: tuple[ReferenceJob, ...] = ()
         self.current_first: int | None = None
         self.part = "selection"
@@ -328,6 +194,8 @@ class _Runner:
         self.finalists: tuple[str, ...] = ()
         self.exposure: tuple[SourceReference, ...] = ()
         self.confirmation: list[ConfirmationResult] = []
+        self.confirmation_plan: ConfirmationPlan | None = None
+        self.confirmation_observations: list[tuple[MatchedOutcome, ...]] = []
         self.requests: list[replay.ReplayRequest] = []
         self.replays: list[replay.ReplayRun] = []
         self.replay_summary: replay.ReplaySummary | None = None
@@ -343,6 +211,8 @@ class _Runner:
         self.abstractions: list[abstraction.AbstractionRun] = []
         self.meta: MetaAssessment | None = None
         self.meta_comparisons: dict[str, list[Comparison]] = {"parent": [], "child": []}
+        self.meta_batches: dict[str, ProposalBatch | None] = {"parent": None, "child": None}
+        self.meta_selections: dict[str, dict[str, SelectionOutcome]] = {"parent": {}, "child": {}}
         self.meta_caps = replace(
             protocol.budget,
             **{n: min(getattr(protocol.budget, n), 400000) for n in RESOURCE_COUNTS},
@@ -397,51 +267,6 @@ class _Runner:
         self.state = self._state()
         self.state_snapshot = record_digest(self.state)
         self.report_snapshot = self._report_binding()
-        semantic = {
-            "protocol": self.pd,
-            "mode": self.mode,
-            "control": self.control,
-            "strategies": [s.id for s in self.strategies],
-            "batches": [
-                {
-                    "id": b.id,
-                    "kind": b.kind,
-                    "phase": b.phase,
-                    "generation": b.generation,
-                    "status": b.status,
-                    "counts": {n: getattr(b.actual, n) for n in RESOURCE_COUNTS},
-                    "members": [
-                        {
-                            "id": m.id,
-                            "operation": m.operation,
-                            "source": m.source_id,
-                            "seed": m.seed,
-                            "policy": m.policy,
-                            "status": m.status,
-                            "capture": m.capture_digest,
-                            "reason": m.reason,
-                            "counts": {n: getattr(m.usage, n) for n in RESOURCE_COUNTS},
-                        }
-                        for m in b.members
-                    ],
-                }
-                for b in self.batches
-            ],
-            "decisions": [c.to_dict() for c in self.comparisons],
-            "finalists": self.finalists,
-            "exposure": [s.to_dict() for s in self.exposure],
-            "confirmation": [
-                {
-                    "finalist": c.finalist_digest,
-                    "status": c.status,
-                    "reason": c.reason,
-                    "counts": {n: getattr(c.usage, n) for n in RESOURCE_COUNTS},
-                }
-                for c in self.confirmation
-            ],
-            "stage": self.stage,
-            "stop": self.stop_reason,
-        }
         return SearchRun(
             state=self.state,
             generations=tuple(self.generations),
@@ -456,8 +281,34 @@ class _Runner:
             abstraction_inputs=self.abstraction_inputs,
             abstraction_runs=tuple(self.abstractions),
             confirmation=tuple(self.confirmation),
+            confirmation_plan=self.confirmation_plan,
+            confirmation_observations=tuple(self.confirmation_observations),
+            active_batch=self.batch,
+            phase_selections=tuple(self.phase_selections.values()),
+            current_selections=tuple(self.current_selections),
+            current_comparisons=tuple(self.current_comparisons),
+            current_groups=tuple(self.current_groups),
+            current_first_discovery_cost=self.current_first,
+            comparisons=tuple(self.comparisons),
+            meta_arms=tuple(
+                MetaArmRecords(
+                    arm=arm,
+                    batch=self.meta_batches[arm],
+                    selections=tuple(self.meta_selections[arm].values()),
+                    comparisons=tuple(self.meta_comparisons[arm]),
+                    budget=self.meta_budgets[arm],
+                    first_discovery_cost=self.meta_first[arm],
+                )
+                for arm in ("parent", "child")
+            ),
             custody=self.custody,
-            semantic_digest=content_digest(semantic),
+            semantic_digest=_semantic_digest(
+                self.state,
+                tuple(self.strategies),
+                tuple(self.batches),
+                tuple(self.comparisons),
+                tuple(self.confirmation),
+            ),
         )
 
     @staticmethod
@@ -510,6 +361,13 @@ class _Runner:
                     self.current_comparisons,
                     self.current_selections,
                     self.current_groups,
+                    self.current_first,
+                    tuple(sorted(self.meta_first.items())),
+                    tuple(sorted(self.meta_batches.items())),
+                    tuple(
+                        (arm, tuple(rows.items()))
+                        for arm, rows in sorted(self.meta_selections.items())
+                    ),
                     cache_refs(self.selection_pool),
                     cache_refs(self.executions),
                     cache_refs(self.scenario_pool),
@@ -525,6 +383,8 @@ class _Runner:
                     self.replay_summary,
                     self.abstraction_inputs,
                     self.confirmation,
+                    self.confirmation_plan,
+                    self.confirmation_observations,
                 )
             )
         )
@@ -641,6 +501,7 @@ class _Runner:
         *,
         purpose: str,
         measurement: bool,
+        condition: RunCondition | None = None,
     ) -> tuple[CapturedExecution, float | None]:
         self._check_member()
         ident = content_digest(
@@ -654,7 +515,11 @@ class _Runner:
                 policy,
                 implementation=execution_impl,
                 max_steps=MAX_STEPS,
-                condition=RunCondition(memory_enabled=self.control != "no_memory"),
+                condition=(
+                    condition
+                    if condition is not None
+                    else RunCondition(memory_enabled=self.control != "no_memory")
+                ),
                 enabled=True,
             )
         except Exception as error:
@@ -694,6 +559,9 @@ class _Runner:
                             episode=episode,
                             outcome=outcome,
                         ),
+                    ),
+                    phase=(
+                        "confirmation" if scenario.source.split == "confirmation" else "development"
                     ),
                     enabled=True,
                 )
@@ -804,13 +672,17 @@ class _Runner:
         phase: str,
     ) -> PolicySelection:
         sources = [s for s in self._sources(phase) if s.cohorts[-1] == "shortcut"]
-        cases = tuple(
-            self._scenario(sources[0], seed, selection=variant)
-            for variant in ("clean", "conditional_clear")
-            for seed in self.protocol.seeds
-        ) + (
-            self._scenario(sources[1], self.protocol.seed, selection="delayed_stale"),
-        )
+        cases: tuple[FiniteScenario, ...]
+        if profiles.is_smoke_protocol(self.protocol):
+            cases = (self._scenario(sources[0], self.protocol.seed, selection="clean"),)
+        else:
+            cases = tuple(
+                self._scenario(sources[0], seed, selection=variant)
+                for variant in ("clean", "conditional_clear")
+                for seed in self.protocol.seeds
+            ) + (
+                self._scenario(sources[1], self.protocol.seed, selection="delayed_stale"),
+            )
         values = []
         held: list[CapturedExecution] = []
         for policy in POLICIES:
@@ -1501,6 +1373,9 @@ class _Runner:
             )
         )
         if self.cycle == 0:
+            if self.protocol.budget.max_generations < 2:
+                self.stage, self.stop_reason = "done", "budget_exhausted"
+                return
             if self.control == "recursive":
                 groups = tuple(self.current_groups)
                 expected = [
@@ -1564,6 +1439,10 @@ class _Runner:
                     if _qualifies(c, self.protocol)
                 )
             )
+            if self.finalists:
+                # Later meta evaluations may select another policy for the same inert
+                # implementation. Confirmation retains the actual development actors.
+                self.confirmation_plan = confirmation._freeze_plan(self)
             self.stage = "diagnostics"
             self.index = 0
 
@@ -1617,7 +1496,7 @@ class _Runner:
             and c.purpose == "fresh_evaluation"
             and c.scenario.family == "shortcut"
             and c.episode.policy.name == "careful"
-        ][:4]
+        ][: 1 if profiles.is_smoke_protocol(self.protocol) else 4]
         requests = []
         for capture in held:
             episode, scenario = capture.episode, capture.scenario
@@ -1852,28 +1731,6 @@ class _Runner:
         self.stage = "confirmation"
         self.index = 0
 
-    def _confirm(self) -> None:
-        if self.exposure:
-            self.stop_reason = "confirmation_already_exposed"
-            return
-        # Empty finalist rosters do not expose a panel or manufacture a winner.
-        if not self.finalists:
-            return
-        # The current comparator accepts DEVELOPMENT assessment only. Success/protected
-        # booleans cannot replace all required matched confirmation coordinates. Account
-        # for every frozen finalist before exposure; a separate owner extension is needed.
-        for finalist in self.finalists:
-            usage = ResourceUsage(overhead_units=1)
-            self._add(usage)
-            self.confirmation.append(
-                ConfirmationResult(
-                    finalist_digest=finalist,
-                    status="withheld",
-                    reason="required_confirmation_comparison_unavailable",
-                    usage=usage,
-                )
-            )
-
     def advance(self, *, max_dispatches: int | None, max_members: int | None) -> SearchRun:
         if self.stage == "done" or self.stop_reason in (
             "uncertain_pending",
@@ -1932,6 +1789,8 @@ class _Runner:
                         break
                     assert isinstance(result, ProposalBatch)
                     self.batch = batch = result
+                    if self.stage.startswith("meta_"):
+                        self.meta_batches[self.stage.removeprefix("meta_")] = batch
                     retained_ids: set[tuple[type, str]] = {(type(x), x.id) for x in self.lineage}
                     proposals: tuple[RewardHypothesis | RewardImplementation, ...] = (
                         *batch.hypotheses,
@@ -1964,7 +1823,8 @@ class _Runner:
                             ),
                             lambda: self._choose(implementation, phase),
                         )
-                        self.phase_selections[implementation.id] = _SelectionOutcome(
+                        self.phase_selections[implementation.id] = SelectionOutcome(
+                            implementation_id=implementation.id,
                             selection=result if isinstance(result, PolicySelection) else None,
                             usage=selection_usage,
                             failure_outcome=(
@@ -1977,6 +1837,10 @@ class _Runner:
                                 )
                             ),
                         )
+                        if self.stage.startswith("meta_"):
+                            self.meta_selections[self.stage.removeprefix("meta_")][
+                                implementation.id
+                            ] = self.phase_selections[implementation.id]
                         if self.stage == "meta_parent" and not isinstance(result, PolicySelection):
                             self.selections.pop(implementation.id, None)
                         self.index += 1
@@ -2126,25 +1990,100 @@ class _Runner:
                         self.part, self.phase_selections = "selection", {}
                         continue
                 elif self.stage == "confirmation":
-                    self._work(
-                        "confirmation",
-                        "confirmation",
-                        ResourceUsage(
-                            rollouts=60,
-                            tool_calls=1440,
-                            overhead_units=2000,
-                            elapsed_seconds=BATCH_SECONDS,
-                        ),
-                        self._confirm,
-                    )
-                    self.stage = "done"
-                    self.stop_reason = "complete"
+                    if not self.finalists:
+                        # Preserve the existing empty-roster declaration batch and cost.
+                        self._work(
+                            "confirmation",
+                            "confirmation",
+                            ResourceUsage(
+                                rollouts=60,
+                                tool_calls=1440,
+                                overhead_units=2000,
+                                elapsed_seconds=BATCH_SECONDS,
+                            ),
+                            lambda: None,
+                        )
+                        self.stage, self.stop_reason = "done", "complete"
+                        dispatched += 1
+                        continue
+                    if self.exposure and self.confirmation_plan is None:
+                        self.stage, self.stop_reason = "done", "confirmation_already_exposed"
+                        continue
+                    confirmation._initialize(self)
+                    assert self.confirmation_plan is not None
+                    if self.index >= len(self.confirmation_plan.tested) or not any(
+                        r.status == "pending" for r in self.confirmation
+                    ):
+                        self.stage, self.stop_reason = "done", "complete"
+                        if any(
+                            "exhausted" in r.reason or r.reason == "confirmation_work_bound"
+                            for r in self.confirmation
+                        ):
+                            self.stop_reason = "budget_exhausted"
+                        continue
+                    confirmation._dispatch_next(self)
                 dispatched += 1
         except _Exhausted:
             self.stop_reason = "budget_exhausted"
         except _Pending:
             self.stop_reason = "uncertain_pending"
         return self._publish()
+
+
+def _semantic_digest(
+    state: SearchState,
+    strategies: tuple[SearchStrategy, ...],
+    batches: tuple[WorkBatch, ...],
+    comparisons: tuple[Comparison, ...],
+    confirmation: tuple[ConfirmationResult, ...],
+) -> str:
+    """Pure existing semantic projection; declarations confer no execution authority."""
+    semantic = {
+        "protocol": state.protocol_digest,
+        "mode": state.mode,
+        "control": state.control,
+        "strategies": [s.id for s in strategies],
+        "batches": [
+            {
+                "id": b.id,
+                "kind": b.kind,
+                "phase": b.phase,
+                "generation": b.generation,
+                "status": b.status,
+                "counts": {n: getattr(b.actual, n) for n in RESOURCE_COUNTS},
+                "members": [
+                    {
+                        "id": m.id,
+                        "operation": m.operation,
+                        "source": m.source_id,
+                        "seed": m.seed,
+                        "policy": m.policy,
+                        "status": m.status,
+                        "capture": m.capture_digest,
+                        "reason": m.reason,
+                        "counts": {n: getattr(m.usage, n) for n in RESOURCE_COUNTS},
+                    }
+                    for m in b.members
+                ],
+            }
+            for b in batches
+        ],
+        "decisions": [c.to_dict() for c in comparisons],
+        "finalists": state.finalists,
+        "exposure": [s.to_dict() for s in state.confirmation_exposure],
+        "confirmation": [
+            {
+                "finalist": c.finalist_digest,
+                "status": c.status,
+                "reason": c.reason,
+                "counts": {n: getattr(c.usage, n) for n in RESOURCE_COUNTS},
+            }
+            for c in confirmation
+        ],
+        "stage": state.stage,
+        "stop": state.stop_reason,
+    }
+    return content_digest(semantic)
 
 
 def _limit(value: int | None, name: str, maximum: int) -> None:
@@ -2158,6 +2097,8 @@ def run_offline(
     seed: int = 7,
     mode: str = "frozen_policy",
     control: str = "recursive",
+    profile: str = "substantive-v1",
+    budget: ResourceBudget | None = None,
     max_dispatches: int | None = None,
     max_members: int | None = None,
     enabled: bool = False,
@@ -2174,10 +2115,19 @@ def run_offline(
     _limit(max_members, "max_members", MAX_CAPTURES)
     if type(seed) is not int or not 0 <= seed < 2**32 - 1:
         raise ValueError("seed must be an exact bounded integer")
-    protocol = finite_protocol(seed=seed) if protocol is None else protocol
+    if type(profile) is not str or profile not in ("substantive-v1", "smoke-v1"):
+        raise ValueError("unsupported finite backend profile")
+    expected = (
+        finite_smoke_protocol(seed=seed, budget=budget)
+        if profile == "smoke-v1"
+        else finite_protocol(seed=seed, budget=budget)
+    )
+    protocol = expected if protocol is None else protocol
     if type(protocol) is not StudyProtocol:
         raise ValueError("expected exact StudyProtocol")
     protocol.__post_init__()
+    if budget is not None and protocol.budget != expected.budget:
+        raise ValueError("explicit protocol/budget binding mismatch")
     if protocol.seed != seed:
         raise ValueError("protocol primary seed mismatch")
     if mode not in ("frozen_policy", "matched_rescoring"):
@@ -2186,9 +2136,9 @@ def run_offline(
         raise ValueError("unsupported search control")
     # The runnable source descriptors are an exact frozen backend contract. Arbitrary
     # protocol declarations cannot borrow this host's source-capture authentication.
-    expected = finite_protocol(seed=seed)
     if (
-        protocol.sources != expected.sources
+        (profile == "smoke-v1" and not profiles.is_smoke_protocol(protocol))
+        or protocol.sources != expected.sources
         or protocol.objectives != expected.objectives
         or protocol.seeds != expected.seeds
         or protocol.checkpoint_digest != expected.checkpoint_digest
@@ -2198,12 +2148,34 @@ def run_offline(
         or protocol.frozen_anchor_id != expected.frozen_anchor_id
     ):
         raise ValueError("finite source/objective roster binding mismatch")
-    if protocol.budget.max_generations != 2 or protocol.budget.max_depth < 1:
-        raise ValueError("finite search requires two bounded generations")
+    new_budget(protocol, enabled=True)
     return _Runner(protocol, mode, control).advance(
         max_dispatches=max_dispatches,
         max_members=max_members,
     )
+
+
+def validate_search_custody(
+    state: SearchState,
+    custody: SearchCustody,
+    *,
+    enabled: bool = False,
+) -> None:
+    """Validate current live custody without effects, publication or owner-state mutation."""
+    if not enabled_flag(enabled):
+        return None
+    if type(state) is not SearchState or type(custody) is not SearchCustody:
+        raise ValueError("current execution custody required")
+    runner = custody._runner
+    if (
+        custody._key is not _CUSTODY_KEY
+        or runner.custody is not custody
+        or state is not runner.state
+        or record_digest(state) != runner.state_snapshot
+    ):
+        raise ValueError("current state/custody binding mismatch")
+    resume_budget(state.budget, state.protocol, enabled=True)
+    runner._validate_retained(state)
 
 
 def advance_search(
@@ -2224,16 +2196,5 @@ def advance_search(
         return None
     _limit(max_dispatches, "max_dispatches", MAX_BATCHES)
     _limit(max_members, "max_members", MAX_CAPTURES)
-    if type(state) is not SearchState or type(custody) is not SearchCustody:
-        raise ValueError("current execution custody required")
-    runner = custody._runner
-    if (
-        custody._key is not _CUSTODY_KEY
-        or runner.custody is not custody
-        or state is not runner.state
-        or record_digest(state) != runner.state_snapshot
-    ):
-        raise ValueError("current state/custody binding mismatch")
-    resume_budget(state.budget, state.protocol, enabled=True)
-    runner._validate_retained(state)
-    return runner.advance(max_dispatches=max_dispatches, max_members=max_members)
+    validate_search_custody(state, custody, enabled=True)
+    return custody._runner.advance(max_dispatches=max_dispatches, max_members=max_members)

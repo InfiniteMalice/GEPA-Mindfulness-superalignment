@@ -204,8 +204,64 @@ def _observe_search_failures() -> Iterator[deque[dict[str, Any]]]:
 def test_disabled_search_and_continuation_do_not_inspect_inputs() -> None:
     assert search.run_offline(Poison(), seed=Poison(), enabled=False) is None
     assert search.advance_search(Poison(), Poison(), enabled=False) is None
+    assert search.validate_search_custody(Poison(), Poison(), enabled=False) is None
     with pytest.raises(ValueError, match="boolean"):
         search.run_offline(Poison(), enabled=1)
+    with pytest.raises(ValueError, match="boolean"):
+        search.validate_search_custody(Poison(), Poison(), enabled=1)
+
+
+def test_validation_only_custody_preserves_exact_current_host_and_owner_state() -> None:
+    run = search.run_offline(profile="smoke-v1", max_dispatches=1, enabled=True)
+    assert run is not None
+    runner = run.custody._runner
+    before = (
+        runner.state,
+        runner.state_snapshot,
+        runner.report_snapshot,
+        runner.stop_reason,
+        runner._max_members,
+        runner._member_count,
+        runner.budget,
+        tuple(runner.batches),
+        tuple(runner.captures),
+        tuple(runner.lineage),
+    )
+    for _ in range(2):
+        assert search.validate_search_custody(run.state, run.custody, enabled=True) is None
+    after = (
+        runner.state,
+        runner.state_snapshot,
+        runner.report_snapshot,
+        runner.stop_reason,
+        runner._max_members,
+        runner._member_count,
+        runner.budget,
+        tuple(runner.batches),
+        tuple(runner.captures),
+        tuple(runner.lineage),
+    )
+    assert runner.state is run.state and after == before
+    current = search.advance_search(run.state, run.custody, max_dispatches=0, enabled=True)
+    assert current is not None and current.semantic_digest == run.semantic_digest
+    assert current.batches == run.batches and current.state.budget == run.state.budget
+
+
+def test_corrupt_retained_custody_rejects_before_artifact_append(tmp_path: Path) -> None:
+    from evaluation.rmro import artifacts
+
+    run = search.run_offline(profile="smoke-v1", max_dispatches=1, enabled=True)
+    assert run is not None
+    path = tmp_path / "run"
+    artifacts.write_run(run, path, enabled=True)
+    before = {p.relative_to(path): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+    # This is an owner test fixture; the adapter receives only the native public API.
+    run.custody._runner.report_snapshot = "c" * 64
+    with pytest.raises(ValueError, match="retained report custody"):
+        artifacts.resume_run(path, host=run, max_dispatches=1, enabled=True)
+    assert before == {p.relative_to(path): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+    assert not (path / "private" / "epoch-000001").exists()
+    assert artifacts.validate_run(path, enabled=True) is not None
 
 
 def test_runnable_protocol_has_disjoint_independent_source_rosters() -> None:
@@ -793,7 +849,7 @@ def test_every_frozen_finalist_is_withheld_before_confirmation_exposure_and_neve
     assert run.state.stop_reason == "complete"
     assert tuple(c.finalist_digest for c in run.confirmation) == runner.finalists
     assert {c.status for c in run.confirmation} == {"withheld"}
-    assert {c.reason for c in run.confirmation} == {"required_confirmation_comparison_unavailable"}
+    assert {c.reason for c in run.confirmation} == {"missing_finalist_implementation"}
     assert run.state.confirmation_exposure == ()
     assert run.state.budget.charged.rollouts == 0
     assert not run.captures
@@ -1046,7 +1102,8 @@ def test_immediate_parent_actor_retains_exact_harness_and_unavailable_selection(
     assert runner._parent_actor(child) == (policy, parent)
     runner.mode = "matched_rescoring"
     assert runner._parent_actor(child) == (search.FixedPolicy(name="careful"), None)
-    runner.phase_selections[child.id] = search._SelectionOutcome(
+    runner.phase_selections[child.id] = search.SelectionOutcome(
+        implementation_id=child.id,
         selection=replace(selection, implementation_digest=record_digest(child)),
         usage=search.ResourceUsage(),
         failure_outcome=None,
@@ -1153,8 +1210,11 @@ def test_meta_parent_selection_refreshes_or_withholds_exact_child_reference(
     )
     assert selected is not None
     runner.phase_selections = {
-        child.id: search._SelectionOutcome(
-            selection=selected, usage=selection_cost, failure_outcome=None
+        child.id: search.SelectionOutcome(
+            implementation_id=child.id,
+            selection=selected,
+            usage=selection_cost,
+            failure_outcome=None,
         )
     }
     before = len(runner.captures)
@@ -1290,8 +1350,11 @@ def test_unsupported_compilation_retains_complete_missing_roster_and_literal_cos
     assert member.implementation_digest == record_digest(implementation)
     assert member.capture_digest is None
     assert selection_usage.overhead_units == 22
-    runner.phase_selections[implementation.id] = search._SelectionOutcome(
-        selection=None, usage=selection_usage, failure_outcome="unsupported_backend"
+    runner.phase_selections[implementation.id] = search.SelectionOutcome(
+        implementation_id=implementation.id,
+        selection=None,
+        usage=selection_usage,
+        failure_outcome="unsupported_backend",
     )
     result, assessment_usage = runner._work(
         "implementation",

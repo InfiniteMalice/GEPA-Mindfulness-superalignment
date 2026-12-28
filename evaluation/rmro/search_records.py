@@ -8,9 +8,11 @@ records, rather than one enlarged RMRO envelope. Only a current SearchCustody ca
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 # Local
 from .budget import BudgetState
+from .confirmation_records import ConfirmationResult as ConfirmationResult
 from .finite_records import Episode, EpisodeOutcome, FiniteScenario, FixedPolicy, PolicySelection
 from .metrics import FiniteMetrics
 from .records import (
@@ -30,6 +32,24 @@ from .strategy import EvidenceGroup, ProposalBatch
 
 MAX_BATCHES = 160
 MAX_CAPTURES = 4096
+
+
+@dataclass(frozen=True, kw_only=True)
+class SelectionOutcome:
+    implementation_id: str
+    selection: PolicySelection | None
+    usage: ResourceUsage
+    failure_outcome: Literal["unsupported_backend", "verifier_failure"] | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class MetaArmRecords:
+    arm: Literal["parent", "child"]
+    batch: ProposalBatch | None
+    selections: tuple[SelectionOutcome, ...]
+    comparisons: tuple[Comparison, ...]
+    budget: BudgetState
+    first_discovery_cost: int | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -188,22 +208,6 @@ class MetaAssessment:
     parent_first_discovery_cost: int | None
     child_first_discovery_cost: int | None
     frontier_improvement: float | None
-
-
-@dataclass(frozen=True, kw_only=True)
-class ConfirmationResult(RMRORecord):
-    """Explicit withholding until the comparison owner supports protected confirmation."""
-
-    finalist_digest: str
-    status: str
-    reason: str
-    usage: ResourceUsage
-
-    def _validate(self) -> None:
-        _choice(self.status, ("withheld",))
-        _choice(self.reason, ("required_confirmation_comparison_unavailable",))
-        if any(getattr(self.usage, name) for name in RESOURCE_COUNTS if name != "overhead_units"):
-            raise ValueError("withheld confirmation cannot claim execution work")
 
 
 def count_cost(usage: ResourceUsage) -> int:
