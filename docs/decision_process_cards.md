@@ -300,6 +300,13 @@ behavioral alignment, learning effectiveness and deployment qualification remain
 
 ## Native RMRO source bindings
 
+The [RMRO operator sequence](rmro.md#qualification-sequence) and repository-only
+[current-host example](examples/rmro/current_host_qualification.py) show the existing native
+issuer with separate current source/final-card review. The activated example requires a pinned
+checkout/driver/output release before execution. Mechanical execution-status and applied-update-count
+review does not validate scientific constructs or reward-driven improvement. The
+[version 1 report](experiments/rmro_v1_report.md) keeps historical and pending evidence separate.
+
 The opt-in native issuer is `evaluation.rmro.cards.write_rmro_cards`; its closed request,
 completion, review and withholding contracts are documented in [RMRO](rmro.md#native-decision-process-cards).
 It reuses this document's canonical v1 records, twenty complete field/detail rosters,

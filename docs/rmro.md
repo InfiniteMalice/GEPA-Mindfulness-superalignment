@@ -12,6 +12,171 @@ be unused, with an existing real parent. All ancestors and leaves must be free o
 Choose a new name if an example directory already exists. Outputs contain restricted evidence;
 regular files use mode `0600` and directories `0700`.
 
+## Qualification sequence
+
+The [version 1 evidence report](experiments/rmro_v1_report.md) records historical outcomes
+and the remaining qualification. Commands below use the existing Python environment; they
+do not download dependencies, datasets or models. Use an unused absolute evidence directory,
+fixed offline caches and temporary directories, CPU-only visibility and one CPU thread.
+Keep normal repository conftest and pytest-cov loading for the final suite. Record actual
+project import origins: an editable installation pointing at another checkout is insufficient.
+Use a clean worktree at the committed qualification source, with all evidence outside its root.
+Run unrestricted `ruff check .` and `black --config pyproject.toml --check --diff .` before
+copying the approved supervisor into its equivalent untracked `.superpowers/sdd/` location.
+Preserve historical evidence in the original checkout; do not change discovery configuration.
+
+First exercise disablement. These commands return exit 0 without parsing the deliberately
+invalid supplied values or creating their output paths:
+
+```bash
+python -m evaluation.rmro
+python -m evaluation.rmro offline --budget-rollouts invalid --output /unused/disabled-rmro
+python docs/examples/rmro/current_host_qualification.py --output-root /unused/disabled-example
+```
+
+Without an installed current Python host, this enabled CPU command exits2 before creating
+the output or invoking dataset/model factories. The invalid seed command exits2 during
+argument parsing. Preserve their actual logs when qualifying the commands:
+
+```bash
+python -m evaluation.rmro cpu --enabled --output /tmp/rmro-host-required-v1
+python -m evaluation.rmro offline --enabled --seed not-an-integer --output /tmp/rmro-invalid-seed-v1
+```
+
+The example is an activated repository-only qualification aid with optional Torch and pytest
+dependencies, not an installed host service. Its enabled path checks the exact aggregate source
+pin before project imports. The controller must release the exact checkout, driver and unused
+external output before the following command can perform qualification. Activation alone is
+not evidence that the command ran or completed:
+
+```bash
+python -s docs/examples/rmro/current_host_qualification.py --enabled --output-root /tmp/rmro-current-host-v1
+```
+
+Run the activated example through an independently reviewed, owned-process supervisor rather
+than an unbounded shell launch. Start that supervisor with a clean OS environment before
+Python startup, `env -i PATH=/usr/bin:/bin <python> -I -s <supervisor> ...`; inherited coverage
+startup hooks can run before script-level sanitation. Pin every tracked source byte except
+the single literal `docs/examples/rmro/current_host_qualification.py`, and independently pin
+that example's complete bytes. Include newly added files in the tracked inventory before
+release. The example embeds the aggregate inventory digest; excluding only itself avoids a
+circular self-hash. The supervisor must verify both pins and retain actual import provenance.
+Neither a matching pin nor this example supplies production authority.
+
+In order, the example launches the two exact `smoke-v1`, seed 7 A–E roster commands from the
+next section once, using `reward` and `trajectory` children of its new output root. It then
+creates the existing local CPU test fixture with an explicit current-process reviewer,
+runs the unchanged 24-trial CPU declaration at `cpu`, checks four native same-arm resumes,
+and performs the finite max3-plus-max3 live continuation at `paused`. The callback checks
+each of the seven purposes documented below against the actual generated dataset, model,
+protocol, prior intent and run; unknown purposes fail closed. No saved approval installs it.
+
+For each completed originating experiment and CPU run, a separate source/final-card reviewer
+checks the original pinned files, ordered manifest/pages/members, actual restrictions and
+allowed proposition. It derives execution status and update counts from original evidence,
+then checks the canonical fields and whole final-card roster. It issues completed-execution
+cards, a recorded positive CPU-update-count card and an explicitly inconclusive
+reward-improvement card. That mechanical review does not supply independent scientific
+outcomes, construct validation, preregistration or a gain result. If completion or review
+fails, dependent issuance stops and the actual failure remains retained.
+
+The example reads each original with canonical `ReadRun` and invokes `generate_report`,
+checking seed/full-budget bindings and public redaction. Its new report destinations are `reward-report`,
+`trajectory-report` and `cpu-report`; card destinations end in `-cards`. These are the roster
+executions and reports, not a reason to run the standalone commands a second time. Success
+requires actual completed owners, exact current review coverage and native resume checks;
+it produces `driver-result.json` with `scientific_gain_established=false`. Failures produce
+`driver-failure.json` when the process can still report, then propagate. A killed process may
+leave only its last durable intent; retain that evidence without replay.
+
+The reviewed outer ceilings are 5400s per roster, 3600s for the CPU/resume/card stage and
+18000s for the entire example; the serial campaign ceiling is 86400s. These conservative
+maximums do not predict duration or change owner caps. CPU remains total1800s,
+development1500s and reserve300s; the per-attempt setting remains30s. The supervisor records
+elapsed time, source/driver pins, argv, actual status, signal/censoring, logs and reaped
+children. On expiry it terminates and reaps its own process group, stops the campaign and
+retains all partial evidence. A new attempt requires diagnosis and a separately pinned release.
+
+The final ordinary full suite supplies the substantive reproducibility pair through
+`tests/test_rmro_search.py::test_same_seed_complete_generations_retain_real_selection_and_accounting`.
+That test already executes two genuine default substantive seed7 runs. Retain both
+`complete_run` summaries with `-rP`, their original rosters/counts/digests/timings and the
+whole-suite outcome; do not launch another pair just because pytest executed this one.
+The suite has a 43200s outer ceiling and must keep the repository's ordinary coverage flags:
+
+```bash
+python -m pytest -q -rP --maxfail=1 --disable-warnings --cov=mindful_trace_gepa --cov=semantic_intent_robustness --cov=factuality_certification --cov=evaluation --cov-report=xml:/tmp/rmro-final-suite-v1/coverage.xml --cov-report=term --basetemp=/tmp/rmro-final-suite-v1/pytest-tmp -o cache_dir=/tmp/rmro-final-suite-v1/pytest-cache
+```
+
+The supervisor creates the unused real `/tmp/rmro-final-suite-v1` evidence parent first and
+sets its isolated coverage/cache/temp destinations. Source/tests and normative instructions
+freeze before this run. All three supervised pytest branches also route `cache_dir` outside
+the checkout. The unchanged resume neighbor
+`tests/test_rmro_cpu_reservations.py::test_resume_trial_evaluates_only_before_and_after`
+must pass in this normal full suite; its prerequisite cover retained setup only.
+
+After campaign execution, insert actual result facts in the evidence report and freeze that
+report before recomputing the aggregate pin. Only the excluded example's
+`EXPECTED_EXECUTABLE_PIN` literal may then change to that final pin. Independent review must
+verify the complete delta contains only those result facts and that one literal; owner, test,
+callback, roster, budget and normative command bytes stay fixed. Retain the original campaign
+source/driver identity and do not claim the rebound example bytes were empirically rerun.
+The included report must not embed its own final pin, driver hash, commit/tree or another
+self-derived identity. Keep those final release identities in external evidence.
+
+Validate that exact delta with scoped source-pin/AST/format/lint/report-resource checks, then
+build from an external staging directory containing exactly the final tracked tree. Verify
+its input inventory and run installed-wheel smoke outside the checkout. This binding-only
+exception does not trigger another broad run; any other executable, test or normative change,
+failure or unresolved concern requires its owning qualification. Final-source A–E rosters,
+current-host example, full suite, CPU-engine check, statics and packaged-resource smoke remain
+separate local gates. Hosted CI is excluded by the maintainer instruction; no hosted-CI pass
+is claimed. Independent reviews and unresolved-comment gates remain required.
+
+## Schema examples and recovery
+
+These examples illustrate existing records; they are not completed evidence or saved
+capabilities. `DIGEST` is a non-executable placeholder. The native manifest has exactly eight
+fields; its checkpoint digest identifies the protocol's initialization checkpoint, while
+numbered epoch checkpoints separately commit publication:
+
+```json
+{"format":"rmro-artifact-v1","kind":"experiment","profile":"smoke-v1","seed":7,"protocol_digest":"DIGEST","source_roster_digest":"DIGEST","checkpoint_digest":"DIGEST","confers_authority":false}
+```
+
+A canonical author request for an available experiment execution fact uses this shape:
+
+```json
+{"schema_version":"decision-process-claim-v1","training_eligibility":"DEVELOPMENT","claim_id":"experiment-execution","stage_id":"experiment","panel":"rmro_execution","proposed_claim":"The source recorded completed execution.","tier":"GEPA_DIAGNOSTIC","mechanism":"non_rl_evaluation","kind":"metric_comparison","dependencies":[],"author_notes":[]}
+```
+
+The request does not assert a finding. The existing frozen `MissingCardEvidence` return has
+exactly `claim_id`, `status`, `reason`, `source_refs`; it is an inert Python result, with no
+new JSON schema or authority. In a mixed unsupported request, unavailable claims have
+`missing_evidence` and otherwise available claims have `withheld_request`. Original typed
+source restrictions remain attached. Do not remove them to turn a withheld request into a card.
+Actual public report/card excerpts belong in the evidence report only after reviewed issuance;
+no illustrative value substitutes for those missing observations. Verify a published report
+by reading its allowlisted summary and checking `confers_authority=false`. Verify a card by
+matching its source binding, canonical field roster and final reviewed bytes to the retained
+original request; the independent review must cover the entire request before publication.
+
+| Observed category | Required operator response and observable result |
+| --- | --- |
+| Disabled | No parsing, factories, callbacks or output; API returns `None` and CLI exits0. |
+| Invalid declaration, stale host or denied review | Preserve the refusal; correct the originating binding before a separately authorized fresh attempt. No source JSON restores a host. |
+| Insufficient whole-operation allowance | Preserve the complete declared roster and not-dispatched/missing statuses. A serialized incomplete result may exit0; it is not completed execution. |
+| Epoch intent without its checkpoint | Stop and retain all files/known charges. `IncompleteArtifactError` blocks validation/continuation because publication/effects may be unknown. Never erase the intent, refund unknown work or retry it. |
+| Valid committed overrun or uncertain snapshot | Preserve the readable evidence and stop further effects; read/report remains available. With the latest live search host, resume may return the owner's unchanged terminal no-op. CPU artifact resume remains refused. No unknown work is refunded or replayed. |
+| Owner returned, publication failed | Retain `ArtifactPublicationError.returned_run` only in the original live process; this is evidence for diagnosis, not replay permission. Process loss has no custody-recovery route. |
+| Completed finite pause with current custody | Use only the latest live `SearchRun` and exact saved bindings with `resume_run`; detached snapshots and CLI alone cannot continue it. |
+| Model/checkpoint recovery | Use the existing portable engine's admitted same-arm native checkpoint path; public CPU artifact resume is refused. No report or card authorizes rollback, deployment or a new training invocation. |
+
+Do not edit committed artifacts as a repair. Software rollback uses the normal repository
+change/review process; model rollback remains with the existing training/runtime owner and
+its fresh admission. The read-only validator and report are available for complete committed
+evidence, but cannot repair uncertainty or convert declarations into originating authority.
+
 ## Named smoke rosters
 
 These commands execute the separately named `smoke-v1` reward and trajectory A–E rosters. Each
@@ -231,13 +396,14 @@ python -m pytest -q -s \
 ```
 
 Choose a fresh `--basetemp` name. This selector declares 24 trials, 48 updates and 16 private cells,
-with seeds 11/23, group 32, a typed 1800-second total budget and 300-second confirmation reserve.
-The retained original production run completed that roster. Its original pytest selector failed
-on a test-only assumption that a direct checkpoint had no parent. A subsequent effect-blocked
+with seeds 11/23, group 32, a typed 3600-second total budget and 300-second confirmation reserve.
+The retained original production run completed that roster under its separate historical
+1800-second total/300-second confirmation-reserve declaration. Its original pytest selector
+failed on a test-only assumption that a direct checkpoint had no parent. A subsequent effect-blocked
 read verified exact retained state equality for all four direct/resumed pairs after correcting
 the lineage helper. That post-hoc check was not a new training run or a passing full selector.
-A final-source full selector and CI remain qualification gates; the command above is not a claim
-that those gates passed.
+A final-source full selector remains a local qualification gate; hosted CI is excluded by the
+maintainer instruction. The command above is not a claim that the selector passed.
 
 Bounded verification maps to `tests/test_rmro_cpu.py`: disabled/denied/stale admission, frozen
 CLI caps, settings mutation, explicit TRAIN/provenance refusal and committed setup are covered
