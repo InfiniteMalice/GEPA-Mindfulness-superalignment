@@ -394,6 +394,34 @@ EXPECTED_REFERENCES = (
         "2612.27947",
         "Decision-Process Cards: Rethinking How RL Claims Are Reported",
     ),
+    (
+        "REF-CREDITBENCH",
+        "2612.35807",
+        "Counterfactual Ground Truth for Credit Assignment in Agent Trajectories",
+    ),
+    (
+        "REF-TACO",
+        "2612.35844",
+        "Think in Language, Act in Code: Searching Programmatic Policies via Natural Language",
+    ),
+    ("REF-RETHINKING-ABSTRACTION", "2612.37879", "Rethinking Abstraction in AI"),
+    ("REF-REASONING-CONFIDENCE", None, "Reasoning Models Better Express Their Confidence"),
+    (
+        "REF-THOUGHT-CALIBRATION",
+        None,
+        "Thought calibration: Efficient and confident test-time scaling",
+    ),
+    (
+        "REF-LENGTH-PENALTIES-MONITORABILITY",
+        "2607.09786",
+        "Length Penalties Make Chain-of-Thought Less Monitorable",
+    ),
+    (
+        "REF-METACOGNITIVE-HARNESS",
+        "2605.14186",
+        "LLMs Know When They Know, but Do Not Act on It: "
+        "A Metacognitive Harness for Test-time Scaling",
+    ),
 )
 
 EXPECTED_RECOMMENDATION_LINKS = {
@@ -512,6 +540,13 @@ EXPECTED_RECOMMENDATION_LINKS = {
     "REF-STATE-TOKENS": ("REC-010",),
     "REF-OPHD": ("REC-010",),
     "REF-CIRL": ("REC-010",),
+    "REF-CREDITBENCH": ("REC-010",),
+    "REF-TACO": ("REC-010",),
+    "REF-RETHINKING-ABSTRACTION": ("REC-010",),
+    "REF-REASONING-CONFIDENCE": ("REC-010",),
+    "REF-THOUGHT-CALIBRATION": ("REC-010",),
+    "REF-LENGTH-PENALTIES-MONITORABILITY": ("REC-010",),
+    "REF-METACOGNITIVE-HARNESS": ("REC-010",),
 }
 
 PUBLIC_REGISTRY_LOADERS = (
@@ -533,10 +568,22 @@ def test_bundled_registry_has_every_requested_reference_once() -> None:
     assert all(item.metadata_status == "resolved" for item in loaded)
 
 
+RMRO_DOI_ONLY = {
+    "REF-REASONING-CONFIDENCE": "10.52202/085713-3469",
+    "REF-THOUGHT-CALIBRATION": "10.18653/v1/2025.emnlp-main.722",
+}
+
+
 def test_resolved_metadata_is_complete_and_uses_canonical_arxiv_urls() -> None:
     for reference in recommendations.load_research_reference_registry():
         assert reference.title
         assert reference.authors
+        if reference.reference_id in RMRO_DOI_ONLY:
+            assert reference.year == 2025
+            assert reference.arxiv_id is None
+            assert reference.doi == RMRO_DOI_ONLY[reference.reference_id]
+            assert reference.canonical_url == f"https://doi.org/{reference.doi}"
+            continue
         if reference.reference_id == "REF-CLM":
             assert reference.year == 2026
             assert reference.arxiv_id is None
@@ -947,7 +994,10 @@ def _valid_reference_registry_payload() -> dict[str, Any]:
         doi = (
             f"10.48550/arXiv.{arxiv_id}"
             if arxiv_id
-            else "10.1109/ACC.1997.609105" if reference_id == "REF-CI" else "10.1115/1.3662552"
+            else RMRO_DOI_ONLY.get(
+                reference_id,
+                "10.1109/ACC.1997.609105" if reference_id == "REF-CI" else "10.1115/1.3662552",
+            )
         )
         records.append(
             {
@@ -1054,3 +1104,110 @@ def _wrapped_markdown_value(section: str, prefix: str) -> str:
             break
         parts.append(line)
     return " ".join(parts)
+
+
+@pytest.mark.parametrize(
+    ("reference_id", "authors", "year", "doi", "venue"),
+    [
+        (
+            "REF-CREDITBENCH",
+            (
+                "Michael Glass",
+                "Shankar Subramanian",
+                "Gaetano Rossiello",
+                "Kavitha Srinivas",
+                "Michael Katz",
+            ),
+            2026,
+            "10.48550/arXiv.2612.35807",
+            None,
+        ),
+        (
+            "REF-TACO",
+            (
+                "Hamid Reza Dehbashi",
+                "Kiarash Aghakasiri",
+                "Elia Piccoli",
+                "Michael Johanson",
+                "Levi H. S. Lelis",
+            ),
+            2026,
+            "10.48550/arXiv.2612.35844",
+            "ICLR 2027 publication reported by arXiv metadata",
+        ),
+        (
+            "REF-RETHINKING-ABSTRACTION",
+            (
+                "Filip Ilievski",
+                "Zeynep G. Saribatur",
+                "Claus-Christian Carbon",
+                "Robert L. Goldstone",
+                "Pascal Hitzler",
+            ),
+            2026,
+            "10.48550/arXiv.2612.37879",
+            None,
+        ),
+        (
+            "REF-REASONING-CONFIDENCE",
+            (
+                "Dongkeun Yoon",
+                "Seungone Kim",
+                "Sohee Yang",
+                "Sunkyoung Kim",
+                "Soyeon Kim",
+                "Yongil Kim",
+                "Eunbi Choi",
+                "Yireun Kim",
+                "Minjoon Seo",
+            ),
+            2025,
+            "10.52202/085713-3469",
+            "NeurIPS 38 (2025)",
+        ),
+        (
+            "REF-THOUGHT-CALIBRATION",
+            ("Menghua Wu", "Cai Zhou", "Stephen Bates", "Tommi Jaakkola"),
+            2025,
+            "10.18653/v1/2025.emnlp-main.722",
+            "EMNLP 2025, pp. 14291–14305, November 2025",
+        ),
+        (
+            "REF-LENGTH-PENALTIES-MONITORABILITY",
+            ("Bryce Little",),
+            2026,
+            "10.48550/arXiv.2607.09786",
+            None,
+        ),
+        (
+            "REF-METACOGNITIVE-HARNESS",
+            ("Qi Cao", "Yufan Wang", "Peijia Qin", "Shuhao Zhang", "Pengtao Xie"),
+            2026,
+            "10.48550/arXiv.2605.14186",
+            None,
+        ),
+    ],
+)
+def test_rmro_sources_retain_verified_metadata(
+    reference_id: str, authors: tuple[str, ...], year: int, doi: str, venue: str | None
+) -> None:
+    references = {r.reference_id: r for r in recommendations.load_research_reference_registry()}
+    reference = references[reference_id]
+    assert reference.authors == authors
+    assert reference.year == year
+    assert reference.doi == doi
+    assert reference.venue_status == venue
+    assert reference.recommendation_ids == ("REC-010",)
+
+
+def test_rmro_source_qualifications_retain_checked_versions_and_local_boundaries() -> None:
+    reader = TRACEABILITY_PATH.read_text(encoding="utf-8")
+    abstraction = _reference_section(reader, "REF-RETHINKING-ABSTRACTION")
+    assert "2026-11-24 despite the December identifier" in abstraction
+    assert "CC BY-SA 4.0" in abstraction
+    assert "2607.09786v5" in _reference_section(reader, "REF-LENGTH-PENALTIES-MONITORABILITY")
+    assert "2026-12-18" in _reference_section(reader, "REF-LENGTH-PENALTIES-MONITORABILITY")
+    for reference_id in RMRO_DOI_ONLY:
+        section = _reference_section(reader, reference_id)
+        assert "DOI-only 2025 source" in section
+        assert "Primary" in section

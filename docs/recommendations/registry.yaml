@@ -389,6 +389,13 @@ recommendations:
       - REF-TF-OPD
       - REF-INTRINSIC-DYNAMICS
       - REF-MULTI-FAMILY-DISCOVERY
+      - REF-CREDITBENCH
+      - REF-TACO
+      - REF-RETHINKING-ABSTRACTION
+      - REF-REASONING-CONFIDENCE
+      - REF-THOUGHT-CALIBRATION
+      - REF-LENGTH-PENALTIES-MONITORABILITY
+      - REF-METACOGNITIVE-HARNESS
     repo_refs:
       - gepa_mindfulness/training/eligibility.py
       - gepa_mindfulness/learning_surfaces.py

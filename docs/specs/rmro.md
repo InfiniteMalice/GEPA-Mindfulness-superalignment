@@ -576,13 +576,17 @@ exact parent/child `MetaArmRecords` and typed `SelectionOutcome` records. These 
 returned proposal/outcome evidence through child transitions. Raw custody binds current and keyed
 meta discovery scalars and all retained evidence; execution scheduling is unchanged.
 
-`resume_run(path, *, host=None, max_dispatches=None, max_members=None, enabled=False)` requires
+`resume_run(path, *, host=None, max_dispatches=None, max_members=None, expected_seed=None,
+expected_budget=None, enabled=False)` requires
 the operator's exact latest live SearchRun. Complete saved/public graph equality precedes the
 existing owner's exact state/custody admission. Detached snapshots omit custody and callbacks;
 no serialized identity restores either. Standalone CLI resume fails explicitly without that
 host. Terminal/uncertain and zero-dispatch no-ops create no extra epoch or charge. Whole-roster
 scheduling has no resume boundary. Reports allow only coarse statuses/counts/usage/digests and
 exclude source identifiers, protected values, raw payloads/exceptions and capabilities.
+
+The [operator guide](../rmro.md#qualification-sequence) maps these APIs to exact commands,
+current-host prerequisites, withholding outcomes and recovery boundaries.
 
 ## Existing owners and gaps
 

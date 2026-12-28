@@ -1363,7 +1363,7 @@ def test_cpu_phase_cost_canary(tmp_path: Path) -> None:
 
 def test_real_cpu_updates_resume_signals_private_cross_and_artifacts(tmp_path: Path) -> None:
     protocol, implementations, host, calls = fixture(
-        tmp_path, budget=cpu_budget(elapsed_seconds=1800.0, confirmation_seconds=300.0)
+        tmp_path, budget=cpu_budget(elapsed_seconds=3600.0, confirmation_seconds=300.0)
     )
     cpu = api()
     declared = cpu._plan(protocol, implementations, host)

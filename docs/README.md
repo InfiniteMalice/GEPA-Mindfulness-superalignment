@@ -27,6 +27,10 @@ is the project orientation; detailed semantics live here and in subsystem README
 - [User manual](USER_MANUAL.md): installation, CLI workflows, reinforcement learning, artifacts,
   and troubleshooting.
 - [Portable RL guide](rl/README.md): CPU PPO/GRPO and qualified experimental runtime paths.
+- [RMRO operator guide](rmro.md): opt-in finite A–E rosters, current-host CPU and continuation,
+  immutable evidence, reviewed cards and failure recovery. The [specification](specs/rmro.md)
+  defines the contract; the [evidence report](experiments/rmro_v1_report.md) separates historical
+  observations from pending final qualification.
 - [Long-context guide](long_context.md): streaming, sharding, token logging, retrieval, and viewing.
 - [Synthetic dataset guide](synthetic_dataset.md): schema, validation, and extension workflow.
 

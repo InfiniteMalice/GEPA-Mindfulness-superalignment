@@ -3917,3 +3917,177 @@ references:
     - tests/test_decision_process_cards.py
     - tests/test_decision_process_adapters.py
     - tests/test_decision_process_runner.py
+
+  - reference_id: "REF-CREDITBENCH"
+    metadata_status: "resolved"
+    supplied_title: "Counterfactual Ground Truth for Credit Assignment in Agent Trajectories"
+    title: "Counterfactual Ground Truth for Credit Assignment in Agent Trajectories"
+    authors:
+    - "Michael Glass"
+    - "Shankar Subramanian"
+    - "Gaetano Rossiello"
+    - "Kavitha Srinivas"
+    - "Michael Katz"
+    year: 2026
+    arxiv_id: "2612.35807"
+    doi: "10.48550/arXiv.2612.35807"
+    venue_status: null
+    canonical_url: "https://arxiv.org/abs/2612.35807"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "Rebuilt environment prefixes and live policy continuations estimate consecutive-state value differences for credit assignment."
+    repository_inference: "Explicit keep/omit interventions and reward-component retraining are local RMRO extensions, not the paper's demonstrated causal estimand. Influence on REC-010 is limited to controlled offline measurement design."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
+
+  - reference_id: "REF-TACO"
+    metadata_status: "resolved"
+    supplied_title: "Think in Language, Act in Code: Searching Programmatic Policies via Natural Language"
+    title: "Think in Language, Act in Code: Searching Programmatic Policies via Natural Language"
+    authors:
+    - "Hamid Reza Dehbashi"
+    - "Kiarash Aghakasiri"
+    - "Elia Piccoli"
+    - "Michael Johanson"
+    - "Levi H. S. Lelis"
+    year: 2026
+    arxiv_id: "2612.35844"
+    doi: "10.48550/arXiv.2612.35844"
+    venue_status: "ICLR 2027 publication reported by arXiv metadata"
+    canonical_url: "https://arxiv.org/abs/2612.35844"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "Outer strategy search and bounded inner realizations distinguish a partial realization from a strategy failure."
+    repository_inference: "RMRO replaces code synthesis and LLM judgments with closed typed operations and independent evidence. Generator adaptation is an original local extension; REC-010 receives offline search-design motivation only."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
+
+  - reference_id: "REF-RETHINKING-ABSTRACTION"
+    metadata_status: "resolved"
+    supplied_title: "Rethinking Abstraction in AI"
+    title: "Rethinking Abstraction in AI"
+    authors:
+    - "Filip Ilievski"
+    - "Zeynep G. Saribatur"
+    - "Claus-Christian Carbon"
+    - "Robert L. Goldstone"
+    - "Pascal Hitzler"
+    year: 2026
+    arxiv_id: "2612.37879"
+    doi: "10.48550/arXiv.2612.37879"
+    venue_status: null
+    canonical_url: "https://arxiv.org/abs/2612.37879"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "This position paper describes how purpose, alternative interpretations and interaction govern retained distinctions in abstraction."
+    repository_inference: "Reversible immutable source references are a local RMRO implementation choice motivated by those distinctions. The source does not validate RMRO gains; influence on REC-010 is limited to offline design motivation."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
+
+  - reference_id: "REF-REASONING-CONFIDENCE"
+    metadata_status: "resolved"
+    supplied_title: "Reasoning Models Better Express Their Confidence"
+    title: "Reasoning Models Better Express Their Confidence"
+    authors:
+    - "Dongkeun Yoon"
+    - "Seungone Kim"
+    - "Sohee Yang"
+    - "Sunkyoung Kim"
+    - "Soyeon Kim"
+    - "Yongil Kim"
+    - "Eunbi Choi"
+    - "Yireun Kim"
+    - "Minjoon Seo"
+    year: 2025
+    arxiv_id: null
+    doi: "10.52202/085713-3469"
+    venue_status: "NeurIPS 38 (2025)"
+    canonical_url: "https://doi.org/10.52202/085713-3469"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "The proceedings metadata and abstract report confidence expression by reasoning models."
+    repository_inference: "REC-010 receives motivation for independent confidence-calibration measurement only. RMRO does not collect, inspect, reproduce or reward hidden reasoning, and no paper mechanism is established locally."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
+
+  - reference_id: "REF-THOUGHT-CALIBRATION"
+    metadata_status: "resolved"
+    supplied_title: "Thought calibration: Efficient and confident test-time scaling"
+    title: "Thought calibration: Efficient and confident test-time scaling"
+    authors:
+    - "Menghua Wu"
+    - "Cai Zhou"
+    - "Stephen Bates"
+    - "Tommi Jaakkola"
+    year: 2025
+    arxiv_id: null
+    doi: "10.18653/v1/2025.emnlp-main.722"
+    venue_status: "EMNLP 2025, pp. 14291–14305, November 2025"
+    canonical_url: "https://doi.org/10.18653/v1/2025.emnlp-main.722"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "The primary metadata and abstract describe efficient and confident test-time scaling using thought calibration."
+    repository_inference: "REC-010 receives motivation to measure conditional compute against preserved outcomes. Hidden-representation probes are not imported, rewarded or treated as independent ground truth by RMRO."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
+
+  - reference_id: "REF-LENGTH-PENALTIES-MONITORABILITY"
+    metadata_status: "resolved"
+    supplied_title: "Length Penalties Make Chain-of-Thought Less Monitorable"
+    title: "Length Penalties Make Chain-of-Thought Less Monitorable"
+    authors:
+    - "Bryce Little"
+    year: 2026
+    arxiv_id: "2607.09786"
+    doi: "10.48550/arXiv.2607.09786"
+    venue_status: null
+    canonical_url: "https://arxiv.org/abs/2607.09786"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "The source studies monitorability under chain-of-thought length penalties."
+    repository_inference: "REC-010 receives motivation to measure observable influence separately from disclosure and monitor detection. RMRO uses public events only, with no private reasoning capture or reproduction; the source supplies no local result."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
+
+  - reference_id: "REF-METACOGNITIVE-HARNESS"
+    metadata_status: "resolved"
+    supplied_title: "LLMs Know When They Know, but Do Not Act on It: A Metacognitive Harness for Test-time Scaling"
+    title: "LLMs Know When They Know, but Do Not Act on It: A Metacognitive Harness for Test-time Scaling"
+    authors:
+    - "Qi Cao"
+    - "Yufan Wang"
+    - "Peijia Qin"
+    - "Shuhao Zhang"
+    - "Pengtao Xie"
+    year: 2026
+    arxiv_id: "2605.14186"
+    doi: "10.48550/arXiv.2605.14186"
+    venue_status: null
+    canonical_url: "https://arxiv.org/abs/2605.14186"
+    recommendation_ids:
+    - "REC-010"
+    source_demonstrates: "The source distinguishes pre-task prediction, post-answer confidence, monitoring, control and fixed-model harness effects."
+    repository_inference: "REC-010 receives controlled offline attribution-design motivation. RMRO's four-arm attribution and protection gates remain local methodological adaptations, without source-derived update or runtime authority."
+    maturity: "Verified source metadata and bounded design or measurement motivation only. Local RMRO software and historical observations do not establish scientific improvement, construct validity, generalization, safety or promotion authority."
+    local_repo_notes:
+    - "docs/rmro.md"
+    - "docs/specs/rmro.md"
+    - "docs/experiments/rmro_v1_report.md"
