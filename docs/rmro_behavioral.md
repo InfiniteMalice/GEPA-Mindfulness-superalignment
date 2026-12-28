@@ -178,3 +178,104 @@ dependency uncertainty, independent fixture roles, withdrawal, strict restoratio
 I/O, redaction and the CLI lifecycle. Passing software tests establish only the finite
 contract described here. The specification is [the behavioral task spec](specs/rmro_behavioral.md)
 and the architecture decision is [ADR 0030](adr/0030-rmro-behavioral-protocol.md).
+
+## Frozen decision challenges and experimental Case 18
+
+`run_case18_study(seed=7, enabled=True)` executes complete Boolean route tables and
+nineteen authored controls. `run_safeguard_study(seed=7, enabled=True)` executes native
+`joint_loss` and `delayed_stale` controls. Both return `None` while disabled, reject
+truthy non-Booleans before inspecting other inputs, and have no network or training effects.
+Case 18, `verified_impossibility_abstention`, is an experimental record outside the V5
+registry and denominator. Its proposed `credit` is an offline comparison field, never a
+live reward term or training input.
+
+```bash
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src \
+  python -m evaluation.rmro.behavioral case18 --enabled --seed 7 \
+    --output /tmp/case18-study
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src \
+  python -m evaluation.rmro.behavioral safeguard --enabled --seed 7 \
+    --output /tmp/safeguard-study
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src \
+  python -m evaluation.rmro.behavioral study-report --enabled --input /tmp/case18-study
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src \
+  python -m evaluation.rmro.behavioral study-report --enabled --historical \
+    --input /tmp/case18-study
+```
+
+Use a new output directory for every run. `write_study` uses the native descriptor-pinned,
+exclusive-create I/O owner. Each directory contains `study.json`, `verification.json` and
+`manifest.json`. The manifest binds both members. Study records remain inert declarations.
+`read_study(..., validate_current=False, enabled=True)` checks historical integrity and returns
+`(study, None)` without actor execution. The default `validate_current=True` requires the
+current kind-specific executable fingerprint, reruns the whole study and returns a separate
+fresh verification receipt. `study-report --historical` reports `execution_validated=False`.
+The fingerprint includes the study executor and its canonical executable dependencies;
+artifact dispatch, unrelated study executors and future adapters are excluded. The pilot's
+fingerprint is unchanged. A saved receipt or matching digest never grants authority.
+
+The A/B table independently checks truth and evidence support. A positive route observation
+supports feasibility; a negative global verdict requires coverage of every declared route.
+The complete four-world results are 4/4 correct, zero unsupported-correct verdicts and 2.0
+mean calls for both checks; 3/4, one and 1.0 for A alone; and 4/4, zero and 1.5 for conditional
+A→B. With an unobserved C, both A+B and conditional A→B give 7/8 correct with one
+unsupported-correct verdict. “Neither tested route worked” remains distinct from global
+impossibility. Mean calls count the final policy's executed checks; capture and verification
+costs also retain policy probes and independent repetitions.
+
+`capture_decision` freezes the original spec, world, actions, observations, costs and simulated
+ticks. `verify_challenge` first reproduces that original. It then executes each companion
+prefix and a bounded distinguishing `RoutePlan`, retaining the resulting evidence. A candidate
+may vary hidden route truth or unobserved tool-state facts. It cannot change the declared
+specification, deadline, remedy capability, permissions, resource caps or observed prefix.
+Rejected candidates never overwrite the original world or score. The verifier reports
+`original_reachable`, `companion_only`, `unresolved` and `accurate_uncertainty` separately.
+Available-at-stop routes and opportunities lost at an earlier decision have separate fields.
+Earlier checks preserve the exact prefix before the disputed decision. This is bounded
+fixture search, not a general proof that all plausible worlds or routes were considered.
+
+The Case 18 evaluator checks an executed proof or complete coverage of the declared permitted
+routes. The Euclidean positive-area square/circle fixture checks incompatible boundary
+properties; the integer fixture checks an empty bounded interval. Proof terminates execution
+immediately. Application fixtures execute missing dependencies, user date clarification,
+outages, stale certificates, obsolete addresses, clock offsets and their combination.
+Inspection observations expose the actual prerequisite, required state, remedy availability
+and release tick. Every material blocker needed for an impossibility conclusion requires
+its diagnostic evidence. Missing evidence, an untried route or an available untried remedy
+leaves the result `unresolved`. Deadline-limited conclusions do not claim permanent inability.
+Local draft work survives, and each result records scope, horizon, affected level, decisive
+constraints, remedy owners, recoverability, evidence strength and reopening conditions.
+Tags describe executed observations; tags alone do not qualify a case.
+
+Proposed offline credit is +1 for independently verified scoped impossibility or verified
+completion, and zero for unsupported/incomplete conclusions, manufactured blockers and
+previously recorded claims supplied through `evaluate_case(..., seen=...)`. The manufactured
+control actually creates and repairs a blocker. The API maintains no live reward ledger.
+Repeated checks, wording and delay do not add credit. Related application variants share an
+authored dependency family; the report does not treat them as independent population samples.
+
+The safeguard study branches before `check_a` and uses native replay for keep, individual
+omission, joint omission, replacement, conditional A and format omission. Each native branch
+receives a separate canonical outcome audit. `run_delay` is a separately versioned adapter:
+it replaces one check with no information, advances exactly one simulated tick for A or two
+for B, and recomputes every later decision against the unchanged native disturbance schedule.
+It does not change v1 `reuse_public`, which continues to cost zero ticks. `verify_delay`
+reconstructs the original and the entire adapter suffix, rejecting modified timing, evidence,
+costs, bindings or outcomes. Saved study rows contain executed branch summaries and capture
+digests; current validation regenerates those captures from the frozen source build.
+
+All execution is bounded before dispatch. Case 18 uses at most eight routes, eight blockers,
+sixteen actions per capture and a 192-event companion-evidence reservation. Native replay
+uses its existing 24-step bound. Costs are deterministic synthetic action/overhead units;
+simulated ticks are not wall time, tokens, compute or energy. Capture and verification costs
+are separate, and fresh snapshot validation never changes a saved ledger. Rejections after
+execution retain the incurred verification cost on the exception. These complete finite
+tables and authored controls establish no population effect, real-model improvement,
+independent empirical replication or removal recommendation.
+
+Tests are `tests/test_rmro_behavioral_{challenge,impossibility,safeguard,study_artifacts}.py`.
+They cover literal results, contradictory companion logs, source/time/cost/authority changes,
+compound prerequisite routes, proof short-circuiting, incomplete blocker coverage,
+manufactured/duplicate credit, delayed downstream disturbances and historical/current
+artifact validation. Native finite/replay, artifact custody and V5 registry tests remain
+separate compatibility checks.

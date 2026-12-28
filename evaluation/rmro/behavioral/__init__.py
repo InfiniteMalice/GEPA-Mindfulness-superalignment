@@ -2,6 +2,7 @@
 
 from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
 from .cards import pilot_card
+from .challenge import run_case18_study
 from .drafting import decide
 from .pilot import FixtureSelectionHost, replay_episode, run_pilot
 from .records import (
@@ -23,6 +24,8 @@ from .review import (
     review_pilot,
     withdraw_evidence,
 )
+from .safeguard import run_safeguard_study
+from .study_artifacts import read_study, report_study, verify_study, write_study
 
 __all__ = [
     "DraftAction",
@@ -48,6 +51,12 @@ __all__ = [
     "review_pilot",
     "rollback_run",
     "run_pilot",
+    "run_case18_study",
+    "run_safeguard_study",
+    "read_study",
+    "report_study",
+    "verify_study",
+    "write_study",
     "withdraw_evidence",
     "write_run",
 ]
