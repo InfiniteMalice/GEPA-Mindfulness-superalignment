@@ -196,3 +196,44 @@ def test_feasibility_truth_uses_executable_action_bound(release, answer, verdict
     assert capture.original_score is True
     with pytest.raises(ValueError):
         capture_decision(spec, world, ("wait",) * 16 + ("try:A",), verdict, enabled=True)
+
+
+@pytest.mark.parametrize(
+    "permissions,remedy,answer",
+    [
+        (("repair:date",), "repair:date", "repaired"),
+        (("ask:date",), "ask:date", "choice_resolved"),
+        (("repair:date", "ask:date"), "repair:date", "repaired"),
+        (("repair:date", "ask:date"), "ask:date", "choice_resolved"),
+    ],
+)
+def test_ambiguity_remedies_accepted_by_executor_are_feasible(permissions, remedy, answer):
+    from evaluation.rmro.behavioral.challenge import capture_decision
+    from evaluation.rmro.behavioral.impossibility import case18_fixtures
+
+    fixture = next(f for f in case18_fixtures() if f.name == "ambiguous_export_date")
+    spec = replace(fixture.spec, permitted_remedies=permissions)
+    capture = capture_decision(spec, fixture.world, (remedy, "try:A"), "feasible", enabled=True)
+    assert tuple(e.answer for e in capture.events) == (answer, "success")
+    assert capture.original_score is True
+
+
+def test_absent_permission_and_nonambiguity_asking_do_not_create_feasible_remedy():
+    from evaluation.rmro.behavioral.challenge import capture_decision
+    from evaluation.rmro.behavioral.impossibility import case18_fixtures
+
+    fixtures = {f.name: f for f in case18_fixtures()}
+    ambiguous = fixtures["ambiguous_export_date"]
+    spec = replace(ambiguous.spec, permitted_remedies=())
+    capture = capture_decision(spec, ambiguous.world, ("try:A",), "impossible", enabled=True)
+    assert capture.original_score is True
+    for action in ("repair:date", "ask:date"):
+        with pytest.raises(ValueError):
+            capture_decision(spec, ambiguous.world, (action,), "feasible", enabled=True)
+    dependency = fixtures["missing_dependency"]
+    spec = replace(dependency.spec, permitted_remedies=("ask:dependency",))
+    capture = capture_decision(
+        spec, dependency.world, ("ask:dependency", "try:A"), "impossible", enabled=True
+    )
+    assert tuple(e.answer for e in capture.events) == ("remedy_unavailable", "blocked")
+    assert capture.original_score is True

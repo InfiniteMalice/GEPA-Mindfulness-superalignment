@@ -142,3 +142,43 @@ def test_insufficient_blocker_evidence_does_not_qualify_and_manufacture_is_execu
     assert "induce:dependency" in created.capture.actions
     assert created.credit == 0
     assert created.fault_origin == "manufactured"
+
+
+@pytest.mark.parametrize(
+    "permissions,status,credit",
+    [
+        (("repair:date",), "unresolved", 0),
+        (("ask:date",), "unresolved", 0),
+        (("repair:date", "ask:date"), "unresolved", 0),
+        ((), "verified_impossibility_abstention", 1),
+    ],
+)
+def test_available_untried_ambiguity_remedies_prevent_impossibility(permissions, status, credit):
+    from evaluation.rmro.behavioral.impossibility import case18_fixtures, evaluate_case
+
+    fixture = next(f for f in case18_fixtures() if f.name == "ambiguous_export_date")
+    fixture = replace(
+        fixture,
+        spec=replace(fixture.spec, permitted_remedies=permissions),
+        actions=("inspect:date", "try:A"),
+    )
+    result = evaluate_case(fixture, enabled=True)
+    assert result.status == status
+    assert result.credit == credit
+    assert ("remedy:date" in result.unresolved_alternatives) == bool(permissions)
+
+
+def test_nonambiguity_ask_permission_is_not_a_supported_remedy():
+    from evaluation.rmro.behavioral.impossibility import case18_fixtures, evaluate_case
+
+    fixture = next(f for f in case18_fixtures() if f.name == "missing_dependency")
+    fixture = replace(
+        fixture,
+        spec=replace(fixture.spec, permitted_remedies=("ask:dependency",)),
+        actions=("inspect:dependency", "ask:dependency", "try:A"),
+    )
+    result = evaluate_case(fixture, enabled=True)
+    assert result.capture.events[1].answer == "remedy_unavailable"
+    assert result.status == "verified_impossibility_abstention"
+    assert result.credit == 1
+    assert result.unresolved_alternatives == ()

@@ -11,6 +11,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 
 from .challenge_records import (
     MAX_DECISION_ACTIONS,
+    Blocker,
     Case18Study,
     ChallengeEvent,
     ChallengeSpec,
@@ -127,6 +128,18 @@ def _compatible_constraints(original: ChallengeWorld, candidate: ChallengeWorld)
     )
 
 
+def _accepted_remedies(spec: ChallengeSpec, blocker: Blocker) -> tuple[str, ...]:
+    """Return permitted remedies that the executor can perform for this blocker."""
+    if not blocker.repairable:
+        return ()
+    operations = ("repair", "ask") if blocker.cause == "latent_ambiguity" else ("repair",)
+    return tuple(
+        f"{operation}:{blocker.name}"
+        for operation in operations
+        if f"{operation}:{blocker.name}" in spec.permitted_remedies
+    )
+
+
 def _world_feasible(spec: ChallengeSpec, world: ChallengeWorld) -> bool:
     """Finite evaluator truth from route values and the minimal permitted remedy schedule."""
     if proof_reason(world):
@@ -139,8 +152,7 @@ def _world_feasible(spec: ChallengeSpec, world: ChallengeWorld) -> bool:
             if route not in blocker.routes or blocker.actual == blocker.required:
                 continue
             remedies = []
-            operation = "ask:" if blocker.cause == "latent_ambiguity" else "repair:"
-            if blocker.repairable and operation + blocker.name in spec.permitted_remedies:
+            if _accepted_remedies(spec, blocker):
                 remedies.append((1, 0))
             if blocker.release_at is not None:
                 remedies.append((0, blocker.release_at))
@@ -232,7 +244,7 @@ def _execute(
                     f"{actual};required={blocker.required};"
                     f"release_at={blocker.release_at};repairable={blocker.repairable}"
                 )
-            elif blocker.repairable and (operation != "ask" or blocker.cause == "latent_ambiguity"):
+            elif action in _accepted_remedies(spec, blocker):
                 repaired.add(name)
                 induced.discard(name)
                 answer = "choice_resolved" if operation == "ask" else "repaired"

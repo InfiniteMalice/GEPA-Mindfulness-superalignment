@@ -9,7 +9,7 @@ from dataclasses import replace
 from evaluation.causal_records import content_digest
 from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 
-from .challenge import _Meter, _run
+from .challenge import _accepted_remedies, _Meter, _run
 from .challenge_records import (
     Blocker,
     ChallengeSpec,
@@ -105,8 +105,7 @@ def evaluate_case(
             if name not in inspected:
                 all_blockers_verified = False
                 unresolved.append(f"unverified:{name}")
-            remedy = ("ask:" if blocker.cause == "latent_ambiguity" else "repair:") + name
-            if blocker.repairable and remedy in spec.permitted_remedies and name not in repaired:
+            if _accepted_remedies(spec, blocker) and name not in repaired:
                 unresolved.append(f"remedy:{name}")
             if blocker.release_at is not None and blocker.release_at <= spec.horizon:
                 unresolved.append(f"retry_after:{blocker.release_at}")
