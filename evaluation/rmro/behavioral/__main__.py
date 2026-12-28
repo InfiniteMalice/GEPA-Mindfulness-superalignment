@@ -1,0 +1,60 @@
+"""Separate default-off CLI for finite pilot snapshot operations."""
+
+# Standard library
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+# Local
+from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
+from .pilot import run_pilot
+from .records import PilotProtocol
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if "--enabled" not in args:
+        return 0
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("pilot", "validate", "report", "resume", "rollback"))
+    parser.add_argument("--enabled", action="store_true")
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--predecessor", type=Path)
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--max-episodes", type=int)
+    parser.add_argument("--historical", action="store_true")
+    options = parser.parse_args(args)
+    if options.command == "pilot":
+        if options.output is None:
+            parser.error("pilot requires --output")
+        run = run_pilot(
+            PilotProtocol(seed=options.seed), enabled=True, max_episodes=options.max_episodes
+        )
+        assert run is not None
+        write_run(run, options.output, enabled=True)
+    elif options.command in ("validate", "report"):
+        if options.input is None:
+            parser.error("validate/report require --input")
+        if options.command == "validate":
+            read_run(options.input, enabled=True, validate_current=not options.historical)
+        else:
+            print(json.dumps(report_run(options.input, enabled=True), sort_keys=True))
+    elif options.command == "resume":
+        if options.input is None or options.output is None:
+            parser.error("resume requires --input and --output")
+        saved = read_run(options.input, enabled=True)
+        assert saved is not None
+        resume_run(options.input, options.output, saved.protocol, enabled=True)
+    else:
+        if options.input is None or options.predecessor is None:
+            parser.error("rollback requires --input and --predecessor")
+        rollback_run(options.input, options.predecessor, enabled=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
