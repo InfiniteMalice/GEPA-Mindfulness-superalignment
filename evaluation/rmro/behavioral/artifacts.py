@@ -19,7 +19,13 @@ from . import pilot
 from .cards import pilot_card
 from .pilot import _capture, _pre_admit, _validate_capture
 from .records import BehavioralRecord, ExecutionCharge, PilotProtocol, PilotRun, record_digest
-from .review import FixtureReviewHost, PilotReviewAudit, review_pilot, withdraw_evidence
+from .review import (
+    FixtureReviewHost,
+    PilotReview,
+    PilotReviewAudit,
+    review_pilot,
+    withdraw_evidence,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -148,24 +154,27 @@ def _write_snapshot(
         card = pilot_card(run, host, enabled=True)
         reviewed = review_pilot(run, host, enabled=True)
         assert card is not None and reviewed is not None
-        withdrawn = withdraw_evidence(reviewed, "clarification", host, enabled=True)
-        assert withdrawn is not None
         verification_executions.extend(host.verification_executions)
-        audit = PilotReviewAudit(
-            snapshot_digest=record_digest(run),
-            card_digest=hashlib.sha256(card_json(card).encode("utf-8")).hexdigest(),
-            issued=reviewed,
-            withdrawn=withdrawn,
-            verification_cost_units=sum(e.cost_units for e in verification_executions),
-            verification_executions=tuple(verification_executions),
-        )
         files.update(
             {
                 "private/card.json": card_json(card).encode("utf-8"),
                 "private/card.md": render_markdown(card).encode("utf-8"),
-                "private/review.json": canonical(audit.to_dict()),
             }
         )
+        if reviewed.lifecycle == "issued":
+            withdrawn = withdraw_evidence(reviewed, "clarification", host, enabled=True)
+            assert withdrawn is not None
+            audit = PilotReviewAudit(
+                snapshot_digest=record_digest(run),
+                card_digest=hashlib.sha256(card_json(card).encode("utf-8")).hexdigest(),
+                issued=reviewed,
+                withdrawn=withdrawn,
+                verification_cost_units=sum(e.cost_units for e in verification_executions),
+                verification_executions=tuple(verification_executions),
+            )
+            files["private/review.json"] = canonical(audit.to_dict())
+        else:
+            files["private/unissued-review.json"] = canonical(reviewed.to_dict())
     verification = SnapshotVerification(executions=tuple(verification_executions))
     files["private/verification.json"] = canonical(verification.to_dict())
     files["report.json"] = canonical(_public(run, verification))
@@ -206,12 +215,16 @@ def _read_snapshot(path: Path) -> tuple[PilotRun, SnapshotVerification]:
             raise ValueError("snapshot has missing or unused output")
         manifest = PilotManifest.from_dict(reader.json(("manifest.json",)))
         run = PilotRun.from_dict(reader.json(("private", "run.json")))
+        private_names = reader.names(("private",))
         names = ["run.json", "verification.json"]
         if run.complete:
-            names.extend(("card.json", "card.md", "review.json"))
+            review_name = (
+                "unissued-review.json" if "unissued-review.json" in private_names else "review.json"
+            )
+            names.extend(("card.json", "card.md", review_name))
         if run.parent_digest is not None:
             names.append("prior-run.json")
-        if reader.names(("private",)) != tuple(sorted(names)):
+        if private_names != tuple(sorted(names)):
             raise ValueError("private snapshot has missing or unused output")
         files = {"private/" + name: reader.read(("private", name)) for name in names}
         files["report.json"] = reader.read(("report.json",))
@@ -230,13 +243,26 @@ def _read_snapshot(path: Path) -> tuple[PilotRun, SnapshotVerification]:
                 or files["private/card.md"] != render_markdown(card).encode("utf-8")
             ):
                 raise ValueError("native card does not bind the captured source")
-            audit = PilotReviewAudit.from_dict(reader.json(("private", "review.json")))
-            if (
-                audit.snapshot_digest != record_digest(run)
-                or audit.card_digest != hashlib.sha256(files["private/card.json"]).hexdigest()
-                or audit.verification_executions != verification.executions
-            ):
-                raise ValueError("inert review audit differs from captured source bindings")
+            if review_name == "review.json":
+                audit = PilotReviewAudit.from_dict(reader.json(("private", review_name)))
+                if (
+                    audit.snapshot_digest != record_digest(run)
+                    or audit.card_digest != hashlib.sha256(files["private/card.json"]).hexdigest()
+                    or audit.verification_executions != verification.executions
+                ):
+                    raise ValueError("inert review audit differs from captured source bindings")
+            else:
+                review = PilotReview.from_dict(reader.json(("private", review_name)))
+                if (
+                    review.snapshot_digest != record_digest(run)
+                    or review.lifecycle != "untested"
+                    or review.status != "unknown"
+                    or review.transitions
+                    or review.findings
+                    or review.invalid_evidence
+                    or review.notifications
+                ):
+                    raise ValueError("unissued review must retain no qualification or authority")
         if reader.json(("report.json",)) != _public(run, verification):
             raise ValueError("public report differs from the redacted captured evidence")
         reader.recheck()

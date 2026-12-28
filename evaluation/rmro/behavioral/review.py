@@ -174,15 +174,21 @@ class FixtureReviewHost:
         self._expected = None
         return True
 
-    def qualifies(self, run: PilotRun) -> bool:
-        """Re-execute fixture evidence independently of proposer-supplied outcome flags."""
+    def _validates_source(self, run: PilotRun) -> bool:
+        """Capture validity does not require the executed fixture outcomes to succeed."""
         try:
-            if not run.complete:
-                return False
             self.verification_executions.extend(_validate_capture(run))
-            return all(e.outcome.correct for e in run.episodes)
+            return True
         except ValueError:
             return False
+
+    def qualifies(self, run: PilotRun) -> bool:
+        """Require valid complete evidence and passing outcomes for fixture issuance."""
+        return (
+            run.complete
+            and self._validates_source(run)
+            and all(e.outcome.correct for e in run.episodes)
+        )
 
 
 def _transition(

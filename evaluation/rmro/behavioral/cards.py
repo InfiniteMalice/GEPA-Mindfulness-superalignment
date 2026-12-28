@@ -131,7 +131,7 @@ def pilot_card(
         raise ValueError("card requires exact run and current fixture review host")
     if not run.complete:
         raise ValueError("incomplete pilot cannot support the complete-roster claim")
-    if not host.qualifies(run):
+    if not host._validates_source(run):
         raise ValueError("card source failed current-host finite re-execution")
     card = _build(run)
     packet = host._request(
