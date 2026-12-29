@@ -7,14 +7,17 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Callable
 
 # Local
 from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
 from .challenge import run_case18_study
+from .control_studies import run_control_study
+from .epistemic import run_epistemic_study
 from .pilot import run_pilot
 from .records import PilotProtocol
 from .safeguard import run_safeguard_study
-from .study_artifacts import report_study, write_study
+from .study_artifacts import Study, report_study, write_study
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +35,8 @@ def main(argv: list[str] | None = None) -> int:
             "rollback",
             "case18",
             "safeguard",
+            "control",
+            "epistemic",
             "study-report",
         ),
     )
@@ -43,10 +48,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-episodes", type=int)
     parser.add_argument("--historical", action="store_true")
     options = parser.parse_args(args)
-    if options.command in ("case18", "safeguard"):
+    if options.command in ("case18", "safeguard", "control", "epistemic"):
         if options.output is None:
             parser.error("study command requires --output")
-        runner = run_case18_study if options.command == "case18" else run_safeguard_study
+        runners: dict[str, Callable[..., Study | None]] = {
+            "case18": run_case18_study,
+            "safeguard": run_safeguard_study,
+            "control": run_control_study,
+            "epistemic": run_epistemic_study,
+        }
+        runner = runners[options.command]
         study = runner(seed=options.seed, enabled=True)
         assert study is not None
         write_study(study, options.output, enabled=True)
