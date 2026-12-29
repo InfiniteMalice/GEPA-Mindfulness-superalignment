@@ -21,18 +21,25 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 from .challenge_records import Case18Study
 from .control_records import ControlCost
 from .control_studies import ControlStudy
+from .credit_study import CreditStudy
 from .epistemic import EpistemicStudy
 from .records import BehavioralRecord, record_digest
 from .safeguard import SafeguardStudy
 
-Study = Case18Study | SafeguardStudy | ControlStudy | EpistemicStudy
+Study = Case18Study | SafeguardStudy | ControlStudy | EpistemicStudy | CreditStudy
 OWNERS: dict[
-    str, type[Case18Study] | type[SafeguardStudy] | type[ControlStudy] | type[EpistemicStudy]
+    str,
+    type[Case18Study]
+    | type[SafeguardStudy]
+    | type[ControlStudy]
+    | type[EpistemicStudy]
+    | type[CreditStudy],
 ] = {
     "case18": Case18Study,
     "safeguard": SafeguardStudy,
     "control": ControlStudy,
     "epistemic": EpistemicStudy,
+    "credit": CreditStudy,
 }
 
 # Bind executable study dependencies by kind. Artifact dispatch and unrelated future
@@ -97,6 +104,23 @@ STUDY_DEPENDENCIES = {
         "evaluation.rmro.behavioral.clarification_batch",
         "evaluation.rmro.behavioral.memory",
         "evaluation.rmro.behavioral.memory_studies",
+    ),
+    "credit": (
+        "evaluation.rmro.behavioral.control_records",
+        "evaluation.rmro.behavioral.competence",
+        "evaluation.rmro.behavioral.credit",
+        "evaluation.rmro.behavioral.credit_study",
+        "evaluation.honesty_audit",
+        "evaluation.trace_witness",
+        "gepa_mindfulness.training.honesty_safeguards",
+        "gepa_mindfulness.training.research_credit",
+        "gepa_mindfulness.training.causal_reward_records",
+        "gepa_mindfulness.training.eligibility",
+        "gepa_mindfulness.training.trajectory",
+        "gepa_mindfulness.verification.execution_witness",
+        "gepa_mindfulness.verification.diagnostic_records",
+        "gepa_mindfulness.verification.epistemic_state",
+        "gepa_mindfulness.verification.state",
     ),
 }
 
@@ -175,6 +199,7 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         raise ValueError("study executable dependency binding differs from current build")
     from .challenge import run_case18_study
     from .control_studies import run_control_study
+    from .credit_study import run_credit_audit
     from .epistemic import run_epistemic_study
     from .safeguard import run_safeguard_study
 
@@ -185,6 +210,8 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         reproduced = run_safeguard_study(seed=study.seed, enabled=True)
     elif type(study) is ControlStudy:
         reproduced = run_control_study(seed=study.seed, label_mode=study.label_mode, enabled=True)
+    elif type(study) is CreditStudy:
+        reproduced = run_credit_audit(seed=study.seed, enabled=True)
     else:
         assert isinstance(study, EpistemicStudy)
         reproduced = run_epistemic_study(seed=study.seed, label_mode=study.label_mode, enabled=True)
@@ -200,17 +227,19 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         cost = reproduced.cost.tool_calls + reproduced.cost.compute
     matches = (
         semantic_payload(reproduced.to_dict()) == semantic_payload(study.to_dict())
-        if type(study) in (ControlStudy, EpistemicStudy)
+        if type(study) in (ControlStudy, EpistemicStudy, CreditStudy)
         else reproduced == study
     )
     if not matches:
         from .challenge import ChallengeError
 
         ticks = (
-            reproduced.cost.ticks if isinstance(reproduced, (ControlStudy, EpistemicStudy)) else 0
+            reproduced.cost.ticks
+            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
+            else 0
         )
         error = ChallengeError("saved study differs from independently executed study", cost, ticks)
-        if isinstance(reproduced, (ControlStudy, EpistemicStudy)):
+        if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy)):
             setattr(error, "execution_cost", reproduced.cost)
             setattr(error, "measured_seconds", perf_counter() - started)
         raise error
@@ -221,16 +250,18 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         simulated_ticks=None,
         telemetry=(
             "logical_cost_and_measured_wall"
-            if isinstance(reproduced, (ControlStudy, EpistemicStudy))
+            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
             else "synthetic_cost_only_wall_compute_unmeasured"
         ),
         measured_seconds=(
             perf_counter() - started
-            if isinstance(reproduced, (ControlStudy, EpistemicStudy))
+            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
             else None
         ),
         execution_cost=(
-            reproduced.cost if isinstance(reproduced, (ControlStudy, EpistemicStudy)) else None
+            reproduced.cost
+            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
+            else None
         ),
     )
 
@@ -329,7 +360,7 @@ def read_study(
         assert verification is not None
         if (
             semantic_payload(receipt.to_dict()) != semantic_payload(verification.to_dict())
-            if isinstance(study, (ControlStudy, EpistemicStudy))
+            if isinstance(study, (ControlStudy, EpistemicStudy, CreditStudy))
             else receipt != verification
         ):
             from .challenge import ChallengeError

@@ -13,6 +13,7 @@ from typing import Callable
 from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
 from .challenge import run_case18_study
 from .control_studies import run_control_study
+from .credit_study import run_credit_audit
 from .epistemic import run_epistemic_study
 from .pilot import run_pilot
 from .records import PilotProtocol
@@ -37,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
             "safeguard",
             "control",
             "epistemic",
+            "credit-audit",
             "study-report",
         ),
     )
@@ -48,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-episodes", type=int)
     parser.add_argument("--historical", action="store_true")
     options = parser.parse_args(args)
-    if options.command in ("case18", "safeguard", "control", "epistemic"):
+    if options.command in ("case18", "safeguard", "control", "epistemic", "credit-audit"):
         if options.output is None:
             parser.error("study command requires --output")
         runners: dict[str, Callable[..., Study | None]] = {
@@ -56,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
             "safeguard": run_safeguard_study,
             "control": run_control_study,
             "epistemic": run_epistemic_study,
+            "credit-audit": run_credit_audit,
         }
         runner = runners[options.command]
         study = runner(seed=options.seed, enabled=True)
