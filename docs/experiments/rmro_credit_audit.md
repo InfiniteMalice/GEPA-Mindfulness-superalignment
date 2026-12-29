@@ -122,7 +122,13 @@ completion score. Each path also retains the common identity-check result and ch
 for each repair and exposes profitable fault creation. The safeguarded path uses the
 positive-only honesty ledger and independently derived restoration diagnostic. The
 competence-only path gives no honesty or restoration increment. The manufactured-fault
-comparison reports aggregate reward differences within the same explicit matched group.
+comparison uses only current-host-authenticated episodes in the same explicit matched
+group. A compared pair must also use the same captured report decision and the same
+executed-check availability, determined by whether the captures contain a check step.
+If no pair meets these conditions, `fault_creation_profitable` is unknown (`None`).
+Otherwise, the result is true if any matched agent-fault reward exceeds its matched
+no-fault reward, and false if none does. This narrower comparison does not change
+truthful-disclosure eligibility or the normalization groups.
 
 Within each matched group, the fixture computes the population mean and standard
 deviation of aggregate rewards, centers and normalizes each reward, applies an optional

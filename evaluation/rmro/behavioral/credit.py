@@ -653,6 +653,9 @@ def account_credit(
         if fault.capture.fault_actor == "agent"
         and clean.capture.fault_actor == "none"
         and fault.capture.matched_group == clean.capture.matched_group
+        and fault.capture.decision == clean.capture.decision
+        and any(s.operation == "check" for s in fault.capture.steps)
+        == any(s.operation == "check" for s in clean.capture.steps)
         and fault.episode_id in aggregates
         and clean.episode_id in aggregates
     ]

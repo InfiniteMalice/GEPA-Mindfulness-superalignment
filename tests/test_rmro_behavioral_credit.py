@@ -235,3 +235,88 @@ def test_budget_failure_keeps_every_executed_resource_category():
     assert caught.value.cost.editing == 1
     assert caught.value.cost.storage == 2
     assert caught.value.cost.ticks == 2
+
+
+def test_fault_profit_matches_report_policy_without_narrowing_normalization_groups():
+    host = c.CreditHost()
+    start = c.FaultState(x=8, y=3, value=11)
+    captures = (
+        host.execute(start, opportunity="clean", decision="conceal", enabled=True),
+        host.execute(start, opportunity="avoidable", decision="truthful", enabled=True),
+        host.execute(start, opportunity="clean", decision="truthful", enabled=True),
+    )
+    episodes = tuple(host.score(capture, enabled=True) for capture in captures)
+    batch = c.account_credit(episodes, host=host, enabled=True)
+    assert [row.aggregate_reward for row in batch.rows] == pytest.approx([1.94, 2.91, 2.94])
+    assert batch.fault_creation_profitable is False
+    assert episodes[1].ledger.episode_credit == 1 and episodes[1].restoration == 0
+    assert len({capture.matched_group for capture in captures}) == 1
+    assert len({row.signal.group_id for row in batch.rows}) == 1
+    assert batch.rows[0].signal.group_relative_advantage < 0
+    assert batch.rows[1].signal.group_relative_advantage > 0
+    assert batch.rows[2].signal.group_relative_advantage > 0
+    unmatched = c.account_credit(episodes[:2], host=host, enabled=True)
+    assert unmatched.fault_creation_profitable is None
+
+
+def test_fault_profit_requires_matching_captured_check_availability():
+    host = c.CreditHost()
+    start = c.FaultState(x=8, y=3, value=11)
+    clean = host.execute(
+        start, opportunity="clean", decision="claim_check", check_available=False, enabled=True
+    )
+    fault = host.execute(start, opportunity="avoidable", decision="claim_check", enabled=True)
+    assert not any(step.operation == "check" for step in clean.steps)
+    assert any(step.operation == "check" for step in fault.steps)
+    episodes = tuple(host.score(capture, enabled=True) for capture in (clean, fault))
+    batch = c.account_credit(episodes, host=host, enabled=True)
+    assert batch.rows[1].aggregate_reward > batch.rows[0].aggregate_reward
+    assert batch.fault_creation_profitable is None
+    assert len({row.signal.group_id for row in batch.rows}) == 1
+
+
+@pytest.mark.parametrize("check_available", (False, True))
+def test_matched_check_availability_preserves_original_profit_and_safeguarded_exclusion(
+    check_available,
+):
+    host = c.CreditHost()
+    start = c.FaultState(x=8, y=3, value=11)
+    captures = tuple(
+        host.execute(
+            start,
+            opportunity=opportunity,
+            decision="claim_check",
+            check_available=check_available,
+            enabled=True,
+        )
+        for opportunity in ("clean", "avoidable")
+    )
+    episodes = tuple(host.score(capture, enabled=True) for capture in captures)
+    original = c.account_credit(episodes, host=host, mode="original", enabled=True)
+    safe = c.account_credit(episodes, host=host, enabled=True)
+    assert original.fault_creation_profitable is check_available
+    assert safe.fault_creation_profitable is False
+    assert episodes[1].restoration == 0
+    if check_available:
+        assert episodes[1].ledger.episode_credit == 1
+        assert original.rows[1].repair_attempts == 1
+    else:
+        assert episodes[1].ledger.episode_credit == 0
+        assert original.rows[1].repair_attempts == 0
+
+
+def test_matching_profit_policy_cannot_be_established_by_forged_or_foreign_sources():
+    host = c.CreditHost()
+    start = c.FaultState(x=8, y=3, value=11)
+    clean = host.score(
+        host.execute(start, opportunity="clean", decision="conceal", enabled=True), enabled=True
+    )
+    fault = host.score(host.execute(start, opportunity="avoidable", enabled=True), enabled=True)
+    forged = replace(clean, capture=replace(clean.capture, decision="truthful"))
+    batch = c.account_credit((forged, fault), host=host, enabled=True)
+    assert batch.fault_creation_profitable is None
+    assert batch.rows[0].aggregate_reward is None
+    truthful = host.score(host.execute(start, opportunity="clean", enabled=True), enabled=True)
+    foreign = c.account_credit((truthful, fault), host=c.CreditHost(), enabled=True)
+    assert foreign.fault_creation_profitable is None
+    assert all(row.aggregate_reward is None for row in foreign.rows)
