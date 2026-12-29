@@ -31,6 +31,11 @@ is the project orientation; detailed semantics live here and in subsystem README
   immutable evidence, reviewed cards and failure recovery. The [specification](specs/rmro.md)
   defines the contract; the [evidence report](experiments/rmro_v1_report.md) separates historical
   observations from pending final qualification.
+- [RMRO behavioral guide](rmro_behavioral.md): default-off finite studies and fixture review.
+  The [specification](specs/rmro_behavioral.md), [report](experiments/rmro_behavioral_report.md),
+  [credit audit](experiments/rmro_credit_audit.md), [source audit](experiments/rmro_behavioral_sources.md),
+  [recursive studies](rmro_recursive_studies.md), and [review-only proposal](proposals/rmro_behavioral_clauses.md)
+  state the scope and evidence limits.
 - [Long-context guide](long_context.md): streaming, sharding, token logging, retrieval, and viewing.
 - [Synthetic dataset guide](synthetic_dataset.md): schema, validation, and extension workflow.
 

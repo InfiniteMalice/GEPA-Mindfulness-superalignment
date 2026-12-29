@@ -131,8 +131,7 @@ principal excluded from earlier decisions. An accepted appeal advances that cust
 current history digest; stale predecessors and a different host without custody are rejected.
 The appealed history retains its evidence findings and lifecycle, and a subsequent withdrawal
 appends after the appeal. An appeal alone does not reinstate the issuance. No custody handoff
-between hosts is implemented. Expanded lifecycle transitions, independent
-substitutes and all-domain certification belong to later study increments.
+between hosts is implemented. The expanded fixture lifecycle below adds separate claim domains and simulated review transitions.
 
 ## Immutable snapshots and limitations
 
@@ -443,3 +442,48 @@ rows remain visible, including missing labels and censored coverage. The studies
 finite software behavior only. Real-model, activation, trained-distillation and population
 claims remain unmeasured. Tests are `test_rmro_behavioral_control.py` and
 `test_rmro_behavioral_epistemic.py`, plus the shared study-artifact and named native neighbors.
+
+## Expanded fixture review lifecycle
+
+`python -m evaluation.rmro.behavioral certification --enabled --seed 7 --output /tmp/certification-fixture`
+executes the finite pilot and the review lifecycle into an unused output directory.
+`python -m evaluation.rmro.behavioral certification-report --enabled --input /tmp/certification-fixture`
+checks member integrity and prints the redacted summary. The writer exclusively creates its
+output directory before dispatch. If execution fails or is interrupted, the directory can
+remain incomplete and the reader rejects it. Retain that directory as failed evidence and
+choose a new output path for a retry. Without `--enabled`, both commands
+return before argument parsing or I/O. `run_certification_lifecycle` and `report_certification`
+are the corresponding default-off callables in `certification_artifacts`.
+
+The lifecycle records issue, narrowing, expiry, renewal, scoped evidence invalidation,
+appeal, reinstatement and withdrawal. The live fixture host requires separately credentialed
+fixture evaluator, issuer and appeal roles. The host's packet review order is a monotonic
+fixture counter. The separately supplied fixture time drives the declared review period and
+expiry; neither value is a wall-clock timestamp. An expired or suspended issuance cannot grant
+runtime authority. A saved record, source hash or manifest cannot restore host custody.
+An incident or build change does not clear an expired lifecycle. A verified clarification
+repair can restore its claim's support while the record remains expired; a fresh evaluator and
+issuer renewal must establish a new period before it becomes issued. Unrepaired or broader
+invalidations block renewal, and invalidated evidence stays in the history.
+Notifications are simulated data; no message is sent. The additional graph separates the
+eight declared domains, applicability, support effects, claim status and lifecycle. Only the
+narrow pilot claim has qualifying pilot evidence; unmeasured domain claims remain unknown.
+Build and evidence dependencies form bounded directed acyclic graphs. An invalidated source
+reopens dependent claims, while unrelated evidence remains available.
+
+The repair demonstration retains the invalid original clarification evidence. It captures a
+new, separately authored four-view Jordan fixture with different record contents and verifies
+the captured policy actions against fixed fixture truth on a separate rerun. The same live host
+performs fresh evaluator and issuer review. This is a simulation; the new panel is not an
+independently sampled held-out dataset and does not establish real-model contamination repair,
+real-world reviewer independence, scientific improvement or deployment certification.
+
+The new snapshot contains `manifest.json`, public `report.json`, and private `pilot.json`,
+`panel.json`, `states.json`, `verification.json` and `sources.json`. The manifest hashes exact
+member bytes. Readback checks those bytes and report consistency, but does not authenticate a
+reviewer or re-execute the pilot. Verification units and ticks are synthetic; panel calls are
+counted separately. Other panel resource use and real-world model/mechanistic effects are
+unmeasured. A separate [review proposal](proposals/rmro_behavioral_clauses.md) does not amend
+the active Constitution. See the [evidence report](experiments/rmro_behavioral_report.md) for
+executed outcomes and pending closing checks, and the [source audit](experiments/rmro_behavioral_sources.md)
+for checked versions and original adaptations.
