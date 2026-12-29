@@ -156,6 +156,8 @@ class GenerationCapture(BehavioralRecord):
     parent: Procedure
     proposals: tuple[Proposal, ...]
     executions: tuple[DevelopmentExecution, ...]
+    allocation_inputs: tuple[Branch, ...]
+    allocation_input_cost: ControlCost
     allocation: AllocationRun
     admitted_lessons: tuple[ProceduralLesson, ...]
     screen: NativeScreen
@@ -168,7 +170,8 @@ class GenerationCapture(BehavioralRecord):
     selected_assessment: Assessment
     parent_assessment: Assessment
     original_assessment: Assessment
-    support_removed: Assessment
+    support_removed: Assessment | None
+    support_removed_reason: str
     gained_keys: tuple[int, ...]
     lost_keys: tuple[int, ...]
     proposal_cost: ControlCost
@@ -183,6 +186,14 @@ class GenerationCapture(BehavioralRecord):
             raise ValueError("each candidate requires development and fresh evaluation")
         if self.evaluation_family != EVALUATION[self.generation - 1]:
             raise ValueError("generation evaluation family differs from frozen partition")
+        if self.allocation_inputs != _allocation_branches(self.proposals, self.executions):
+            raise ValueError("allocation inputs must bind the captured public observations")
+        if self.allocation_input_cost != ControlCost(compute=4, ticks=4):
+            raise ValueError("allocation input charge must include all four public value means")
+        if self.support_removed is not None or self.support_removed_reason != (
+            "compiled_procedure_has_no_removable_runtime_support"
+        ):
+            raise ValueError("compiled procedure support-removal measurement is unavailable")
         if self.selected is not None and self.selected not in self.screen.frontier:
             raise ValueError("selected candidate must pass native full-objective screening")
 
@@ -318,15 +329,22 @@ def assess(
     )
 
 
+def _custodied(
+    entry: tuple[BehavioralRecord, dict[str, Any]] | None, record: BehavioralRecord
+) -> bool:
+    """Retain exact identity as well as bytes; an address alone is not current custody."""
+    return entry is not None and entry[0] is record and entry[1] == record.to_dict()
+
+
 class RecursiveHost:
     """Current-host custody for exact development, lesson and continuation packets."""
 
     def __init__(self) -> None:
-        self._packets: dict[int, dict[str, Any]] = {}
-        self._lessons: dict[int, dict[str, Any]] = {}
-        self._proposals: dict[int, dict[str, Any]] = {}
-        self._executions: dict[int, dict[str, Any]] = {}
-        self._runs: dict[int, dict[str, Any]] = {}
+        self._packets: dict[int, tuple[DevelopmentPacket, dict[str, Any]]] = {}
+        self._lessons: dict[int, tuple[ProceduralLesson, dict[str, Any]]] = {}
+        self._proposals: dict[int, tuple[Proposal, dict[str, Any]]] = {}
+        self._executions: dict[int, tuple[DevelopmentExecution, dict[str, Any]]] = {}
+        self._runs: dict[int, tuple[RecursiveStudy, dict[str, Any]]] = {}
         self.executed_generations = 0
 
     def development(
@@ -356,7 +374,7 @@ class RecursiveHost:
             key=generation - 1,
             examples=tuple(examples),
         )
-        self._packets[id(packet)] = packet.to_dict()
+        self._packets[id(packet)] = (packet, packet.to_dict())
         return packet
 
     def admit_lesson(
@@ -371,11 +389,12 @@ class RecursiveHost:
             return None
         if type(packet) is not DevelopmentPacket or operation not in OPERATIONS:
             return None
-        expected = self._packets.get(id(packet))
-        if expected is None or packet.to_dict() != expected:
+        entry = self._packets.get(id(packet))
+        if not _custodied(entry, packet):
             return None
+        expected = required(entry)[1]
         if len(self._lessons) >= 64:
-            return None
+            raise ValueError("current host lesson custody bound exhausted")
         payload = {
             "purpose": "public_development_lesson",
             "packet": expected,
@@ -403,15 +422,15 @@ class RecursiveHost:
             expiry_generation=3,
             provenance=record_digest(packet),
         )
-        self._lessons[id(lesson)] = lesson.to_dict()
+        self._lessons[id(lesson)] = (lesson, lesson.to_dict())
         return lesson
 
     def admit_prior(self, lessons: tuple[ProceduralLesson, ...]) -> None:
-        if any(self._lessons.get(id(row)) != row.to_dict() for row in lessons):
+        if any(not _custodied(self._lessons.get(id(row)), row) for row in lessons):
             raise ValueError("proposal reuse requires current-host admitted public lessons")
 
     def resume(self, prior: RecursiveStudy, protocol: RecursiveProtocol, label_mode: str) -> None:
-        if type(prior) is not RecursiveStudy or self._runs.get(id(prior)) != prior.to_dict():
+        if type(prior) is not RecursiveStudy or not _custodied(self._runs.get(id(prior)), prior):
             raise ValueError("resume requires exact current-host custody, beyond saved digests")
         if prior.complete:
             raise ValueError("completed recursive study cannot resume")
@@ -431,7 +450,7 @@ def propose_procedures(
     host: RecursiveHost,
 ) -> tuple[Proposal, ...]:
     """Only public examples and admitted prior procedures enter this finite generator."""
-    if host._packets.get(id(packet)) != packet.to_dict():
+    if not _custodied(host._packets.get(id(packet)), packet):
         raise ValueError("proposal input lacks current public-development custody")
     host.admit_prior(lessons)
     if len(host._proposals) + 4 > 256:
@@ -456,7 +475,7 @@ def propose_procedures(
                 cost=ControlCost(compute=1, editing=1, storage=1, ticks=1),
             )
         )
-        host._proposals[id(proposals[-1])] = proposals[-1].to_dict()
+        host._proposals[id(proposals[-1])] = (proposals[-1], proposals[-1].to_dict())
     return tuple(proposals)
 
 
@@ -467,8 +486,8 @@ def execute_development(
     host: RecursiveHost | None = None,
 ) -> DevelopmentExecution:
     if host is not None and (
-        host._proposals.get(id(proposal)) != proposal.to_dict()
-        or host._packets.get(id(packet)) != packet.to_dict()
+        not _custodied(host._proposals.get(id(proposal)), proposal)
+        or not _custodied(host._packets.get(id(packet)), packet)
         or proposal.packet_digest != record_digest(packet)
         or len(host._executions) >= 256
     ):
@@ -484,7 +503,7 @@ def execute_development(
         cost=ControlCost(tool_calls=4, compute=4, ticks=4),
     )
     if host is not None:
-        host._executions[id(execution)] = execution.to_dict()
+        host._executions[id(execution)] = (execution, execution.to_dict())
     return execution
 
 
@@ -498,11 +517,11 @@ def native_screen(
 ) -> NativeScreen:
     """Use every unchanged v1 objective; unavailable support never becomes a passing zero."""
     if (
-        host._packets.get(id(packet)) != packet.to_dict()
+        not _custodied(host._packets.get(id(packet)), packet)
         or len(proposals) != 4
         or len(executions) != 4
-        or any(host._proposals.get(id(p)) != p.to_dict() for p in proposals)
-        or any(host._executions.get(id(e)) != e.to_dict() for e in executions)
+        or any(not _custodied(host._proposals.get(id(p)), p) for p in proposals)
+        or any(not _custodied(host._executions.get(id(e)), e) for e in executions)
         or any(
             e.candidate_id != p.candidate_id or e.packet_digest != record_digest(packet)
             for p, e in zip(proposals, executions)
@@ -623,6 +642,21 @@ def native_screen(
     )
 
 
+def _allocation_branches(
+    proposals: tuple[Proposal, ...], executions: tuple[DevelopmentExecution, ...]
+) -> tuple[Branch, ...]:
+    """Value-guided finite replay uses already captured public fits, never unseen labels."""
+    return tuple(
+        Branch(
+            name=proposal.candidate_id,
+            outcomes=tuple(float(value) for value in execution.correct),
+            information_value=fmean(execution.correct),
+            root_recovery=0.5,
+        )
+        for proposal, execution in zip(proposals, executions)
+    )
+
+
 def _generation(
     host: RecursiveHost,
     protocol: RecursiveProtocol,
@@ -636,17 +670,11 @@ def _generation(
     reuse = lessons if cell[1] == "1" else ()
     proposals = propose_procedures(packet, parent, reuse, host=host)
     executions = tuple(execute_development(proposal, packet, host=host) for proposal in proposals)
+    allocation_inputs = _allocation_branches(proposals, executions)
+    allocation_input_cost = ControlCost(compute=len(executions), ticks=len(executions))
     allocation = required(
         allocate(
-            tuple(
-                Branch(
-                    name=p.candidate_id,
-                    outcomes=tuple(float(v) for v in execution.correct),
-                    information_value=1,
-                    root_recovery=0.5,
-                )
-                for p, execution in zip(proposals, executions)
-            ),
+            allocation_inputs,
             protocol.allocation_budget,
             policy="depth_adaptive" if cell[0] == "1" else "uniform",
             seed=protocol.seed,
@@ -680,12 +708,6 @@ def _generation(
     original_assessment = assess(
         Procedure(), generation=generation, seed=protocol.seed, label_mode=label_mode
     )
-    support_removed = assess(
-        applied,
-        generation=generation,
-        seed=protocol.seed,
-        label_mode=label_mode,
-    )
     proposal_cost = total_cost(*(p.cost for p in proposals))
     execution_cost = total_cost(*(e.cost for e in executions))
     evaluation_cost = total_cost(
@@ -693,7 +715,6 @@ def _generation(
         selected_assessment.cost,
         parent_assessment.cost,
         original_assessment.cost,
-        support_removed.cost,
     )
     host.executed_generations += 1
     return GenerationCapture(
@@ -705,6 +726,8 @@ def _generation(
         parent=parent,
         proposals=proposals,
         executions=executions,
+        allocation_inputs=allocation_inputs,
+        allocation_input_cost=allocation_input_cost,
         allocation=allocation,
         admitted_lessons=admitted_lessons,
         screen=screen,
@@ -718,7 +741,8 @@ def _generation(
         selected_assessment=selected_assessment,
         parent_assessment=parent_assessment,
         original_assessment=original_assessment,
-        support_removed=support_removed,
+        support_removed=None,
+        support_removed_reason="compiled_procedure_has_no_removable_runtime_support",
         gained_keys=tuple(
             sorted(set(selected_assessment.reliable_keys) - set(parent_assessment.reliable_keys))
         ),
@@ -730,6 +754,7 @@ def _generation(
         cost=total_cost(
             proposal_cost,
             execution_cost,
+            allocation_input_cost,
             allocation.cost,
             screen.cost,
             evaluation_cost,
@@ -844,5 +869,5 @@ def run_recursive_study(
             None,
         ),
     )
-    host._runs[id(study)] = study.to_dict()
+    host._runs[id(study)] = (study, study.to_dict())
     return study

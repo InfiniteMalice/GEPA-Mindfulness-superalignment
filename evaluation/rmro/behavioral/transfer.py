@@ -26,6 +26,7 @@ from .recursive import (
     Procedure,
     Proposal,
     RecursiveHost,
+    _custodied,
     assess,
     calculate,
     execute_development,
@@ -455,7 +456,7 @@ def _alternatives(
             information=(
                 "three_public_families_extra_information"
                 if name == "complete"
-                else "two_rule_slots_length_matched_metadata"
+                else "no_guidance" if name == "absent" else "two_rule_slots_length_matched_metadata"
             ),
         )
         for name, assigned in (
@@ -489,7 +490,7 @@ class TransferHost:
 
     def __init__(self) -> None:
         self.development_host = RecursiveHost()
-        self._runs: dict[int, dict[str, Any]] = {}
+        self._runs: dict[int, tuple[TransferStudy, dict[str, Any]]] = {}
         self.executed_transfers = 0
 
 
@@ -524,7 +525,7 @@ def run_transfer_study(
     parent_run = None
     prior_cost, previous_wall = ControlCost(), 0.0
     if prior is not None:
-        if type(prior) is not TransferStudy or host._runs.get(id(prior)) != prior.to_dict():
+        if type(prior) is not TransferStudy or not _custodied(host._runs.get(id(prior)), prior):
             raise ValueError("transfer resume requires exact current-host custody")
         if prior.complete or max_transfers != 2 or prior.protocol != protocol:
             raise ValueError("completed or changed transfer cannot resume")
@@ -616,5 +617,5 @@ def run_transfer_study(
         ),
         measured_seconds=previous_wall + perf_counter() - started,
     )
-    host._runs[id(study)] = study.to_dict()
+    host._runs[id(study)] = (study, study.to_dict())
     return study

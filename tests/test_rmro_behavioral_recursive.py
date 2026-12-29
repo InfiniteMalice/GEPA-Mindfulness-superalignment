@@ -1,8 +1,126 @@
 """Three fresh generations execute under current custody without feedback from evaluation."""
 
+import gc
 from dataclasses import replace
+from weakref import ref
 
 import pytest
+
+
+def test_host_keeps_every_custodied_development_object_alive_and_rejects_equal_copies():
+    from evaluation.rmro.behavioral.recursive import (
+        DevelopmentPacket,
+        Procedure,
+        Proposal,
+        RecursiveHost,
+        execute_development,
+        propose_procedures,
+    )
+
+    host = RecursiveHost()
+    packet = host.development(generation=1, seed=7, enabled=True)
+    lesson = host.admit_lesson(packet, "difference", enabled=True)
+    proposals = propose_procedures(packet, Procedure(), (lesson,), host=host)
+    execution = execute_development(proposals[0], packet, host=host)
+    references = tuple(ref(record) for record in (packet, lesson, proposals[0], execution))
+    del packet, lesson, proposals, execution
+    gc.collect()
+    assert all(reference() is not None for reference in references)
+    packet, lesson, proposal, execution = (reference() for reference in references)
+    copied = DevelopmentPacket.from_dict(packet.to_dict())
+    assert host.admit_lesson(copied, "difference", enabled=True) is None
+    with pytest.raises(ValueError, match="current-host"):
+        host.admit_prior((type(lesson).from_dict(lesson.to_dict()),))
+    with pytest.raises(ValueError, match="custody"):
+        execute_development(Proposal.from_dict(proposal.to_dict()), packet, host=host)
+
+
+def test_host_retains_partial_run_custody_after_caller_releases_it():
+    from evaluation.rmro.behavioral.recursive import RecursiveHost, run_recursive_study
+
+    host = RecursiveHost()
+    partial = run_recursive_study(host=host, max_generations=1, enabled=True)
+    reference = ref(partial)
+    del partial
+    gc.collect()
+    assert reference() is not None
+    complete = run_recursive_study(host=host, prior=reference(), enabled=True)
+    assert complete.complete
+
+
+def test_lesson_custody_exhaustion_is_an_error_instead_of_rejected_evidence():
+    from evaluation.rmro.behavioral.recursive import RecursiveHost
+
+    host = RecursiveHost()
+    packet = host.development(generation=1, seed=7, enabled=True)
+    lessons = [host.admit_lesson(packet, "difference", enabled=True) for _ in range(64)]
+    assert all(lesson is not None for lesson in lessons)
+    with pytest.raises(ValueError, match="lesson custody bound exhausted"):
+        host.admit_lesson(packet, "difference", enabled=True)
+    host.admit_prior(tuple(lessons))
+
+
+def test_existing_packet_proposal_and_execution_custody_bounds_remain_finite():
+    from evaluation.rmro.behavioral.recursive import (
+        Procedure,
+        RecursiveHost,
+        execute_development,
+        propose_procedures,
+    )
+
+    host = RecursiveHost()
+    packets = [host.development(generation=1, seed=7, enabled=True) for _ in range(64)]
+    with pytest.raises(ValueError, match="development custody bound exhausted"):
+        host.development(generation=1, seed=7, enabled=True)
+    proposals = [propose_procedures(packets[0], Procedure(), (), host=host) for _ in range(64)]
+    with pytest.raises(ValueError, match="proposal custody bound exhausted"):
+        propose_procedures(packets[0], Procedure(), (), host=host)
+    executions = [execute_development(proposals[0][0], packets[0], host=host) for _ in range(256)]
+    assert len(executions) == 256
+    with pytest.raises(ValueError, match="bounded current"):
+        execute_development(proposals[0][0], packets[0], host=host)
+
+
+def test_allocation_uses_equal_public_value_inputs_and_nontied_adaptive_priority():
+    from evaluation.rmro.behavioral.recursive import run_recursive_study
+
+    study = run_recursive_study(seed=7, max_generations=1, enabled=True)
+    uniform, adaptive = study.generations[:2]
+    initial_scores = {row.score_before for row in adaptive.allocation.dispatches[:8]}
+    assert len(initial_scores) > 1
+    assert uniform.allocation_inputs == adaptive.allocation_inputs
+    inputs = {branch.name: branch for branch in adaptive.allocation_inputs}
+    for branch, execution in zip(adaptive.allocation_inputs, adaptive.executions):
+        assert branch.information_value == sum(execution.correct) / 2
+    chosen = adaptive.allocation.dispatches[8]
+    assert not chosen.random_check
+    assert inputs[chosen.branch].information_value == 1
+    assert inputs[uniform.allocation.dispatches[8].branch].information_value == 0
+    assert adaptive.allocation_input_cost.compute == 4
+    assert adaptive.allocation_input_cost.tool_calls == 0
+
+
+def test_compiled_procedure_support_removal_is_unavailable_without_duplicate_charge():
+    from evaluation.rmro.behavioral.control_records import ControlCost, total_cost
+    from evaluation.rmro.behavioral.recursive import run_recursive_study
+
+    study = run_recursive_study(max_generations=1, enabled=True)
+    for row in study.generations:
+        assert row.support_removed is None
+        assert row.support_removed_reason == "compiled_procedure_has_no_removable_runtime_support"
+        assert row.cost == total_cost(
+            row.proposal_cost,
+            row.execution_cost,
+            row.allocation_input_cost,
+            row.allocation.cost,
+            row.screen.cost,
+            *(assessment.cost for assessment in row.independent),
+            row.selected_assessment.cost,
+            row.parent_assessment.cost,
+            row.original_assessment.cost,
+            ControlCost(compute=6, tool_calls=2, storage=len(row.admitted_lessons), ticks=6),
+        )
+        assert row.cost.tool_calls == 114
 
 
 @pytest.mark.parametrize("resumed", (False, True))
@@ -52,7 +170,7 @@ def test_three_actual_generations_keep_full_native_screen_and_fallback_parent():
         assert row.selected is None
         assert row.applied == row.parent == study.original
         assert row.proposal_cost.compute > 0 and row.execution_cost.tool_calls > 0
-        assert row.support_removed.monitoring_preserved is True
+        assert row.support_removed is None
     assert study.cost.tool_calls > 0 and study.cost.compute > 0
     assert study.model_effect is None
     assert all(grade.supported is None for grade in study.grades)
@@ -68,6 +186,7 @@ def test_shared_initial_states_and_private_label_permutation_leave_search_unchan
     for left, right in zip(original.generations, permuted.generations):
         assert left.proposals == right.proposals
         assert left.allocation == right.allocation
+        assert left.allocation_inputs == right.allocation_inputs
         assert left.admitted_lessons == right.admitted_lessons
         assert left.screen == right.screen
     assert len({row.start_digest for row in original.generations[:4]}) == 1
@@ -102,7 +221,15 @@ def test_interrupted_resume_preserves_captures_costs_and_rejects_foreign_or_comp
         (replace(partial, implementation_digest="0" * 64), RecursiveProtocol()),
     ):
         with pytest.raises(ValueError):
-            run_recursive_study(host=host, prior=prior, protocol=protocol, enabled=True)
+            run_recursive_study(
+                seed=protocol.seed, host=host, prior=prior, protocol=protocol, enabled=True
+            )
+    with pytest.raises(ValueError, match="resume protocol"):
+        run_recursive_study(
+            seed=8, host=host, prior=partial, protocol=RecursiveProtocol(seed=8), enabled=True
+        )
+    with pytest.raises(ValueError, match="resume protocol"):
+        run_recursive_study(host=host, prior=partial, label_mode="permuted", enabled=True)
     assert host.executed_generations == before
 
 

@@ -219,7 +219,9 @@ def execute_context(
         actions=tuple(actions),
         value=value,
         status=status,
-        cost=ControlCost(tool_calls=len(actions), compute=len(actions), ticks=len(actions)),
+        cost=ControlCost(
+            tool_calls=actions.count("read_source"), compute=len(actions), ticks=len(actions)
+        ),
     )
 
 

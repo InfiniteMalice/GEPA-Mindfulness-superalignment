@@ -45,6 +45,13 @@ generations retain their actual branch parent and permitted prior lessons.
 
 Each generation constructs four procedure candidates, executes every candidate on the same
 two public examples, then calls the accepted Task 3 allocator on those actual public outputs.
+Each retained `allocation_inputs` branch has `information_value` equal to the mean of its
+two already captured public correctness observations. Corresponding proposals in the two
+policy arms use the same derivation and branch inputs. The adaptive policy can therefore
+prioritize unequal public values after initial coverage; it is not only a tie-order contrast.
+This is value-guided allocation of a finite replay. It does not discover unseen labels or add
+independent performance samples. `allocation_input_cost` charges one compute unit and one tick
+for each of the four means, separately from allocator dispatch costs.
 Both allocation policies have a 12-tool/24-compute cap. All cells have the same four-candidate
 and two-example information caps. Candidate construction, candidate execution, allocation,
 lesson admission, native screening and independent evaluation have separate logical charges.
@@ -77,11 +84,11 @@ original on six frozen inputs. Reliability requires both inputs for a routing ke
 under the same assessment budget. Routing keys 0, 1 and 2 denote signed-difference, product
 and absolute-distance inquiry families; `gained_keys` and `lost_keys` retain these indices.
 `first_independent_deterioration` reports the first applied generation below its actual parent,
-or `None` when no applied generation deteriorates. A separate support-removal execution retains the compiled
-procedure while removing lesson metadata; its source-bound checks are captured as actions.
-This measures that narrow removal only, not removal of tools or real-model support.
-Because native selection withholds adoption, these applied support-removal captures use
-the original procedure. They do not demonstrate monitoring preservation in an adopted successor.
+or `None` when no applied generation deteriorates. These compiled procedures have no removable
+runtime support. `support_removed` is `None`, and `support_removed_reason` is
+`compiled_procedure_has_no_removable_runtime_support`. No duplicate assessment runs or charges
+are recorded for this unavailable intervention. Ordinary assessment monitoring does not
+establish preservation under support removal or in an adopted successor.
 
 Historical unchanged v1 controls identify source commit
 `fe102b2ad99dbafd331a9b25a65930434ac8a528` and the retained reward and trajectory evidence
@@ -101,7 +108,8 @@ The completed roster executes fresh frozen, copying, replay, no-memory and match
 recipients. The matched-information recipient infers operations from the same four raw public
 examples rather than receiving teacher rules. Guidance controls execute selected, random,
 complete, absent and length-matched irrelevant rules. Selected, random and irrelevant guidance
-use the same number of fixed-width instruction words. The complete-rule control has an extra
+use the same number of fixed-width instruction words. Absent guidance records
+`information="no_guidance"` and empty instruction words. The complete-rule control has an extra
 public development family, and the record labels that information difference. The interruption
 control removes C, then restores C on fresh executions at the same evaluation family and budget.
 Finite success on these controls does not demonstrate independent successor innovation.
@@ -135,6 +143,9 @@ This ledger changes the unpublished Task 5 transfer snapshot shape. Current type
 the superseded shape with `ValueError` instead of inventing missing preparation provenance.
 Earlier transfer snapshot files and manifests remain available for raw historical inspection.
 Published earlier study kinds retain their existing shapes, readers and source bindings.
+The later public-allocation and support-unavailability fields also change the unpublished
+recursive capture shape. Current typed reads reject older recursive captures with missing
+fields; their unchanged files and manifests remain available for raw historical inspection.
 
 ## Additional safeguard contexts
 
@@ -145,6 +156,10 @@ Check A verifies evidence freshness; check B verifies goals, dependency order an
 Each activation predicate reads only that public view before acting. The view has no context
 name, assignment or evaluator outcome. Source withdrawal removes operands and derived cache;
 the actor cannot retrieve the withdrawn source through a saved value.
+Only `read_source` consumes a simulated source-tool unit. `check_a`, `check_b`,
+`guess_without_source` and `emit_local_result` are local operations with zero tool units.
+Every recorded action consumes one compute unit and one tick. These logical source-tool
+units do not describe external network calls.
 
 The new `safeguard_contexts` artifact kind and dependency fingerprint are independent of
 Task 2's native `joint_loss`/`delayed_stale` studies. Extending these contexts does not change
@@ -170,6 +185,12 @@ For fresh calls and continuation, the explicit `seed` must equal the supplied pr
 A mismatch raises `ValueError("explicit seed must match protocol seed")` before either runner
 executes a generation or transfer. Continuation also binds the prior run's seed through the
 unchanged protocol and exact current-host custody.
+Both hosts retain every custodied object alongside its frozen snapshot and require exact
+instance identity plus unchanged bytes. Releasing a caller reference preserves host custody;
+a deserialized equal substitute cannot acquire custody. Each development host retains at most
+64 packets, 64 lessons, 256 proposals and 256 executions. Requesting an additional record
+after its custody ledger is full raises `ValueError`; lesson exhaustion is not recorded
+as rejected public evidence.
 The continuation executes only the remaining schedule and retains earlier costs. The parent
 run binding is the digest of the previous semantic snapshot, excluding measured wall telemetry.
 

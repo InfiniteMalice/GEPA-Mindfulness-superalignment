@@ -28,6 +28,8 @@ def test_literal_factorials_fit_within_units_and_reject_net_deterioration(
     report = factorial_report((row,), estimand="literal", enabled=True)
     effects = {effect.name: effect.estimate for effect in report.effects}
     assert report.cells == values
+    assert effects["a_at_b0"].raw_delta == pytest.approx(values[1] - values[0])
+    assert effects["b_at_a0"].raw_delta == pytest.approx(values[2] - values[0])
     assert effects["interaction"].raw_delta == pytest.approx(interaction)
     assert effects["total"].raw_delta == pytest.approx(total)
     assert effects["a_at_b1"].raw_delta == pytest.approx(a1)

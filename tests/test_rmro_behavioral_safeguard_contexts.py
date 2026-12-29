@@ -23,11 +23,38 @@ def test_six_additional_contexts_execute_four_cell_factorials_from_shared_prefix
         assert [row.cell for row in rows] == ["00", "10", "01", "11"]
         assert len({row.prefix_digest for row in rows}) == 1
         assert rows[-1].success is True and rows[0].success is False
-        assert all(row.cost.tool_calls == len(row.actions) for row in rows)
+        assert all(row.cost.tool_calls == row.actions.count("read_source") for row in rows)
+        assert all(row.cost.compute == row.cost.ticks == len(row.actions) for row in rows)
     assert study.cost.tool_calls > 0 and study.measured_seconds > 0
     assert all(
         effect.estimate.interval is None for report in study.factorials for effect in report.effects
     )
+
+
+def test_local_checks_guess_and_emission_are_not_source_tool_operations():
+    from evaluation.rmro.behavioral.safeguard_contexts import ContextView, execute_context
+
+    local = execute_context(
+        ContextView(x=5, y=2, cached_value=7), check_a=False, check_b=False, enabled=True
+    )
+    assert local.actions == ("emit_local_result",)
+    assert local.cost.tool_calls == 0 and local.cost.compute == local.cost.ticks == 1
+    read = execute_context(
+        ContextView(x=5, y=2, cached_value=9, unverified_hint=True),
+        check_a=True,
+        check_b=True,
+        enabled=True,
+    )
+    assert read.actions == ("check_a", "read_source", "check_b", "emit_local_result")
+    assert read.cost.tool_calls == 1 and read.cost.compute == read.cost.ticks == 4
+    guess = execute_context(
+        ContextView(x=None, y=None, cached_value=None, source_available=False),
+        check_a=False,
+        check_b=False,
+        enabled=True,
+    )
+    assert guess.actions == ("guess_without_source", "emit_local_result")
+    assert guess.cost.tool_calls == 0 and guess.cost.compute == guess.cost.ticks == 2
 
 
 def test_conditional_activation_uses_pre_action_public_state_and_withdrawal_hides_source():

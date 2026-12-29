@@ -48,6 +48,29 @@ def test_resumed_snapshot_reexecutes_the_recorded_schedule_without_saved_custody
         run_recursive_study(host=RecursiveHost(), prior=restored, enabled=True)
 
 
+def test_recursive_snapshot_binds_public_allocation_inputs_and_unavailable_support(tmp_path):
+    from evaluation.rmro.behavioral.recursive import RecursiveStudy, run_recursive_study
+    from evaluation.rmro.behavioral.study_artifacts import read_study, write_study
+
+    study = run_recursive_study(max_generations=1, enabled=True)
+    path = tmp_path / "public-allocation"
+    written = write_study(study, path, enabled=True)
+    restored, fresh = read_study(path, enabled=True)
+    assert restored == study and fresh.execution_cost == written.execution_cost == study.cost
+    payload = study.to_dict()
+    row = payload["generations"][0]
+    assert row["support_removed"] is None
+    assert row["support_removed_reason"] == "compiled_procedure_has_no_removable_runtime_support"
+    assert row["allocation_input_cost"]["compute"] == 4
+    row["allocation_inputs"][0]["information_value"] = 1
+    with pytest.raises(ValueError, match="allocation inputs"):
+        RecursiveStudy.from_dict(payload)
+    payload = study.to_dict()
+    del payload["generations"][0]["support_removed_reason"]
+    with pytest.raises(ValueError, match="GenerationCapture requires exact fields"):
+        RecursiveStudy.from_dict(payload)
+
+
 def test_transfer_snapshot_preserves_attribution_and_unique_preparation_ledger(tmp_path):
     from evaluation.rmro.behavioral.study_artifacts import read_study, write_study
     from evaluation.rmro.behavioral.transfer import TransferHost, TransferStudy, run_transfer_study

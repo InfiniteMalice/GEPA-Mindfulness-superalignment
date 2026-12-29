@@ -1,8 +1,34 @@
 """Successive B/C procedures use regenerated recipients and explicit withholding."""
 
+import gc
 from dataclasses import replace
+from weakref import ref
 
 import pytest
+
+
+def test_transfer_host_retains_partial_run_for_exact_instance_continuation():
+    from evaluation.rmro.behavioral.transfer import TransferHost, run_transfer_study
+
+    host = TransferHost()
+    partial = run_transfer_study(host=host, max_transfers=1, enabled=True)
+    reference = ref(partial)
+    del partial
+    gc.collect()
+    assert reference() is not None
+    assert run_transfer_study(host=host, prior=reference(), enabled=True).complete
+
+
+def test_absent_guidance_records_no_guidance_instead_of_two_rule_slots():
+    from evaluation.rmro.behavioral.transfer import run_transfer_study
+
+    guidance = {row.name: row for row in run_transfer_study(enabled=True).guidance}
+    assert guidance["absent"].information == "no_guidance"
+    assert guidance["absent"].lessons == guidance["absent"].instruction_words == ()
+    assert guidance["complete"].information == "three_public_families_extra_information"
+    for name in ("selected", "random", "length_matched_irrelevant"):
+        assert guidance[name].information == "two_rule_slots_length_matched_metadata"
+        assert len(guidance[name].instruction_words) == 2
 
 
 @pytest.mark.parametrize("resumed", (False, True))
