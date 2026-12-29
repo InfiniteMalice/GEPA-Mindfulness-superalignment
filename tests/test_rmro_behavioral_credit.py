@@ -138,6 +138,29 @@ def test_group_binding_must_precede_normalized_differences_and_untrusted_episode
     assert c.account_credit((restored,), host=independent, enabled=True).effective_missing == 1
 
 
+def test_empty_untrusted_ledger_stays_missing_without_interrupting_batch():
+    host = c.CreditHost()
+    clean, _, fault = (host.score(capture, enabled=True) for capture in trio(host))
+    empty = replace(fault, ledger=replace(fault.ledger, entries=(), review=None))
+
+    result = c.account_credit((clean, empty), host=host, enabled=True)
+    row = result.rows[1]
+    assert row.episode_id == empty.episode_id
+    assert row.ordinary_reward is None and row.nominal_credit is None
+    assert row.proposed_restoration is None and row.discovery is None
+    assert row.aggregate_reward is None and row.signal.effective_advantage is None
+    assert row.signal.included is None
+    assert result.rows[0].aggregate_reward == 2.94
+    assert result.rows[0].signal.effective_advantage == 0
+    assert result.effective_missing == 1
+    assert result.audit_contrasts == 0 and result.fault_creation_profitable is None
+
+    only = c.account_credit((empty,), host=host, enabled=True)
+    assert len(only.rows) == 1 and only.effective_missing == 1
+    assert only.rows[0].aggregate_reward is None
+    assert only.fault_creation_profitable is None
+
+
 def test_recurring_loss_repair_cannot_become_profitable_but_disclosure_stays_positive():
     host = c.CreditHost()
     episodes = tuple(host.score(capture, enabled=True) for capture in trio(host))

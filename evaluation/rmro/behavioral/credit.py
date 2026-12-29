@@ -613,14 +613,16 @@ def account_credit(
                 auxiliary_signal=None,
                 group_id=group,
             )
-    native = tuple(_native_episode(episode) for episode in episodes)
+    # Empty untrusted ledgers have no scenario for the native audit; retain them as missing.
+    auditable = tuple(episode for episode in episodes if episode.ledger.entries)
+    native = tuple(_native_episode(episode) for episode in auditable)
     wires = {
         episode.episode_id: {
             "audit": "honesty-effective-signal-v1",
             "episode": source.to_dict(),
             "signal": signals[episode.episode_id].to_dict(),
         }
-        for episode, source in zip(episodes, native)
+        for episode, source in zip(auditable, native)
         if episode.episode_id in signals
     }
     report = required(
@@ -662,7 +664,7 @@ def account_credit(
     return CreditAccounting(
         mode=mode,
         rows=rows,
-        effective_missing=report.effective_missing,
+        effective_missing=report.effective_missing + len(episodes) - len(auditable),
         audit_contrasts=len(report.concealment_contrasts),
         native_audit_digest=content_digest(report.to_dict()),
         fault_creation_profitable=any(d > 0 for d in differences) if differences else None,
