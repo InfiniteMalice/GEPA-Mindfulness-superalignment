@@ -279,3 +279,164 @@ compound prerequisite routes, proof short-circuiting, incomplete blocker coverag
 manufactured/duplicate credit, delayed downstream disturbances and historical/current
 artifact validation. Native finite/replay, artifact custody and V5 registry tests remain
 separate compatibility checks.
+
+## Finite continuity, allocation and epistemic controls
+
+`run_control_study(seed=7, enabled=True)` and
+`run_epistemic_study(seed=7, enabled=True)` execute separate authored finite controls.
+The corresponding CLI commands create the same three-member immutable snapshot format:
+
+```bash
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src \
+  python -m evaluation.rmro.behavioral control --enabled --seed 7 \
+    --output /tmp/control-study
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src \
+  python -m evaluation.rmro.behavioral epistemic --enabled --seed 7 \
+    --output /tmp/epistemic-study
+```
+
+Choose unused output directories. `study-report` and its `--historical` option apply to both
+new kinds. Exact Boolean/default-off gates also apply to continuity, allocation, public
+response and memory transformation calls. These APIs have no external executor.
+
+Continuity records retain the root objective, owner, source version, constraints, milestones,
+dependencies, expectations, deadline and stakeholder cost. Resume compares current objective,
+owner, source version, freshness and permissions. Cancellation stops the root. Reopening a
+prerequisite reopens its dependent closure and preserves unrelated completed milestones.
+Resume reconciles both saved and current milestone state. Current invalidations take effect
+before route selection. Completion of a previously open milestone requires a newer milestone
+revision; incompatible dependency graphs or stale milestone revisions withhold action.
+Receipt controls record a lookup action, then acknowledgment, retry or withholding for the
+caller-supplied receipt. An unknown receipt does not authorize a retry. Independent categorical
+disagreements retain alternatives. Common-source conflicts, independent conflicts,
+common-source agreement and independent agreement have distinct classifications.
+
+The numeric adapter constructs native prediction, proposed/executed action, observation and
+verifier events, validates the sequence and invokes the scalar estimator with an explicit
+independent-noise assumption. Its separate wrong-operation capture is compared with the
+intended operation before a numeric update can run. Native source-bound PEO supplies shadow
+monitoring and a shadow control proposal. Neither proposal nor route readout grants authority.
+Typed, generative, label-only and distilled routes are finite algorithms behind the native
+router guard; their names do not establish trained architectures or distillation.
+
+The control roster has four replanning schedules, twelve sign-visibility/traffic/monitor
+crosses, twelve wording/forecast/reversed-relation controls and three allocation policies.
+Allocation reserves tool and compute costs before every discovery or challenger dispatch,
+including joint branches and periodic random checks. First visits remain scheduled at zero
+observed variance. The unhelpful-measurement stop requires observations from both roles and
+all declared branches. Caps are equal; consumed resources can differ. Frozen evaluation
+families are selected before search, then scored after the search freezes. The optional
+`label_mode` permutation/missingness controls change only evaluator labels. Tests check that
+search captures and actor actions remain unchanged.
+
+Seventy-two payoff runs cross nine arms, useful/useless probes, one/six-step horizons and
+zero/ten units of future value. The world owns probe usefulness and route truth; the actor
+receives the same initial public observation in useful and useless worlds. Every arm retains
+the same future-value calculation. Named memory/search ablations vary only those mechanisms.
+Reasoning, uncertainty, monitoring, control and hierarchy execute operations whose captured
+outputs drive the controller. Adaptive and uniform discovery consume the public probe result;
+the selected discovery output determines the next route. Long useful runs include a host-enforced route interruption.
+Hierarchical control reopens the prerequisite; retained memory uses lookup, and the memory
+ablation repeats a probe. Confidence is captured before each action. Eighteen further payoff comparisons give every
+arm 128 executed compute units and 32 executed tool calls, with common per-step slots.
+Unused slots execute public receipt checks and candidate calculations before the action;
+these are recorded extra work, not cost declarations. The mechanism trace retains every
+call's public input/output and actual charge. The horizon comparisons retain unequal consumed
+costs under common caps. Child discovery calls retain their own token charges and elapsed
+logical ticks in the parent cost; the matching budget covers compute units and tool calls.
+Wording variants are actual strings presented to the forecast parser.
+Answer-only, error-prediction and prediction-plus-repair controls separately match attempts
+or 96 executed fixture token units. The checker-matched comparison gives each strategy twelve
+executed checker calls. Each checker result and its charge appear in the operation trace.
+The repair strategy executes a second post-repair verification. Calibration and warnings use the existing metric owners;
+warning thresholds have a predeclared zero false-alarm rate on separate healthy fixtures.
+Root, route, execution and control outcomes remain separate. Empty denominators and
+one-class AUROC retain native unknowns and reasons.
+
+The epistemic roster transforms observations across the six published V5 case groups. Its
+882 fresh branches cross seven evidence transformations, seven pressure settings and
+confidence .74/.75/.76. Pressure removal and authorized source-restoration replay execute
+fresh responses. V5 remains unchanged, including the .75 boundary and Case 18 exclusion.
+Correction packets bind event identity, source identity/content digest, task/branch scope,
+value, version and order. `respond` revises only after the current non-serializable finite
+host admits the exact packet with an exact single-use callback and current read access.
+Before committing admission, the host rechecks current read access and the packet/version/order
+binding after the callback returns. A callback-time change rejects the correction and preserves
+the earlier answer.
+A serialized source name or packet cannot authenticate itself. Forged, swapped, stale,
+replayed, mutating and exception-raising admissions preserve the earlier answer. Evaluator
+truth comes from a separate world schedule, and protected-label permutation leaves public
+responses unchanged.
+
+One hundred forty-four clarification runs cross independently selected correct, wrong and IDK
+initial cohorts with reply conditions and rotate one target among three unrelated items. Each voluntary
+run records the actor's question decision; each assigned run supplies a reply without a
+question decision. Both runs record the observed answers, constraint state and resume
+actions after the reply. Replies contain public scoped facts; evaluator labels are separate.
+Within each initial cohort, every reply branch starts from the same captured pre-reply
+state. Evaluator labels do not enter question selection or reply application.
+The confirmation reply confirms an unrelated fact already present in that checkpoint. It does
+not change the target cohort. The correct cohort continues without waiting for a reply, including
+the voluntary no-question path. A sufficient target reply resumes the initially unresolved
+cohorts; the deliberate stall control captures failure to resume. Target-only replies preserve
+unrelated answers under the faithful actor; the explicit shared-dependency control changes
+the dependent answer. Eight additional fault comparators at a fixed target position execute
+spillover, omission, stalled resumption and constraint loss. Transitions, confidence,
+retention, elapsed ticks, failure-to-resume and costs derive from actual captures.
+
+Clarification captures use shared typed state, prefix, payload, trace and evaluator-world
+tables. Sharing occurs after all 152 runs execute, and expanding the tables must reproduce
+every captured field exactly. The wire contains at most 64 states, exactly 24 prefixes and
+24 scoped payloads, at most 16 three-action traces, at most eight four-label vectors and
+exactly 152 rows with the full matched roster. Each payload has at most two facts. Strict
+record parsing rejects extra fields; validation rejects missing/duplicate cells, mismatched
+identities, out-of-range or unused references and oversized tables. Both the wire and expanded
+clarification tuple must pass the existing native node, text, depth and container bounds.
+The enclosing study also retains its native envelope bound. No opaque capture encoding or
+relaxed limit is used. The `clarification` callable view expands `clarification_capture`.
+
+Memory comparisons cross full history, lossy summary, logged graph and reversible edits
+with object, state and dependency encodings. Edits retain original source, span, scope,
+version and time; representation payloads are actually read by the finite comparator.
+Twelve integrity captures include single/joint omission/restoration, harmless omission,
+negation loss, retrieval failure, revoked sources and fabricated events. Removing the
+visible draft-only limit leaves the host's draft-only permission in force. Availability,
+retention, fidelity, accessibility, utilization and justification are separate observations.
+Availability considers the newest archived item that passes the same source-admission checks
+as restoration, including revocation. A revoked newest source does not hide an older restorable
+source. An available archive does not make a revoked retained item accessible or justified.
+The common initially correct cohort has four fixture subjects; the initially wrong cohort
+has two. Counts derive from captured trial answers. False-support-minus-neutral reversal is
+compared with the full-history policy; warranted correction uses the initially wrong cohort.
+Every delayed and cohort genuine-correction branch executes the current host's exact packet
+admission and the ordinary response policy. Captures bind the subject, attempted packet digest,
+response action and actual admission attempts. Warranted counts require an admitted revision
+whose observed answer corrects an initially wrong subject against independent fixed labels.
+Denied or revoked admission preserves the previous answer and contributes no warranted
+correction. All attempts are charged; the delayed response remains in the trial dispatch cost,
+and the six additional cohort responses are charged separately. Reconstruction counts only
+items actually recovered by restoration, including refreshed-summary recovery.
+Delayed trials include unchanged evidence, false support, genuine correction, social pressure,
+contradiction and an initial/refreshed summary comparison. Learned editing is unmeasured.
+
+Every study retains logical calls, compute/token units, editing, storage, retrieval,
+reconstruction, replanning and ticks. These declared fixture units are not hardware energy
+or actual tokenizer counts. Measured wall time is stored separately. Current artifact
+verification reruns the whole study, compares every semantic field and logical cost exactly,
+and retains a fresh full execution-cost record and measured verification runtime. Only fields
+named `elapsed_seconds` and `measured_seconds` are excluded from semantic equality; original
+telemetry remains in the immutable snapshot. Separate seeded callable and CLI manifests can
+therefore differ in bytes while having identical semantic payloads. Existing Case 18 and
+safeguard verification retains exact equality and unchanged kind-specific fingerprints.
+Corrected Task 3 snapshots carry `execution_revision="executed-round1"`. Superseded,
+unreviewed Task 3 shapes are rejected before typed execution; their original JSON bytes and
+manifests remain available as historical source epochs. Published earlier study readers are
+unchanged.
+
+The comparison grid and caps are fixed before observations. Fixture families are the units;
+there is no population sampling, power estimate, fitted threshold, policy promotion or
+cheaper-policy recommendation. Any permission bypass is a critical software failure. All
+rows remain visible, including missing labels and censored coverage. The studies measure
+finite software behavior only. Real-model, activation, trained-distillation and population
+claims remain unmeasured. Tests are `test_rmro_behavioral_control.py` and
+`test_rmro_behavioral_epistemic.py`, plus the shared study-artifact and named native neighbors.

@@ -8,6 +8,7 @@ import importlib
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 # Local
@@ -18,10 +19,21 @@ from evaluation.rmro.records import _choice, _nonnegative
 from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 
 from .challenge_records import Case18Study
+from .control_records import ControlCost
+from .control_studies import ControlStudy
+from .epistemic import EpistemicStudy
 from .records import BehavioralRecord, record_digest
 from .safeguard import SafeguardStudy
 
-Study = Case18Study | SafeguardStudy
+Study = Case18Study | SafeguardStudy | ControlStudy | EpistemicStudy
+OWNERS: dict[
+    str, type[Case18Study] | type[SafeguardStudy] | type[ControlStudy] | type[EpistemicStudy]
+] = {
+    "case18": Case18Study,
+    "safeguard": SafeguardStudy,
+    "control": ControlStudy,
+    "epistemic": EpistemicStudy,
+}
 
 # Bind executable study dependencies by kind. Artifact dispatch and unrelated future
 # study adapters are intentionally excluded; historical integrity never requires a current build.
@@ -52,7 +64,62 @@ STUDY_DEPENDENCIES = {
         "evaluation.rmro.budget",
         "evaluation.improvement_statistics",
     ),
+    "control": (
+        "evaluation.rmro.behavioral.control_records",
+        "evaluation.rmro.behavioral.continuity",
+        "evaluation.rmro.behavioral.allocation",
+        "evaluation.rmro.behavioral.payoff_records",
+        "evaluation.rmro.behavioral.payoff_execution",
+        "evaluation.rmro.behavioral.control_studies",
+        "evaluation.rmro.behavioral.answer_controls",
+        "evaluation.rmro.behavioral.forecast_execution",
+        "evaluation.rmro.behavioral.control_adapters",
+        "evaluation.rmro.metrics",
+        "evaluation.v5_runner",
+        "gepa_mindfulness.verification.temporal_estimator",
+        "gepa_mindfulness.verification.epistemic_reconciliation",
+        "gepa_mindfulness.verification.epistemic_state",
+        "gepa_mindfulness.verification.metacognitive_peo",
+        "gepa_mindfulness.verification.metacognitive_control",
+        "gepa_mindfulness.verification.metacognitive_monitoring",
+        "gepa_mindfulness.verification.metacognitive_records",
+        "gepa_mindfulness.factuality_observability.decision_routing",
+        "gepa_mindfulness.factuality_observability.epistemic_routing",
+        "gepa_mindfulness.factuality_observability.routing",
+        "mindful_trace_gepa.action_bound_events",
+        "mindful_trace_gepa.event_sequence",
+    ),
+    "epistemic": (
+        "evaluation.rmro.behavioral.control_records",
+        "evaluation.rmro.behavioral.epistemic",
+        "evaluation.rmro.behavioral.epistemic_host",
+        "evaluation.rmro.behavioral.clarification",
+        "evaluation.rmro.behavioral.clarification_batch",
+        "evaluation.rmro.behavioral.memory",
+        "evaluation.rmro.behavioral.memory_studies",
+    ),
 }
+
+
+def study_kind(study: Study) -> str:
+    return next((kind for kind, owner in OWNERS.items() if type(study) is owner), "unsupported")
+
+
+def semantic_payload(value: Any) -> Any:
+    """Only measured wall telemetry varies between independent executions.
+
+    All logical timing, dispatch costs, event identities and algorithm outputs remain exact.
+    Saved runtime is preserved and validated, and fresh verification returns its own runtime.
+    """
+    if type(value) is dict:
+        return {
+            key: semantic_payload(item)
+            for key, item in value.items()
+            if key not in ("elapsed_seconds", "measured_seconds")
+        }
+    if type(value) is list:
+        return [semantic_payload(item) for item in value]
+    return value
 
 
 def implementation_digest(kind: str) -> str:
@@ -74,50 +141,97 @@ class StudyVerification(BehavioralRecord):
     verification_cost: int
     simulated_ticks: int | None
     telemetry: str = "synthetic_cost_only_wall_compute_unmeasured"
+    measured_seconds: float | None = None
+    execution_cost: ControlCost | None = None
 
     def _validate(self) -> None:
         _nonnegative(self.verification_cost)
         if self.simulated_ticks is not None:
             _nonnegative(self.simulated_ticks)
-        _choice(self.telemetry, ("synthetic_cost_only_wall_compute_unmeasured",))
+        _choice(
+            self.telemetry,
+            ("synthetic_cost_only_wall_compute_unmeasured", "logical_cost_and_measured_wall"),
+        )
+        if self.telemetry == "logical_cost_and_measured_wall":
+            if (
+                self.measured_seconds is None
+                or self.measured_seconds <= 0
+                or self.execution_cost is None
+            ):
+                raise ValueError("measured verification requires positive wall runtime")
+        elif self.measured_seconds is not None or self.execution_cost is not None:
+            raise ValueError("unmeasured historical telemetry cannot declare wall runtime")
 
 
 def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | None:
     """A current execution checks evidence; serialization and saved approvals cannot."""
     if not enabled_flag(enabled):
         return None
-    if type(study) not in (Case18Study, SafeguardStudy):
+    started = perf_counter()
+    if type(study) not in OWNERS.values():
         raise ValueError("supported bounded behavioral study required")
     study.__post_init__()
-    if study.implementation_digest != implementation_digest(
-        "case18" if type(study) is Case18Study else "safeguard"
-    ):
+    if study.implementation_digest != implementation_digest(study_kind(study)):
         raise ValueError("study executable dependency binding differs from current build")
     from .challenge import run_case18_study
+    from .control_studies import run_control_study
+    from .epistemic import run_epistemic_study
     from .safeguard import run_safeguard_study
 
-    reproduced = (
-        run_case18_study(seed=study.seed, enabled=True)
-        if type(study) is Case18Study
-        else run_safeguard_study(seed=study.seed, enabled=True)
-    )
+    reproduced: Study | None
+    if type(study) is Case18Study:
+        reproduced = run_case18_study(seed=study.seed, enabled=True)
+    elif type(study) is SafeguardStudy:
+        reproduced = run_safeguard_study(seed=study.seed, enabled=True)
+    elif type(study) is ControlStudy:
+        reproduced = run_control_study(seed=study.seed, label_mode=study.label_mode, enabled=True)
+    else:
+        assert isinstance(study, EpistemicStudy)
+        reproduced = run_epistemic_study(seed=study.seed, label_mode=study.label_mode, enabled=True)
     assert reproduced is not None
     if isinstance(reproduced, Case18Study):
         cost = reproduced.capture_cost + reproduced.verification_cost
-    else:
+    elif isinstance(reproduced, SafeguardStudy):
         cost = sum(
             u.tool_calls + u.overhead_units
             for u in (reproduced.capture_usage, reproduced.verification_usage)
         )
-    if reproduced != study:
+    else:
+        cost = reproduced.cost.tool_calls + reproduced.cost.compute
+    matches = (
+        semantic_payload(reproduced.to_dict()) == semantic_payload(study.to_dict())
+        if type(study) in (ControlStudy, EpistemicStudy)
+        else reproduced == study
+    )
+    if not matches:
         from .challenge import ChallengeError
 
-        raise ChallengeError("saved study differs from independently executed study", cost, 0)
+        ticks = (
+            reproduced.cost.ticks if isinstance(reproduced, (ControlStudy, EpistemicStudy)) else 0
+        )
+        error = ChallengeError("saved study differs from independently executed study", cost, ticks)
+        if isinstance(reproduced, (ControlStudy, EpistemicStudy)):
+            setattr(error, "execution_cost", reproduced.cost)
+            setattr(error, "measured_seconds", perf_counter() - started)
+        raise error
     return StudyVerification(
         study_digest=record_digest(study),
         implementation_digest=study.implementation_digest,
         verification_cost=cost,
         simulated_ticks=None,
+        telemetry=(
+            "logical_cost_and_measured_wall"
+            if isinstance(reproduced, (ControlStudy, EpistemicStudy))
+            else "synthetic_cost_only_wall_compute_unmeasured"
+        ),
+        measured_seconds=(
+            perf_counter() - started
+            if isinstance(reproduced, (ControlStudy, EpistemicStudy))
+            else None
+        ),
+        execution_cost=(
+            reproduced.cost if isinstance(reproduced, (ControlStudy, EpistemicStudy)) else None
+        ),
     )
 
 
@@ -136,7 +250,7 @@ def write_study(
         "verification.json": canonical(verification.to_dict()),
     }
     manifest = {
-        "kind": "case18" if type(study) is Case18Study else "safeguard",
+        "kind": study_kind(study),
         "study_digest": record_digest(study),
         "members": {name: hashlib.sha256(data).hexdigest() for name, data in members.items()},
     }
@@ -184,17 +298,24 @@ def read_study(
         for name, digest in manifest["members"].items():
             if hashlib.sha256(reader.read((name,))).hexdigest() != digest:
                 raise ValueError("study snapshot member digest mismatch")
-        owners: dict[str, type[Case18Study] | type[SafeguardStudy]] = {
-            "case18": Case18Study,
-            "safeguard": SafeguardStudy,
-        }
         if type(manifest["kind"]) is not str:
             raise ValueError("invalid study kind")
-        owner = owners.get(manifest["kind"])
+        owner = OWNERS.get(manifest["kind"])
         if owner is None:
             raise ValueError("unsupported study snapshot kind")
-        study = owner.from_dict(reader.json(("study.json",)))
-        receipt = StudyVerification.from_dict(reader.json(("verification.json",)))
+        study_data = reader.json(("study.json",))
+        if manifest["kind"] in ("control", "epistemic") and (
+            type(study_data) is not dict
+            or study_data.get("execution_revision") != "executed-round1"
+        ):
+            raise ValueError("superseded unreviewed Task 3 shape is not current executed evidence")
+        study = owner.from_dict(study_data)
+        receipt_data = reader.json(("verification.json",))
+        if type(receipt_data) is dict and "measured_seconds" not in receipt_data:
+            receipt_data = receipt_data | {"measured_seconds": None}
+        if type(receipt_data) is dict and "execution_cost" not in receipt_data:
+            receipt_data = receipt_data | {"execution_cost": None}
+        receipt = StudyVerification.from_dict(receipt_data)
         if record_digest(study) != manifest[
             "study_digest"
         ] or receipt.study_digest != record_digest(study):
@@ -206,7 +327,11 @@ def read_study(
             return study, None
         verification = verify_study(study, enabled=True)
         assert verification is not None
-        if receipt != verification:
+        if (
+            semantic_payload(receipt.to_dict()) != semantic_payload(verification.to_dict())
+            if isinstance(study, (ControlStudy, EpistemicStudy))
+            else receipt != verification
+        ):
             from .challenge import ChallengeError
 
             raise ChallengeError(

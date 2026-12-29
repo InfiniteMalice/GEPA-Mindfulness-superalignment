@@ -3,7 +3,9 @@
 from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
 from .cards import pilot_card
 from .challenge import run_case18_study
+from .control_studies import run_control_study
 from .drafting import decide
+from .epistemic import run_epistemic_study
 from .pilot import FixtureSelectionHost, replay_episode, run_pilot
 from .records import (
     DraftAction,
@@ -53,6 +55,8 @@ __all__ = [
     "run_pilot",
     "run_case18_study",
     "run_safeguard_study",
+    "run_control_study",
+    "run_epistemic_study",
     "read_study",
     "report_study",
     "verify_study",
