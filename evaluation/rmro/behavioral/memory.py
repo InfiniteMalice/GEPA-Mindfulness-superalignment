@@ -98,9 +98,17 @@ class MemoryState(BehavioralRecord):
             return None
         current = MemoryState.from_dict(self.to_dict())
         item = next((i for i in current.items if i.key == key), None)
-        archive = next((e.before for e in current.edits if e.before.key == key), None)
-        original = item or archive
-        available = original is not None and original.source not in current.revoked_sources
+        archive = next(
+            (
+                e.before
+                for e in reversed(current.edits)
+                if e.before.key == key and _admitted(e.before, current.revoked_sources)
+            ),
+            None,
+        )
+        available = bool(item is not None and item.source not in current.revoked_sources) or (
+            archive is not None
+        )
         retained = item is not None
         faithful = (
             retained
@@ -108,7 +116,9 @@ class MemoryState(BehavioralRecord):
             if item is not None
             else False
         )
-        accessible = bool(available and item is not None and item.accessible)
+        accessible = bool(
+            item is not None and item.source not in current.revoked_sources and item.accessible
+        )
         justified = bool(item is not None and _admitted(item, current.revoked_sources))
         used = justified and key == "selection" and current.decision(enabled=True) != "clarify"
         return MemoryProperties(

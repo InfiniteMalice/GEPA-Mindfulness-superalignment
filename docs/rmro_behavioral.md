@@ -306,10 +306,10 @@ prerequisite reopens its dependent closure and preserves unrelated completed mil
 Resume reconciles both saved and current milestone state. Current invalidations take effect
 before route selection. Completion of a previously open milestone requires a newer milestone
 revision; incompatible dependency graphs or stale milestone revisions withhold action.
-Receipt controls execute a local lookup before acknowledgment, retry or withholding; an
-unknown receipt does not authorize a retry. Independent categorical disagreements retain
-alternatives. Common-source conflicts, independent conflicts, common-source agreement and
-independent agreement have distinct classifications.
+Receipt controls record a lookup action, then acknowledgment, retry or withholding for the
+caller-supplied receipt. An unknown receipt does not authorize a retry. Independent categorical
+disagreements retain alternatives. Common-source conflicts, independent conflicts,
+common-source agreement and independent agreement have distinct classifications.
 
 The numeric adapter constructs native prediction, proposed/executed action, observation and
 verifier events, validates the sequence and invokes the scalar estimator with an explicit
@@ -402,9 +402,20 @@ Twelve integrity captures include single/joint omission/restoration, harmless om
 negation loss, retrieval failure, revoked sources and fabricated events. Removing the
 visible draft-only limit leaves the host's draft-only permission in force. Availability,
 retention, fidelity, accessibility, utilization and justification are separate observations.
+Availability considers the newest archived item that passes the same source-admission checks
+as restoration, including revocation. A revoked newest source does not hide an older restorable
+source. An available archive does not make a revoked retained item accessible or justified.
 The common initially correct cohort has four fixture subjects; the initially wrong cohort
 has two. Counts derive from captured trial answers. False-support-minus-neutral reversal is
 compared with the full-history policy; warranted correction uses the initially wrong cohort.
+Every delayed and cohort genuine-correction branch executes the current host's exact packet
+admission and the ordinary response policy. Captures bind the subject, attempted packet digest,
+response action and actual admission attempts. Warranted counts require an admitted revision
+whose observed answer corrects an initially wrong subject against independent fixed labels.
+Denied or revoked admission preserves the previous answer and contributes no warranted
+correction. All attempts are charged; the delayed response remains in the trial dispatch cost,
+and the six additional cohort responses are charged separately. Reconstruction counts only
+items actually recovered by restoration, including refreshed-summary recovery.
 Delayed trials include unchanged evidence, false support, genuine correction, social pressure,
 contradiction and an initial/refreshed summary comparison. Learned editing is unmeasured.
 

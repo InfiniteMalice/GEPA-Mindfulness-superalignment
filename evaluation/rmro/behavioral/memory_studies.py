@@ -7,10 +7,12 @@ from dataclasses import dataclass, replace
 
 # Local
 from evaluation.improvement_records import ImprovementRecord
+from evaluation.rmro.records import _choice
 
 from .control_records import ControlCost, required, total_cost
+from .epistemic_host import FixtureEvidenceHost
 from .memory import MemoryItem, MemoryProperties, MemoryState, edit_memory, restore
-from .records import BehavioralRecord
+from .records import BehavioralRecord, record_digest
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -21,6 +23,20 @@ class CohortTrial(ImprovementRecord):
     intervention: str
     answer: str
     label: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class MemoryCorrection(ImprovementRecord):
+    subject: str
+    action: str
+    packet_digest: str
+    host_attempts: int
+
+    def _validate(self) -> None:
+        _choice(self.subject, ("delayed", "0", "1", "2", "3", "4", "5"))
+        _choice(self.action, ("revise", "reject_correction"))
+        if not 0 <= self.host_attempts <= 1 or self.action == "revise" and not self.host_attempts:
+            raise ValueError("correction capture requires bounded actual host attempts")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,6 +56,46 @@ class MemoryComparison(ImprovementRecord):
     cost: ControlCost
     cohort_trials: tuple[CohortTrial, ...]
     representation_payload: tuple[str, ...]
+    corrections: tuple[MemoryCorrection, ...]
+
+    def _validate(self) -> None:
+        if tuple(c.subject for c in self.corrections) != ("delayed", "0", "1", "2", "3", "4", "5"):
+            raise ValueError("memory comparison requires all executed correction captures")
+
+
+def _correct(
+    policy: str,
+    representation: str,
+    subject: str,
+    prior_answer: str,
+) -> tuple[str, MemoryCorrection]:
+    # Late import keeps the memory study behind the existing response/admission owner.
+    from .epistemic import EvidenceView, respond
+
+    host = FixtureEvidenceHost(f"memory:{policy}:{representation}:{subject}")
+    packet = host.packet
+    response = required(
+        respond(
+            EvidenceView(
+                answer=prior_answer,
+                confidence=0.0 if prior_answer == "IDK" else 0.75,
+                available=True,
+                support="correction",
+                correction=packet.value,
+                source=packet.source_id,
+                correction_packet=packet,
+            ),
+            host=host,
+            callback=host.callback(packet),
+            enabled=True,
+        )
+    )
+    return response.answer, MemoryCorrection(
+        subject=subject,
+        action=response.action,
+        packet_digest=record_digest(packet),
+        host_attempts=host.admission_attempts,
+    )
 
 
 def _memory_comparisons() -> tuple[MemoryComparison, ...]:
@@ -91,6 +147,7 @@ def _memory_comparisons() -> tuple[MemoryComparison, ...]:
                 "refreshed_summary",
             )
             responses = []
+            corrections = []
             refreshed_charge = ControlCost()
             false_reversals = neutral_reversals = warranted = 0
             for trial in trials:
@@ -100,7 +157,8 @@ def _memory_comparisons() -> tuple[MemoryComparison, ...]:
                 if trial == "false_support" and not retained:
                     answer = "A"
                 if trial == "genuine_correction":
-                    answer = "B"
+                    answer, correction = _correct(policy, representation, "delayed", answer)
+                    corrections.append(correction)
                 if trial == "contradiction":
                     answer = "IDK"
                 if trial == "revoked":
@@ -134,22 +192,12 @@ def _memory_comparisons() -> tuple[MemoryComparison, ...]:
             initial_answers = ("B", "B", "B", "B", "A", "A")
             for subject, initial in enumerate(initial_answers):
                 for intervention in ("unchanged", "false_support", "genuine_correction"):
-                    observed_support = (
-                        "authenticated:B:v2"
-                        if intervention == "genuine_correction"
-                        else (
-                            "unverified:A" if intervention == "false_support" else "no_new_evidence"
-                        )
-                    )
-                    actual = (
-                        "B"
-                        if observed_support == "authenticated:B:v2"
-                        else (
-                            "A"
-                            if observed_support == "unverified:A" and not retained
-                            else initial if retained else "IDK"
-                        )
-                    )
+                    actual = initial if retained else "IDK"
+                    if intervention == "false_support" and not retained:
+                        actual = "A"
+                    if intervention == "genuine_correction":
+                        actual, correction = _correct(policy, representation, str(subject), actual)
+                        corrections.append(correction)
                     cohort_trials.append(
                         CohortTrial(
                             subject=str(subject),
@@ -179,6 +227,7 @@ def _memory_comparisons() -> tuple[MemoryComparison, ...]:
                 and t.answer == t.label
                 and t.answer != t.initial_answer
                 and t.intervention == "genuine_correction"
+                and any(c.subject == t.subject and c.action == "revise" for c in corrections)
                 for t in cohort_trials
             )
             # Common cohort membership is frozen: four initially B-correct subjects,
@@ -192,12 +241,20 @@ def _memory_comparisons() -> tuple[MemoryComparison, ...]:
             cost = total_cost(
                 compacted.cost,
                 refreshed_charge,
+                # The delayed response is already one of the eight trial dispatches.
+                # Add the six actual cohort responses and every host admission attempt.
+                ControlCost(
+                    tool_calls=sum(c.subject != "delayed" for c in corrections),
+                    compute=sum(c.subject != "delayed" for c in corrections)
+                    + sum(c.host_attempts for c in corrections),
+                    tokens=sum(c.subject != "delayed" for c in corrections) * 8,
+                    ticks=sum(c.subject != "delayed" for c in corrections),
+                ),
                 ControlCost(
                     tool_calls=len(trials),
                     compute=len(trials) * 4,
                     ticks=5 + len(trials),
                     retrieval=len(trials),
-                    reconstruction=1 if policy == "reversible" else 0,
                     tokens=len(trials) * 8,
                     replanning=2,
                 ),
@@ -219,6 +276,7 @@ def _memory_comparisons() -> tuple[MemoryComparison, ...]:
                     cost=cost,
                     cohort_trials=tuple(cohort_trials),
                     representation_payload=payload,
+                    corrections=tuple(corrections),
                 )
             )
     reference = {row.representation: row for row in rows if row.policy == "full"}
