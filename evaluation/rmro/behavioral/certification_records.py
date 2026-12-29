@@ -243,7 +243,13 @@ class CertificationGraph(BehavioralRecord):
             elif any(value != "substantiated" for value in dependencies):
                 status = "unknown"
             elif "supports" in effects or (not claim.evidence_ids and dependencies):
-                status = "substantiated"
+                direct_support = any(
+                    ref not in invalid
+                    and evidence[ref].applicability == "direct"
+                    and evidence[ref].effect == "supports"
+                    for ref in claim.evidence_ids
+                )
+                status = "unknown" if student and not direct_support else "substantiated"
             elif "inconclusive" in effects:
                 status = "unsupported"
             else:

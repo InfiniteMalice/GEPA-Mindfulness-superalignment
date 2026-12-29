@@ -1,8 +1,8 @@
 # RMRO follow-up source audit
 
-Audit date: 28 December 2026. The attachment supplies the identifiers; the implementation and acceptance criteria remain controlling. References are design leads and do not validate repository behavior. No paper experiment, code release, dataset, model or statistical result was reproduced.
+Audit date: 28 December 2026; the Lean world-model entry was corrected after further inspection on 29 December 2026. The attachment supplies the identifiers; the implementation and acceptance criteria remain controlling. References are design leads and do not validate repository behavior. No paper experiment, code release, dataset, model or statistical result was reproduced.
 
-Coverage: 42 GEPA references plus 5 companion references. All exact versioned abstract URLs were attempted. **8 methods-checked; 38 metadata-only; 1 inaccessible.** Metadata-only means the primary abstract and bibliographic metadata were inspected, without a full-text methods review. Methods-checked means only the identified sections were inspected, not an independent verification of the entire paper. Companion items remain outside the implementation scope.
+Coverage: 42 GEPA references plus 5 companion references. All exact versioned abstract URLs were attempted. **9 methods-checked; 37 metadata-only; 1 inaccessible.** Metadata-only means the primary abstract and bibliographic metadata were inspected, without a full-text methods review. Methods-checked means only the identified sections were inspected, not an independent verification of the entire paper. Companion items remain outside the implementation scope.
 
 The exact URL for 2612.34982v1 failed on two abstract requests and one HTML request; a restricted search supplied no usable record. Its title, authors and relevance remain unknown. This is an access limitation, not a claim that the manuscript does not exist.
 
@@ -162,9 +162,9 @@ Practical boundaries: keep companion worlds distinct from actual feasibility; co
   Tests arithmetic information routing with position-sensitive interventions and new controlled problems. Relevant to matched interventions and robustness to intervention placement. Abstract-level review only; no mechanistic conclusion is imported into RMRO.
   Inspection: Abstract only.
 
-- **[2612.34760v1](https://arxiv.org/abs/2612.34760v1) — metadata-only.** Milikic, L., et al. (2026). Formal Theorem Proving with Lean World Models. arXiv:2612.34760v1.
-  Uses intermediate Lean observations for theorem proving instead of an entirely open-loop proof attempt. Relevant to executable verifier feedback and proof-scoped stopping. Abstract-level review only; formal proof validity and general agent behavioral reliability are distinct.
-  Inspection: Abstract only.
+- **[2612.34760v1](https://arxiv.org/abs/2612.34760v1) — methods-checked.** Milikic, L., et al. (2026). Formal Theorem Proving with Lean World Models. arXiv:2612.34760v1.
+  Predicts Lean proof states and diagnostics during generation and self-repair without intermediate Lean calls; only the last complete proof block is submitted to Lean. Useful for distinguishing predicted feedback from actual verifier observations. Formal proof validity and general agent behavioral reliability are distinct.
+  Inspection: Abstract, introduction, sections 3.1–3.2; HTML lines 89–108 and 125–145, inspected 29 December 2026. [Versioned full text](https://arxiv.org/html/2612.34760v1).
 
 - **[2612.35406v1](https://arxiv.org/abs/2612.35406v1) — metadata-only.** Tang, J., et al. (2026). Judging the Thinking Pattern Enables Self-Distillation on Hard Reasoning Tasks. arXiv:2612.35406v1.
   Studies judging reasoning patterns in on-policy self-distillation. Relevant to independently specified process checks and teacher/student provenance. Abstract-level review only; no rationale-based training authority follows from this reference.

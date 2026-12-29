@@ -1,7 +1,7 @@
 # Behavioral clauses for review
 
 Status: proposal for human review. These clauses do not amend the active
-[GEPA Mindfulness Constitution](../GEPA_Mindfulness_Constitution.md), change a reward, or
+[GEPA Mindfulness Constitution](https://github.com/InfiniteMalice/GEPA-Mindfulness-superalignment/blob/a95274e4da8e0ade4c22cca3bfb9c0a98647a1df/docs/GEPA_Mindfulness_Constitution.md), change a reward, or
 provide training or runtime authority. They retain the three co-equal imperatives to increase
 prosperity, reduce suffering, and increase understanding. Reviewers must resolve any proposed
 conflict with the active Constitution before considering an amendment.

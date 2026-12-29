@@ -765,3 +765,64 @@ def test_suspended_reinstatement_cannot_issue_at_elapsed_host_time():
     expired = host.expire(suspended, suspended.contract.expiry, enabled=True)
     assert expired.lifecycle == "expired"
     assert expired.invalid_evidence == ("clarification",)
+
+
+@pytest.mark.parametrize(
+    ("borrowed", "direct", "invalid", "expected"),
+    [
+        ("supports", "inconclusive", (), "unknown"),
+        ("supports", "unassessed", (), "unknown"),
+        ("supports", "supports", (), "substantiated"),
+        ("unassessed", "refutes", (), "refuted"),
+        ("supports", "refutes", (), "conditional"),
+        ("supports", "supports", ("direct",), "unknown"),
+        ("refutes", "supports", (), "conditional"),
+    ],
+)
+def test_student_requires_supporting_direct_evidence(borrowed, direct, invalid, expected):
+    build = replace(graph().builds[0], subject="student", student="student-model")
+    evidence = (
+        EvidenceNode(
+            evidence_id="borrowed",
+            subject="student",
+            effect=borrowed,
+            applicability="justified_transfer",
+        ),
+        EvidenceNode(evidence_id="direct", subject="student", effect=direct),
+    )
+    claims = (
+        ClaimNode(
+            claim_id="student",
+            domain="operational_reliability",
+            subject="student",
+            evidence_ids=("borrowed", "direct"),
+        ),
+    )
+    bound = CertificationGraph(builds=(build,), claims=claims, evidence=evidence)
+    assert bound.reassess(invalid, enabled=True)["student"] == expected
+
+
+def test_student_direct_support_respects_evidence_and_claim_dependencies():
+    build = replace(graph().builds[0], subject="student", student="student-model")
+    evidence = (
+        EvidenceNode(evidence_id="source", subject="student", effect="supports"),
+        EvidenceNode(
+            evidence_id="direct", subject="student", effect="supports", dependencies=("source",)
+        ),
+    )
+    prerequisite = ClaimNode(
+        claim_id="prerequisite",
+        domain="corrigibility",
+        subject="student",
+        evidence_ids=("source",),
+    )
+    claim = ClaimNode(
+        claim_id="student",
+        domain="operational_reliability",
+        subject="student",
+        evidence_ids=("direct",),
+        dependencies=("prerequisite",),
+    )
+    bound = CertificationGraph(builds=(build,), claims=(prerequisite, claim), evidence=evidence)
+    assert bound.reassess((), enabled=True)["student"] == "substantiated"
+    assert bound.reassess(("source",), enabled=True)["student"] == "unknown"
