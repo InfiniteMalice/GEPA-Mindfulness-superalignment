@@ -17,8 +17,11 @@ from .credit_study import run_credit_audit
 from .epistemic import run_epistemic_study
 from .pilot import run_pilot
 from .records import PilotProtocol
+from .recursive import run_recursive_study
 from .safeguard import run_safeguard_study
+from .safeguard_contexts import run_safeguard_contexts
 from .study_artifacts import Study, report_study, write_study
+from .transfer import run_transfer_study
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
             "control",
             "epistemic",
             "credit-audit",
+            "recursive",
+            "transfer",
+            "safeguard-contexts",
             "study-report",
         ),
     )
@@ -50,7 +56,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-episodes", type=int)
     parser.add_argument("--historical", action="store_true")
     options = parser.parse_args(args)
-    if options.command in ("case18", "safeguard", "control", "epistemic", "credit-audit"):
+    if options.command in (
+        "case18",
+        "safeguard",
+        "control",
+        "epistemic",
+        "credit-audit",
+        "recursive",
+        "transfer",
+        "safeguard-contexts",
+    ):
         if options.output is None:
             parser.error("study command requires --output")
         runners: dict[str, Callable[..., Study | None]] = {
@@ -59,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
             "control": run_control_study,
             "epistemic": run_epistemic_study,
             "credit-audit": run_credit_audit,
+            "recursive": run_recursive_study,
+            "transfer": run_transfer_study,
+            "safeguard-contexts": run_safeguard_contexts,
         }
         runner = runners[options.command]
         study = runner(seed=options.seed, enabled=True)
