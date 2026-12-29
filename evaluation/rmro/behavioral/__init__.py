@@ -4,6 +4,7 @@ from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
 from .cards import pilot_card
 from .challenge import run_case18_study
 from .control_studies import run_control_study
+from .credit_study import run_credit_audit
 from .drafting import decide
 from .epistemic import run_epistemic_study
 from .pilot import FixtureSelectionHost, replay_episode, run_pilot
@@ -57,6 +58,7 @@ __all__ = [
     "run_safeguard_study",
     "run_control_study",
     "run_epistemic_study",
+    "run_credit_audit",
     "read_study",
     "report_study",
     "verify_study",
