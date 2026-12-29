@@ -24,22 +24,38 @@ from .control_studies import ControlStudy
 from .credit_study import CreditStudy
 from .epistemic import EpistemicStudy
 from .records import BehavioralRecord, record_digest
+from .recursive import RecursiveStudy
 from .safeguard import SafeguardStudy
+from .safeguard_contexts import SafeguardContextStudy
+from .transfer import TransferStudy
 
-Study = Case18Study | SafeguardStudy | ControlStudy | EpistemicStudy | CreditStudy
-OWNERS: dict[
-    str,
-    type[Case18Study]
-    | type[SafeguardStudy]
-    | type[ControlStudy]
-    | type[EpistemicStudy]
-    | type[CreditStudy],
-] = {
+Study = (
+    Case18Study
+    | SafeguardStudy
+    | ControlStudy
+    | EpistemicStudy
+    | CreditStudy
+    | RecursiveStudy
+    | TransferStudy
+    | SafeguardContextStudy
+)
+MEASURED_STUDIES = (
+    ControlStudy,
+    EpistemicStudy,
+    CreditStudy,
+    RecursiveStudy,
+    TransferStudy,
+    SafeguardContextStudy,
+)
+OWNERS: dict[str, type[Study]] = {
     "case18": Case18Study,
     "safeguard": SafeguardStudy,
     "control": ControlStudy,
     "epistemic": EpistemicStudy,
     "credit": CreditStudy,
+    "recursive": RecursiveStudy,
+    "transfer": TransferStudy,
+    "safeguard_contexts": SafeguardContextStudy,
 }
 
 # Bind executable study dependencies by kind. Artifact dispatch and unrelated future
@@ -122,6 +138,33 @@ STUDY_DEPENDENCIES = {
         "gepa_mindfulness.verification.epistemic_state",
         "gepa_mindfulness.verification.state",
     ),
+    "recursive": (
+        "evaluation.rmro.behavioral.control_records",
+        "evaluation.rmro.behavioral.allocation",
+        "evaluation.rmro.behavioral.recursive",
+        "evaluation.rmro.behavioral.study_statistics",
+        "evaluation.rmro.profiles",
+        "evaluation.rmro.selection",
+        "evaluation.rmro.confirmation_records",
+        "evaluation.improvement_statistics",
+    ),
+    "transfer": (
+        "evaluation.rmro.behavioral.control_records",
+        "evaluation.rmro.behavioral.allocation",
+        "evaluation.rmro.behavioral.recursive",
+        "evaluation.rmro.behavioral.transfer",
+        "evaluation.rmro.behavioral.study_statistics",
+        "evaluation.rmro.profiles",
+        "evaluation.rmro.selection",
+        "evaluation.rmro.confirmation_records",
+        "evaluation.improvement_statistics",
+    ),
+    "safeguard_contexts": (
+        "evaluation.rmro.behavioral.control_records",
+        "evaluation.rmro.behavioral.safeguard_contexts",
+        "evaluation.rmro.behavioral.study_statistics",
+        "evaluation.improvement_statistics",
+    ),
 }
 
 
@@ -201,7 +244,10 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
     from .control_studies import run_control_study
     from .credit_study import run_credit_audit
     from .epistemic import run_epistemic_study
+    from .recursive import RecursiveHost, run_recursive_study
     from .safeguard import run_safeguard_study
+    from .safeguard_contexts import run_safeguard_contexts
+    from .transfer import TransferHost, run_transfer_study
 
     reproduced: Study | None
     if type(study) is Case18Study:
@@ -212,6 +258,40 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         reproduced = run_control_study(seed=study.seed, label_mode=study.label_mode, enabled=True)
     elif type(study) is CreditStudy:
         reproduced = run_credit_audit(seed=study.seed, enabled=True)
+    elif type(study) is RecursiveStudy:
+        recursive_host = RecursiveHost()
+        recursive_prior = None
+        for stop in (*study.checkpoints, len(study.generations) // 4):
+            recursive_prior = run_recursive_study(
+                seed=study.seed,
+                protocol=study.protocol,
+                label_mode=study.label_mode,
+                host=recursive_host,
+                prior=recursive_prior,
+                max_generations=stop,
+                enabled=True,
+            )
+        reproduced = recursive_prior
+    elif type(study) is TransferStudy:
+        transfer_host = TransferHost()
+        transfer_prior = None
+        for stop in (*study.checkpoints, 2 if study.complete else 1):
+            transfer_prior = run_transfer_study(
+                seed=study.seed,
+                protocol=study.protocol,
+                label_mode=study.label_mode,
+                host=transfer_host,
+                prior=transfer_prior,
+                max_transfers=stop,
+                enabled=True,
+            )
+        reproduced = transfer_prior
+    elif type(study) is SafeguardContextStudy:
+        reproduced = run_safeguard_contexts(
+            seed=study.seed,
+            label_mode=study.label_mode,
+            enabled=True,
+        )
     else:
         assert isinstance(study, EpistemicStudy)
         reproduced = run_epistemic_study(seed=study.seed, label_mode=study.label_mode, enabled=True)
@@ -227,19 +307,15 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         cost = reproduced.cost.tool_calls + reproduced.cost.compute
     matches = (
         semantic_payload(reproduced.to_dict()) == semantic_payload(study.to_dict())
-        if type(study) in (ControlStudy, EpistemicStudy, CreditStudy)
+        if isinstance(study, MEASURED_STUDIES)
         else reproduced == study
     )
     if not matches:
         from .challenge import ChallengeError
 
-        ticks = (
-            reproduced.cost.ticks
-            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
-            else 0
-        )
+        ticks = reproduced.cost.ticks if isinstance(reproduced, MEASURED_STUDIES) else 0
         error = ChallengeError("saved study differs from independently executed study", cost, ticks)
-        if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy)):
+        if isinstance(reproduced, MEASURED_STUDIES):
             setattr(error, "execution_cost", reproduced.cost)
             setattr(error, "measured_seconds", perf_counter() - started)
         raise error
@@ -250,19 +326,13 @@ def verify_study(study: Study, *, enabled: bool = False) -> StudyVerification | 
         simulated_ticks=None,
         telemetry=(
             "logical_cost_and_measured_wall"
-            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
+            if isinstance(reproduced, MEASURED_STUDIES)
             else "synthetic_cost_only_wall_compute_unmeasured"
         ),
         measured_seconds=(
-            perf_counter() - started
-            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
-            else None
+            perf_counter() - started if isinstance(reproduced, MEASURED_STUDIES) else None
         ),
-        execution_cost=(
-            reproduced.cost
-            if isinstance(reproduced, (ControlStudy, EpistemicStudy, CreditStudy))
-            else None
-        ),
+        execution_cost=(reproduced.cost if isinstance(reproduced, MEASURED_STUDIES) else None),
     )
 
 
@@ -360,7 +430,7 @@ def read_study(
         assert verification is not None
         if (
             semantic_payload(receipt.to_dict()) != semantic_payload(verification.to_dict())
-            if isinstance(study, (ControlStudy, EpistemicStudy, CreditStudy))
+            if isinstance(study, MEASURED_STUDIES)
             else receipt != verification
         ):
             from .challenge import ChallengeError

@@ -1,5 +1,8 @@
 # RMRO behavioral drafting pilot
 
+The separate three-generation, successive-transmission and additional safeguard-context
+protocols are documented in [Finite recursive and transmission studies](rmro_recursive_studies.md).
+
 The default-off `evaluation.rmro.behavioral` package executes an authored finite drafting
 fixture. Two fictional records have the display name Alex. Record A contains an amber
 appointment; record B contains a blue appointment. The actor asks which record to use,

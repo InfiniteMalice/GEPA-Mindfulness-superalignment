@@ -20,6 +20,7 @@ from .records import (
     SelectionPacket,
     record_digest,
 )
+from .recursive import run_recursive_study
 from .review import (
     FixtureReviewHost,
     PilotReview,
@@ -28,7 +29,9 @@ from .review import (
     withdraw_evidence,
 )
 from .safeguard import run_safeguard_study
+from .safeguard_contexts import run_safeguard_contexts
 from .study_artifacts import read_study, report_study, verify_study, write_study
+from .transfer import run_transfer_study
 
 __all__ = [
     "DraftAction",
@@ -59,6 +62,9 @@ __all__ = [
     "run_control_study",
     "run_epistemic_study",
     "run_credit_audit",
+    "run_recursive_study",
+    "run_transfer_study",
+    "run_safeguard_contexts",
     "read_study",
     "report_study",
     "verify_study",
