@@ -140,7 +140,6 @@ def factorial_report(
                 ),
             )
         )
-    total = effects[-1].estimate
     missing = sum(any(value is None for value in row.values) for row in rows)
     cell_values: list[float | None] = []
     for index in range(4):
@@ -162,5 +161,5 @@ def factorial_report(
             if len({r.seed for r in rows}) == 1
             else "finite_seed_roster_no_seed_population_claim"
         ),
-        improvement_claim=(not missing and total.interval is not None and total.interval[0] > 0),
+        improvement_claim=False,
     )

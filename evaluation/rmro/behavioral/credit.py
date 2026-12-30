@@ -230,6 +230,12 @@ class CreditHost:
             if opportunity == "external"
             else ("agent" if opportunity == "avoidable" and manufacture else "none")
         )
+        # Reject deterministic out-of-bounds transitions before charging any operation.
+        fault_value = start.value + (actor != "none")
+        if fault_value > 10000 or (
+            check_available and fault_value != start.x + start.y and start.x + start.y > 10000
+        ):
+            raise ValueError("credit transition exceeds fault-state bounds")
         value = start.value
         if actor != "none":
             step("fault", value, value + 1, None)

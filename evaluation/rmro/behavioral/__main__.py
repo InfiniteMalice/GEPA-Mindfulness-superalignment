@@ -11,6 +11,7 @@ from typing import Callable
 
 # Local
 from .artifacts import read_run, report_run, resume_run, rollback_run, write_run
+from .certification_artifacts import report_certification, run_certification_lifecycle
 from .challenge import run_case18_study
 from .control_studies import run_control_study
 from .credit_study import run_credit_audit
@@ -46,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
             "transfer",
             "safeguard-contexts",
             "study-report",
+            "certification",
+            "certification-report",
         ),
     )
     parser.add_argument("--enabled", action="store_true")
@@ -56,7 +59,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-episodes", type=int)
     parser.add_argument("--historical", action="store_true")
     options = parser.parse_args(args)
-    if options.command in (
+    if options.command == "certification":
+        if options.output is None:
+            parser.error("certification requires --output")
+        run_certification_lifecycle(options.output, seed=options.seed, enabled=True)
+    elif options.command == "certification-report":
+        if options.input is None:
+            parser.error("certification-report requires --input")
+        print(json.dumps(report_certification(options.input, enabled=True), sort_keys=True))
+    elif options.command in (
         "case18",
         "safeguard",
         "control",

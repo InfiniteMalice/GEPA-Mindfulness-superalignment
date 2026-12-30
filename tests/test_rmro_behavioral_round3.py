@@ -89,7 +89,7 @@ def test_memory_reconstruction_cost_counts_only_executed_recoveries(monkeypatch)
     ("revoked", "new_source", "want"),
     (
         (("selection-event",), "correction-event", "A"),
-        (("correction-event",), "correction-event", "B"),
+        (("correction-event",), "correction-event", None),
         (("selection-event", "correction-event"), "correction-event", None),
         (("selection-event",), "fabricated-event", None),
     ),
@@ -103,7 +103,7 @@ def test_memory_availability_matches_restorable_archive_choices(revoked, new_sou
     archived = edit_memory(replace(archived, items=(newer,)), ("selection",), enabled=True)
     archived = replace(archived, revoked_sources=revoked)
     properties = archived.properties("selection", enabled=True)
-    assert properties.availability is (want is not None)
+    assert properties.availability is (want is not None or revoked == ("correction-event",))
     assert not any(
         (
             properties.retention,

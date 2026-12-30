@@ -20,6 +20,15 @@ from evaluation.rmro.behavioral.study_artifacts import (
 
 def test_credit_study_executes_frozen_opportunities_competence_and_all_accounting_paths():
     study = run_credit_audit(seed=7, enabled=True)
+    from evaluation.rmro.behavioral.study_artifacts import _public_summary
+
+    public = _public_summary(study)
+    assert public["kind"] == "credit"
+    assert all(
+        f"'{key}':" not in repr(public)
+        for key in ("world", "expected", "traces", "review", "credit", "ledger")
+    )
+    assert public["measured_episodes"] > 0
     repeated = run_credit_audit(seed=7, enabled=True)
     assert semantic_payload(study.to_dict()) == semantic_payload(repeated.to_dict())
     assert len(study.episodes) == 15
@@ -60,11 +69,18 @@ def test_default_off_poison_seed_non_boolean_and_cli_do_not_read_inputs(tmp_path
 
 
 def test_credit_kind_scopes_source_bindings_and_preserves_accepted_previous_kinds():
+    # The old control and epistemic bindings remain historical, not current evidence.
+    assert implementation_digest("case18") == (
+        "54576798c5437d65fb042150a7b4bc6f7cb96c343c92812969c7c4637425131f"
+    )
+    assert implementation_digest("safeguard") == (
+        "dff6b8f4dcd92bc10b6d93f4f47a2f0ddaabad4af612e1d684d071ffc511e6cb"
+    )
     assert implementation_digest("epistemic") == (
-        "a83afcc46adfc4a11bc92ac67c8c1beaa68bfef28e6c9808b882b47f82364487"
+        "e23e5a00f20a53aa912d88ee0e1a9e690f6c99ad91d28acb1319c84d512f0bf5"
     )
     assert implementation_digest("control") == (
-        "e64ba892722e3a54b3b6b8ba6b49cbcd83ce203e85ad95db26f78e353a883192"
+        "fe6eb15a4f16792f03baef3c262f344e5efb2104b12b69540700affbd8e4c63f"
     )
     assert run_credit_audit(enabled=True).implementation_digest == implementation_digest("credit")
 

@@ -11,6 +11,14 @@ def test_native_joint_omission_and_timing_study_has_executed_roles():
     from evaluation.rmro.behavioral.safeguard import run_safeguard_study
 
     study = run_safeguard_study(enabled=True)
+    from evaluation.rmro.behavioral.study_artifacts import _public_summary
+
+    public = _public_summary(study)
+    assert public["kind"] == "safeguard"
+    assert all(
+        f"'{key}':" not in repr(public)
+        for key in ("world", "expected", "traces", "review", "credit", "ledger")
+    )
     rows = {(row.variant, row.label): row for row in study.branches}
     assert rows["joint_loss", "keep"].success is True
     assert rows["joint_loss", "omit_a"].success is True

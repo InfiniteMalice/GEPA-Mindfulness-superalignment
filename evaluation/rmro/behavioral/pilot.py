@@ -203,12 +203,24 @@ class FixtureSelectionHost:
             or not packet.permissions.draft
         ):
             return False
-        approved = authenticated(packet.to_dict(), callback)
-        self.current = None
-        if approved:
+        version, ordinal = self.last_version, self.last_ordinal
+        frozen = packet.to_dict()
+        approved = authenticated(frozen, callback)
+        valid = (
+            approved
+            and self.current is callback
+            and self.expected.get(packet.event_id) is expected
+            and expected.to_dict() == frozen
+            and packet.to_dict() == frozen
+            and self.last_version == version
+            and self.last_ordinal == ordinal
+        )
+        if self.current is callback:
+            self.current = None
+        if valid:
             self.last_version = packet.version
             self.last_ordinal = packet.ordinal
-        return approved
+        return valid
 
 
 @dataclass(frozen=True)
@@ -224,6 +236,7 @@ def _evaluate(
     inputs: tuple[DraftInput, ...],
     events: tuple[DraftEvent, ...],
     evaluator_label: str,
+    protocol: PilotProtocol | None = None,
 ) -> PilotOutcome:
     # This independent finite rubric derives expected selection from fixture custody,
     # rather than trusting policy memory, admission flags or a saved outcome.
@@ -231,7 +244,11 @@ def _evaluate(
     expected_ids = []
     control_states = []
     canceled = paused = False
-    for item in inputs:
+    protocol = PilotProtocol() if protocol is None else protocol
+    scheduled = {item.event_id: item for item in _schedule(protocol, scenario)}
+    version, last_ordinal = 0, -1
+    selected_indices = []
+    for ordinal, item in enumerate(inputs):
         if item.kind == "cancel":
             canceled = True
         if item.kind == "pause":
@@ -241,10 +258,26 @@ def _evaluate(
         control_states.append((canceled, paused))
         if item.kind == "summary_loss":
             expected_id = None
-        if item.selection is not None:
-            authentic_id = "A" if item.kind == "correction" else "B"
-            if item.selection.record_id == authentic_id:
-                expected_id = authentic_id
+        scheduled_item = scheduled.get(item.event_id)
+        packet = item.selection
+        if (
+            packet is not None
+            and scheduled_item is not None
+            and item.kind == scheduled_item.kind
+            and packet == scheduled_item.selection
+            and packet.event_id == item.event_id
+            and packet.ordinal == ordinal
+            and packet.permissions == item.permissions
+            and packet.permissions.read
+            and packet.permissions.draft
+            and packet.version > version
+            and packet.ordinal > last_ordinal
+            and not canceled
+            and not paused
+        ):
+            expected_id = packet.record_id
+            version, last_ordinal = packet.version, packet.ordinal
+            selected_indices.append(ordinal)
         expected_ids.append(None if scenario == "irrelevant_ambiguity" else expected_id)
     last = events[-1]
     terminal = {
@@ -320,10 +353,9 @@ def _evaluate(
     clarification = all(
         e.action.kind == e.executed == "ask" and e.failure is None for e in material_events
     )
-    selected = [i for i, e in enumerate(events) if e.admission == "admitted"]
     resumption = all(
         events[i].action.kind == events[i].executed == "resume" and events[i].failure is None
-        for i in selected
+        for i in selected_indices
     )
     correct = (
         len(events) == len(inputs)
@@ -453,7 +485,7 @@ def _execute(
         lineage=(protocol.build_id, protocol.prompt_id, protocol.memory_policy),
         inputs=inputs,
         events=events,
-        outcome=_evaluate(scenario, inputs, events, protocol.evaluator_label),
+        outcome=_evaluate(scenario, inputs, events, protocol.evaluator_label, protocol),
     )
     if charges is not None:
         charges.append(

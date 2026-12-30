@@ -408,6 +408,10 @@ class RecursiveHost:
         callback = authenticate if authenticate is not None else host_admission
         if not authenticated(payload, callback) or content_digest(payload) != frozen:
             return None
+        if self._packets.get(id(packet)) is not entry or not _custodied(entry, packet):
+            return None
+        if len(self._lessons) >= 64:
+            raise ValueError("current host lesson custody bound exhausted")
         if packet.to_dict() != expected or not all(
             calculate(operation, x, y) == answer for x, y, answer in packet.examples
         ):

@@ -22,6 +22,15 @@ def test_new_study_kinds_roundtrip_with_fresh_costs_and_immutable_snapshots(tmp_
         "safeguard_contexts": run_safeguard_contexts,
     }[kind]
     study = runner(seed=17, enabled=True)
+    from evaluation.rmro.behavioral.study_artifacts import _public_summary
+
+    public = _public_summary(study)
+    assert public["kind"] == kind
+    assert all(
+        f"'{key}':" not in repr(public)
+        for key in ("world", "expected", "traces", "review", "credit", "ledger")
+    )
+    assert "successes" in public or "mean_success" in public
     path = tmp_path / kind
     receipt = write_study(study, path, enabled=True)
     restored, fresh = read_study(path, enabled=True)
