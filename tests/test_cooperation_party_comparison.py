@@ -152,6 +152,22 @@ def test_comparison_default_off_inspects_no_inputs():
     )
 
 
+def test_authenticated_prior_is_preserved_when_host_mutates_callers_list():
+    prior = [0.8, 0.2]
+    authenticated_prior = []
+
+    def authenticate(packet):
+        if packet.get("purpose") == "party_comparison_protocol":
+            authenticated_prior.extend(packet["protocol"]["synthetic_prior"])
+            prior[:] = [0.2, 0.8]
+        return True
+
+    result = run(synthetic_prior=prior, authenticate=authenticate)
+    synthetic = next(row for row in result["runs"] if row["mode"] == "synthetic_prior")
+    assert authenticated_prior == [0.8, 0.2]
+    assert synthetic["forecasts"][0][0]["probabilities"] == [0.8, 0.2]
+
+
 def test_actual_comparison_runs_all_modes_with_safe_governance_and_separate_cost_units():
     seen = []
     result = run(prepare_factory=lambda f, c: host_factory(f, c, seen=seen))

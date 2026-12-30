@@ -16,6 +16,7 @@ from gepa_mindfulness.participatory_agency.assistance_game import (
     Authorization,
 )
 from gepa_mindfulness.participatory_agency.pcd_records import _one
+from gepa_mindfulness.participatory_agency.preference_beliefs import _probabilities
 from gepa_mindfulness.participatory_agency.preference_records import _integer
 from gepa_mindfulness.verification.alignment_graph import bounded_text, canonical_json
 from gepa_mindfulness.verification.diagnostic_evaluation import (
@@ -220,6 +221,7 @@ def run_party_comparison(
         source.states,
         tuple(c.belief for c in channels),
     )
+    synthetic_prior = _probabilities(synthetic_prior, "synthetic_prior")
     forecast_party(initial, channels, synthetic_prior=synthetic_prior, enabled=True)
     protocol = dict(
         fixture=source.to_dict(),
