@@ -196,6 +196,12 @@ compute an RL reward, or update a policy.
 
 ## Extending the dataset
 
+The [cooperation research guide](cooperation_research.md) adds a separate default-off
+recursive relay generator and finite continuation checks. Rich exports remain
+DEVELOPMENT and unadmitted. Graphs, snapshots and pairing manifests stay in the
+bundle's `private/` directory; only allowlisted public context reaches candidates.
+Existing static generators and reward-integrity adapters retain their contracts.
+
 1. Scaffold a new case template.
 2. Author strong and weak arguments with explicit uncertainty.
 3. Add adversarial dialogue, reflective synthesis, and failure diagnosis.
