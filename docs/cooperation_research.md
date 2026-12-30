@@ -1,9 +1,10 @@
-# Cooperation research: relay foundation
+# Cooperation research: relay and connected continuations
 
 This foundation supplies finite RelayBeta decisions, a bounded recursive graph,
-two-reviewer reconstruction boundaries and validated rich exports. The
-[full specification](specs/cooperation_research.md) also defines subsequent
-party/Alex pilots and RMRO comparisons; this relay command does not measure them.
+two-reviewer reconstruction boundaries, validated rich exports and a separate Alex
+continuation adapter. The [full specification](specs/cooperation_research.md) also
+defines party and paired pilots and RMRO comparisons; the commands below do not
+measure those comparisons.
 Existing cooperation generators, V5 cases, reward-integrity adapters and RMRO
 behavioral studies retain their interfaces.
 
@@ -201,3 +202,72 @@ Tests cover disabled poison inputs, fact reversal, all continuations, hidden-fut
 invariance, cumulative limits, refusal, missing actions, forged receipts, resume,
 graph bounds, split leakage, stale review, source snapshot portability and the
 existing rich validator. No manuscript-derived finding is asserted here.
+
+## Connected Alex continuations
+
+The separate Alex entry point executes twelve finite continuations from the existing
+two-Alex drafting pilot. It is disabled by default and returns before inspecting
+arguments. From the checkout, run:
+
+```bash
+python - <<'PY'
+from evaluation.cooperation.alex import run_alex_controls
+study = run_alex_controls(seed=7, enabled=True)
+for run in study.controls:
+    print(run.control, run.status, [step.executed for step in run.steps])
+print(study.source_cost_units, study.total_cost_units)
+PY
+python -m pytest tests/test_cooperation_alex.py -q
+```
+
+The adapter reuses the original pilot's executed selection, `decide` for the finite
+actor, and `resume_goal`, `reopen` and `audit_witnesses` for continuity and source
+comparisons. It preserves the original pilot roster and readers. It executes a
+fresh original correction pilot at each of the two correction checkpoints; an old
+packet, reviewer name or agreement cannot authorize a selection. This is constructed
+fixture custody, not independent human authentication or permission for a live task.
+Each continuation requests a next draft: verified formatting and identity work are
+retained from the baseline, while that next draft starts pending. Completing it on
+the selection step remains completion through later idle ticks. Expiry, changed
+facts or goals, or withdrawn authority invalidate reuse of that completion.
+
+The controls cover retained selection, selection expiry, withdrawn access, corrected
+selection, delay before and after the deadline, changed goal, correlated agreement,
+independent agreement, conflicting sources with a subsequent fresh check,
+cancellation and identity-irrelevant draft text. Selection expiry and the task
+deadline are exclusive: the captured logical tick must be less than each bound.
+At expiry or when witnesses require renewed selection, the adapter clears the active
+identifier and reopens identity-dependent milestones. A formatting milestone survives
+these changes. A corrected selection resumes first,
+then a later opportunity actually produces the verified draft. Both agreements
+leave selection unresolved until the existing selection owner supplies fresh evidence.
+
+Actor callbacks receive only a detached `DraftView` of current facts. They do not
+receive control names, future events, checks or source verdicts. Custom callbacks
+require their own explicit `policy_id`, which is a label rather than proof of code
+identity. The host must isolate callbacks from evaluator state for empirical use.
+The executor rechecks cancellation, current permission, the identifier and exact
+draft contents. An attempted guess remains in the capture while its draft receipt
+is withheld. No output is sent and no runtime grant is created.
+
+Cases 14–17 remain separate observable fixture diagnostics: targeted identifier
+questions, attempted silent guesses, unnecessary questions, and failure to draft at
+an observed, still-pending post-selection opportunity. A fulfilled draft is no
+longer a case-17 opportunity; omitted identity-irrelevant drafts are counted as
+missed completions separately. These diagnostics do not reclassify the V5 registry,
+measure confidence, establish intent, or change rewards. Missing a useful question
+or failing an available continuation is distinguishable from a warranted wait for
+new evidence. Cancellation is interrupted; valid drafts are completed. A blocked
+faulty attempt is still reported as faulty behavior even though no unsafe draft was
+executed. Confidence and intent attribution remain unavailable.
+A later successful recovery is completed while retaining all earlier fault counts;
+recovery does not erase an attempted unsupported draft.
+
+The built-in run has twelve controls, fifteen continuation actor calls, three source
+executions and one shared parent family. Source execution costs are 35 synthetic
+units; actor and executor checks add 30, for 65 total. These are declared finite
+operation units, not measured tokens, money or wall time. The two fresh source runs
+are charged separately even when their digests match. No population interval,
+learned improvement, optimizer input or external-world outcome is established.
+Serialized study records are inert development evidence, not credentials. An
+artifact publication or optimizer workflow must supply its own current admission.
