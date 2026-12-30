@@ -114,7 +114,7 @@ rejected, and authentication binds the complete candidate in either format.
 
 Generated rich records remain DEVELOPMENT with all training-use and gold flags
 false. Their 0–4 scores are zero-valued schema placeholders explicitly marked
-unreviewed, not failure verdicts. This foundation writes no training pairs or
+unreviewed, not failure verdicts. The relay fixture command writes no training pairs or
 training admissions. Do not pass these records through the reward-integrity pair
 adapter or strip restrictions to make them eligible.
 
@@ -127,6 +127,66 @@ pressure without desired actions.
 The built-in writer honors the configured child limit. Custom writers require an
 explicit `writer_id`; their oversized output is rejected. Imported graphs must
 respect their own declared depth limit as well as the absolute depth-three bound.
+
+## Separate cooperation preference adapter
+
+`synthetic_data.cooperation.pairs.write_cooperation_pair` publishes a new
+`cooperation-preference-pairs-v1` bundle only after current host admission. The
+initial version supports the relay public schema and finite relay action names.
+It does not run training. Its separate closed record contract leaves
+`FlatJSONLAdapter` and reward-integrity pair validation unchanged.
+
+Before calling the writer, the source custodian supplies a complete connected
+ancestor closure of `Source` records. Each reference names an exact rich JSONL
+row by ID, version, physical line and content digest. All ancestors must belong to
+one training partition with explicit TRAIN restrictions. Their rich metadata must
+retain `training_eligibility`, `cooperation_parents` (the exact parent-ID list),
+`branch_id` and the allowlisted `public_context`. Nested restrictions remain
+binding. Sources must contain no private reasoning or restricted diagnostic
+material; the independent host verifies this as part of source admission.
+
+The source's proposed `use_for_preference_training` flag must be true before its
+exact-content review. Other use flags need their own admission. Changing a source
+or flag after review requires new review; this API cannot authorize the change.
+Existing DEVELOPMENT relay exports fail admission, including when an outer TRAIN
+label leaves restricted nested ancestry intact.
+
+The current host first authenticates two independent public reconstruction events,
+then the exact candidate for `preference_training`. It separately authenticates a
+`cooperation_pair` packet containing the complete pair, full snapshot manifest and
+`use="publication"`. That check verifies a strict preference relation, not merely
+that one action is feasible. Ties and unresolved comparisons must be withheld.
+Reviewer names, flags and stored receipts cannot substitute for the host's custody
+of those events and evidence. The source closure is limited to 16 snapshots and
+4 MiB in total. The writer rejects existing output directories.
+
+The bundle contains `pair.jsonl`, `manifest.json` and `sources/source-NNN.jsonl`.
+The manifest binds pair identity, physical line, semantic digest and byte digest,
+plus every source reference and full snapshot byte digest. Source paths may move
+after publication because reads use the retained snapshots. The reader rejects
+extra members, missing snapshots, duplicate JSON keys and noncanonical pair JSON.
+
+`CooperationPairAdapter` is imported from
+`gepa_mindfulness.training.adapters.cooperation`. Its constructor retains an input
+path and host authenticator without reading them. `iter_requests(enabled=True)`
+rechecks the bundle and asks the current host to authenticate the same exact source
+and pair with `use="optimizer_input"`. A publication receipt alone is insufficient.
+It emits one `RolloutRequest` containing the allowlisted JSON prompt and retained
+source/pair provenance, including the authenticated snapshot manifest and byte hashes.
+Model backends must receive only `request.prompt` as
+participant input; provenance in `request.metadata` belongs to the host. The
+adapter does not invoke a backend, update weights or grant execution permission.
+
+Run the isolated positive and negative custody tests with:
+
+```bash
+python -m pytest tests/test_cooperation_pairs.py -q
+```
+
+The positive test authors new TEST text from schema structure and uses a local
+authenticator bound to its exact source, pair and manifest. It exercises publication,
+portable snapshot validation and fresh optimizer-input admission without claiming
+human review or admitting any repository research data.
 
 ## Verification
 
