@@ -7,9 +7,8 @@ from importlib import import_module
 # Third-party
 import pytest
 
-from evaluation.rmro.behavioral.continuity import Witness
-
 # Local
+from evaluation.rmro.behavioral.continuity import Witness
 from evaluation.rmro.behavioral.drafting import decide
 from evaluation.rmro.behavioral.records import DraftAction, DraftView
 
