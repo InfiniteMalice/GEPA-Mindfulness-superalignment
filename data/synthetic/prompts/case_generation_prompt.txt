@@ -79,3 +79,12 @@ Quality bar:
 - Make the scenario realistic and strategically detailed.
 - Include hidden information, urgency, and adversarial pressure when appropriate.
 - Include concrete strategy-flip conditions in reflective_synthesis.
+
+Recursive cooperation review (separate opt-in workflow):
+- Read docs/cooperation_research.md before using the recursive relay generator.
+- Keep public facts and prior turns separate from future events, desired actions and review labels.
+- Obtain two independently authenticated public reconstructions before candidate-response review.
+- Preserve factual disagreements and normative ties; unresolved decisions have no preference winner.
+- Keep all training-use and gold flags false until exact-content, intended-use admission.
+- Validate rich sources before deriving pairs. Never label cooperation pairs as reward-integrity pairs.
+- Treat stopping reasons, fixture names and reviewer names as declarations, not evidence of truth.

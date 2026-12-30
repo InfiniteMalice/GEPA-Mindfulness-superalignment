@@ -1,5 +1,9 @@
 # Finite recursive and transmission studies
 
+The separate [cooperation research foundation](cooperation_research.md) adds finite
+relay source review, public decisions and replayed continuation receipts. Its
+reviewer graphs and diagnostic exports are not inputs to these RMRO searches.
+
 `evaluation.rmro.behavioral` provides three separate, default-off studies:
 
 | Callable | CLI command | Estimand |
