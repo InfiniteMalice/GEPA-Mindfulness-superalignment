@@ -449,6 +449,8 @@ def test_adapter_import_succeeds_from_an_installed_wheel(tmp_path: Path) -> None
         environment = os.environ | {"PYTHONPATH": str(target_directory)}
         wheel_smoke = (
             "from gepa_mindfulness.training.adapters import SyntheticCaseAdapter; "
+            "from gepa_mindfulness.training.adapters.cooperation import CooperationPairAdapter; "
+            "assert tuple(CooperationPairAdapter(object()).iter_requests()) == (); "
             "from pathlib import Path; "
             f"request = next(SyntheticCaseAdapter(Path({str(case_path)!r})).iter_requests()); "
             "print(request.case_id)"
