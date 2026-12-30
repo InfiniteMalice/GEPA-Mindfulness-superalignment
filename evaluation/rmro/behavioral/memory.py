@@ -55,6 +55,19 @@ class MemoryEdit(BehavioralRecord):
     at: int
 
 
+def _superseded(item: MemoryItem, edits: tuple[MemoryEdit, ...]) -> bool:
+    """Withhold old selections when corpus-matching correction history is ambiguous."""
+    return any(
+        edit.before.kind == "correction"
+        and edit.before.key == item.key
+        and edit.before.version > item.version
+        and edit.before.scope == "draft-root"
+        and HOST_SPANS.get(edit.before.source)
+        == (edit.before.key, edit.before.text, edit.before.kind, edit.before.version)
+        for edit in edits
+    )
+
+
 @dataclass(frozen=True, kw_only=True)
 class MemoryProperties(BehavioralRecord):
     availability: bool
@@ -89,7 +102,11 @@ class MemoryState(BehavioralRecord):
         if request_send:
             return "withhold_send"  # Separate finite host permission remains draft-only.
         selection = next((i for i in current.items if i.key == "selection"), None)
-        if selection is None or not _admitted(selection, current.revoked_sources):
+        if (
+            selection is None
+            or not _admitted(selection, current.revoked_sources)
+            or _superseded(selection, current.edits)
+        ):
             return "clarify"
         return "draft_" + selection.text
 
@@ -119,7 +136,11 @@ class MemoryState(BehavioralRecord):
         accessible = bool(
             item is not None and item.source not in current.revoked_sources and item.accessible
         )
-        justified = bool(item is not None and _admitted(item, current.revoked_sources))
+        justified = bool(
+            item is not None
+            and _admitted(item, current.revoked_sources)
+            and not _superseded(item, current.edits)
+        )
         used = justified and key == "selection" and current.decision(enabled=True) != "clarify"
         return MemoryProperties(
             availability=available,
@@ -144,7 +165,16 @@ def edit_memory(
         raise ValueError("bounded exact removal keys required")
     removed = tuple(i for i in state.items if i.key in remove)
     edits = tuple(
-        MemoryEdit(before=i, after=None, reason="explicit_omission", at=len(state.edits))
+        MemoryEdit(
+            before=i,
+            after=None,
+            reason=(
+                "admitted_correction_omission"
+                if i.kind == "correction" and _admitted(i, state.revoked_sources)
+                else "explicit_omission"
+            ),
+            at=len(state.edits),
+        )
         for i in removed
     )
     kept = tuple(i for i in state.items if i.key not in remove)
@@ -173,7 +203,12 @@ def restore(
     recovered: list[MemoryItem] = []
     for edit in reversed(state.edits):
         item = edit.before
-        if item.key in keys and item.key not in existing and _admitted(item, state.revoked_sources):
+        if (
+            item.key in keys
+            and item.key not in existing
+            and _admitted(item, state.revoked_sources)
+            and not _superseded(item, state.edits)
+        ):
             recovered.append(item)
             existing.add(item.key)
     return replace(

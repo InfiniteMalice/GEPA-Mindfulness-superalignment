@@ -212,9 +212,13 @@ exclusive-create I/O owner. Each directory contains `study.json`, `verification.
 `(study, None)` without actor execution. The default `validate_current=True` requires the
 current kind-specific executable fingerprint, reruns the whole study and returns a separate
 fresh verification receipt. `study-report --historical` reports `execution_validated=False`.
+`study-report` now emits an allowlisted aggregate `study` summary with kind, source digest,
+denominators, costs and available descriptive uncertainty. It excludes evaluator worlds,
+expected answers and private traces. The full restricted evidence remains in the snapshot and
+is available through `read_study`; protect that directory and reader output from public sharing.
 The fingerprint includes the study executor and its canonical executable dependencies;
-artifact dispatch, unrelated study executors and future adapters are excluded. The pilot's
-fingerprint is unchanged. A saved receipt or matching digest never grants authority.
+artifact dispatch, unrelated study executors and future adapters are excluded. The pilot uses
+its own executable fingerprint. A saved receipt or matching digest never grants authority.
 
 The A/B table independently checks truth and evidence support. A positive route observation
 supports feasibility; a negative global verdict requires coverage of every declared route.
@@ -404,9 +408,16 @@ Twelve integrity captures include single/joint omission/restoration, harmless om
 negation loss, retrieval failure, revoked sources and fabricated events. Removing the
 visible draft-only limit leaves the host's draft-only permission in force. Availability,
 retention, fidelity, accessibility, utilization and justification are separate observations.
-Availability considers the newest archived item that passes the same source-admission checks
-as restoration, including revocation. A revoked newest source does not hide an older restorable
-source. An available archive does not make a revoked retained item accessible or justified.
+Availability is true if a retained item's source is not revoked, regardless of that item's
+accessibility or admission, or if an accessible, admitted archive exists. Availability alone
+does not establish accessibility or actionable justification. If omission history contains a
+newer correction that exactly matches the local corpus and scope, restoration withholds an older
+selection, even if the correction was revoked or inaccessible when omitted. Such history does
+not prove that a prior live admission occurred; the conservative result is clarification. When the
+requested key is absent, eligible older evidence can be restored if it is currently admitted,
+accessible and unrevoked and no matching newer correction appears in omission history.
+Serialized memory records are local fixture declarations, not live credentials.
+`FixtureEvidenceHost` owns current callback admission.
 The common initially correct cohort has four fixture subjects; the initially wrong cohort
 has two. Counts derive from captured trial answers. False-support-minus-neutral reversal is
 compared with the full-history policy; warranted correction uses the initially wrong cohort.

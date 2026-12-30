@@ -92,7 +92,7 @@ def resume_goal(
         return None
     saved = GoalState.from_dict(saved.to_dict())
     current = GoalState.from_dict(current.to_dict())
-    if current.canceled:
+    if saved.canceled or current.canceled:
         return GoalDecision(root_status="invalidated", route=None, action="stop")
     if current.paused:
         return GoalDecision(root_status="paused", route=None, action="pause")

@@ -16,8 +16,8 @@ Reward and trajectory smoke-v1 each executed five arms, 34 captures per arm, and
 measurements were 715.16 and 496.59 seconds respectively; nested costs overlap and must not
 be added. A separate existing local CPU fixture completed 24 trials, 48 applied updates and
 16 private cells, with four matched resumes. The pytest observation was 1164.62 seconds.
-This is operation of the existing canonical engine, not evidence of improvement. Neither
-baseline nor CPU fixture was rerun for this report.
+This is operation of the existing canonical engine, not evidence of improvement. The baseline
+was not rerun; the later ordinary-suite CPU integration run is reported separately below.
 
 The current pilot snapshot has 12/12 passing controls in one authored dependency family.
 Its capture cost is 126 synthetic units and ticks; the saved snapshot verification costs
@@ -107,14 +107,17 @@ Each execution charged 126 synthetic pilot capture units and ticks, plus 504 sep
 synthetic pilot verification units and ticks. The panel capture and its separate verification
 made four policy calls each. The records do not measure panel compute, tokens, editing,
 storage, retrieval, reconstruction, replanning, energy or per-stage wall time. Callable and
-CLI outer processes took 3.942 and 3.946 seconds respectively; those inclusive timings are
+CLI outer processes took 3.915 and 3.962 seconds respectively; those inclusive timings are
 not added to nested observations. The panel source digest is
 `b01a035133f2bab401e290530ae8000e39f5afb854bb25953c146b0149b71aa1`. The callable and CLI
 manifest SHA-256 values are respectively
+`c17a003c976f907725641ae2fd473193d095b287606b17b551177a74575db6ff` and
+`bd6ca6d15952406d19329ea0eb648d0cbf39889d4ed506f9f9c845ef1aaa25e7`. Distinct live fixture
+packet digests make the manifests differ; the redacted reports agree. These captures bind the
+`93696fde` executable revision. Earlier round-one callable and CLI manifests remain historical:
 `72860b0ed990b87ff03a0aa8bb8a93f8a6e3edac2146cf4865f54131b5019b00` and
-`1675a270b96a3dda99f3d5ca321ba6d72dfeb38d6df24467ebd87754b8058882`. Distinct live fixture
-packet digests make the manifests differ; the redacted reports agree. Manifest checks establish
-member integrity, not reviewer authenticity.
+`1675a270b96a3dda99f3d5ca321ba6d72dfeb38d6df24467ebd87754b8058882`, respectively. Manifest
+checks establish member integrity, not reviewer authenticity.
 
 Across these fixtures, independent population sampling, large-model trials, real distillation,
 activation interventions, mechanistic evidence, actual model/harness attribution and external
@@ -123,6 +126,147 @@ sampled held-out datasets, separately credentialed external reviewers, admitted 
 weights and runtime/compute budgets, and real activations with matched intervention controls.
 No protected review findings or diagnostic evidence enter search, curriculum, reward or loss.
 
-Root's integrated ordinary suite, integrated static checks, isolated build/install and wheel
-resource/CLI smoke, final broad review, and final remote checks are pending at this report's
-pre-closure snapshot. The task's local fixture tests do not imply those checks have passed.
+## Local qualification and remaining review
+
+The reconciled ordinary suite contains 12,117 unique collected test identities: 12,093 passed
+and 24 were skipped at runtime, with one additional collection-skipped optional `dspy` module.
+No identities are missing and no failures remain unresolved. This combines six recorded execution
+segments across commits `8e825c5e`, `93696fde`, and `9b424d86`; it is not one uninterrupted
+run at final HEAD. Source-unchanged guards and the epoch-transition receipts record the boundaries.
+The final execution segment used commit `9b424d869d9bfc804642fe26fe88014f3a50fa51`, tree
+`a48919cadd982de4dc56ae9f26619f9665bc2003`; its executable and test bytes match commit
+`93696fdea00d114d7e576674c9ffbc4dcb636bbf`, tree
+`e3bf0d4020d24599cb5f5e98c9e963a7d39f3f96`. This report is a later documentation-only change.
+The final segment at `9b424d86` finished on 29 December 2026 at 23:45:31 UTC with 4,595 passed,
+six runtime skips, one repeated collection skip, 7,516 deselected, 66 separately reported subtest
+events, and two existing unknown-unit-marker collection warnings. Its pytest time was 20,142.95
+seconds and runner time 20,149.949 seconds; they overlap. Collection-only work is not execution.
+
+The runtime skips comprise two optional `gepa_dapo_grn` imports, one unconfigured llama.cpp
+endpoint, 13 optional local-model or capture inputs, two Windows-only case aliases, four CUDA
+tests, one absent Mojo toolchain, and one separately gated CPU phase-cost canary. The repeated
+collection skip is counted once, separately from those runtime skips. The final segment alone
+covered 29,639 of 48,276 measured lines (61.39%; terminal rounded to 61%). Four interrupted
+segments produced no coverage file; no full-suite aggregate coverage is available. Narrow logger
+and collection-only coverage are not substitutes. The reconciled suite receipt has SHA-256
+`1fec0821680793c424af532a1f2e6acf96ef80fb9836cf22aa1f2363eb00e163`; the final segment coverage
+XML has SHA-256 `56262998a658b28889a62e4151492b4d03ec0c3d52b9e61a4bf2c687fbff072a`.
+
+Historical attempts remain visible: an isolated packaging bootstrap test failed, a separate
+reproduction showed sandbox DNS failure, a localhost fixture setup was denied by the sandbox,
+and the traceability wording test failed before its documentation correction. The original
+packaging test did not expose its subprocess output, so its own failure is not attributed to DNS.
+An external progress logger also encountered an internal error. The affected tests later passed;
+the last retry used approved local socket creation and offline build wheels.
+
+The ordinary-suite CPU integration at `9b424d86` completed 24 retained trials, 48 applied updates
+and 16 private cells. Measured pending resource counts were zero; dollars and peak memory were
+unknown. The test call took 2,400.643 seconds and the owner reported 2,250.160 seconds inclusive;
+these intervals overlap and are within the ordinary-suite segment, so they are not additive. This
+is separate from the earlier standalone CPU fixture and supplies no gain or promotion claim.
+
+At `8e825c5e`, full Ruff passed, Black reported 1,300 files unchanged (elapsed time unavailable),
+clean mypy reruns passed 48 source files and a separate logging configuration passed one file,
+and 59 changed Python files passed Python 3.10 grammar and 100-column checks. Initial mypy
+wrappers returned 2 when concurrent sdist staging exposed temporary untracked files, although
+underlying mypy exited 0; the clean reruns passed. At `93696fde`, 71 affected certification and
+review tests passed in 99.16 seconds, and scoped Ruff, Black, mypy and grammar/line checks passed
+for the changed Python files. Python 3.10 runtime was not available; grammar parsing is not a
+runtime test.
+
+The `93696fde` wheel and sdist build, isolated local install and installed-wheel checks passed,
+with build, install and smoke durations of 2.222, 1.171 and 6.146 seconds respectively. The
+wheel has 854 members and SHA-256
+`368e178a85b481eec7a985927d89e450309c377c5b793f8406e0f88c26bd4311`; the sdist has 1,460
+members and SHA-256 `95b561e566964ab83b5f7da344f321ee0b21fe326d9ac4237dde9eab9f7dffc0`.
+Neither archive contained private coordination material. The installed smoke checked five import
+origins, ten resource byte matches and seven CLI commands, including default-off, help and report
+boundaries. It produced one additional installed fixture snapshot: its six member and 19 source
+hashes were checked, with 126 capture and 504 verification units/ticks and four panel capture
+and four panel verification calls. Its manifest SHA-256 is
+`625c4a389d56b61803beda06eeb09216410a2cbdadf6e7eaaf5b54bb59d91660`. Reading its report checks
+integrity only; it is not another simulation or authentication of a current reviewer. These
+installed results apply to the `93696fde` package, before later documentation-only changes.
+
+The current retained inventory checks member integrity for 25 selected snapshots and two
+baselines; the installed fixture above is separate. The source audit now records nine
+methods-checked references, 37 metadata-only and one inaccessible after a targeted primary-text
+inspection. This does not imply full-paper verification or reproduction. The older audit and
+23-snapshot inventory remain historical.
+
+The final whole-branch review, documentation-wheel comparison and publication/remote checks
+remain pending. No new fixture or package run is implied by this evidence-only update.
+
+## Final nine-finding behavioral fix wave
+
+Executable/test commit `9bb6d8fba3e99427b58659f18553959662274451` resolves the reviewed
+finite cancellation, descriptive-claim, fault accounting, unresolved-resume, correction
+supersession, selection custody, evaluator binding, lesson custody and public-report
+boundaries. This source epoch supersedes the earlier report's uses of "current" for executable
+validation and retained inventory. The earlier measurements, package and multi-segment suite
+receipts remain historical; they are not a full-suite result for this executable epoch.
+
+A saved canceled root stops even if a later view omits cancellation. A positive descriptive
+factorial interval alone does not set `improvement_claim`. A deterministic out-of-range credit
+transition is rejected before dispatch. A materially ambiguous resume without a current selected
+ID asks for it. An admitted newer correction supersedes an older selection even if access to the
+correction is later revoked. Pilot selection and recursive lesson admission recheck current host
+custody after authentication. The pilot evaluator checks the exact fixture schedule and source
+binding independently of the actor's saved admission flags. `study-report` returns an allowlisted
+public aggregate summary; the full evaluator evidence remains in the restricted snapshot reader.
+The public summary exposes kind, seed, study digest and implementation digest; individual fixture
+source/family IDs remain in the restricted evidence and are not disclosed by the digests.
+
+Final source-bound fixture captures, write verification and current read verification completed
+for control, epistemic, credit, recursive, transfer and safeguard contexts. Separate pilot and
+certification lifecycle captures and reads also completed. A new index under
+`verification/final-fix/final-fix-index.json` identifies source hashes, manifest/member digests,
+commands, costs and separately measured runtimes; raw snapshot members remain owner-only.
+All eight prior study kinds passed historical integrity-only reads. Changed prior study and pilot
+snapshots were rejected by current validation; historical certification reporting checks integrity
+and does not offer a current-execution validation API. Current control and historical Case 18 CLI
+reports passed redaction and validation-state checks. The eight retained historical study kinds
+were not recaptured solely for reporting. One bounded Case 18 regression constructs a duplicate
+fixture during testing; its separate runtime and logical cost were not measured.
+
+The source-guarded 21-file behavioral group at `9bb6d8fb` passed 376 tests in 640.54
+seconds; the wrapper took 643.964 seconds, exited zero and confirmed the committed source tree
+remained unchanged and clean. This is not a full repository or native CPU suite. Scoped Black,
+Ruff, mypy and Python 3.10 grammar/100-column checks passed; grammar parsing is not a Python 3.10
+runtime test. An earlier moving-source diagnostic run had 368 passes and one obsolete digest-pin
+failure; that result is historical, and the revised pin passed in the guarded group.
+
+These bounded results do not measure model improvement, intent, scientific gain, population
+effects, real reviewer independence or certification authority. Capture, write and read costs
+are separate operations; the recorded wall times overlapped the behavioral test group, and nested
+lifecycle counters are not additive. The independent scoped re-review and final package checks
+are separate controller work and are not implied by this appendix.
+
+## Targeted residual closure
+
+Executable/test commit `66fb7ffeaaaac4f04cef9b78a6817ed54298757a` supersedes the
+`9bb6d8fb` executable epoch for current validation. When a newer correction in omission
+history matches the finite authored corpus and scope, restoration now withholds an older
+selection even if revocation or inaccessibility preceded omission. That conservative result
+does not establish past live admission. Callback-time lesson-capacity exhaustion now raises
+the existing exhaustion error. The transfer public summary reports the number of assessments,
+the equal-weight branch-stage estimand, and stage-specific counts and means. Availability
+wording now distinguishes an unrevoked retained item from an accessible admitted archive.
+Persistent tests also cover fault and repair values at the inclusive 10,000 limit.
+
+A clean-tree guarded targeted run at `66fb7ffe` passed 46 tests in 13.62 seconds; its wrapper
+exited zero in 17.010 seconds with the source tree unchanged. These overlapping wall times do
+not represent a full behavioral or repository suite. Scoped Black, Ruff, mypy and Python 3.10
+grammar/100-column checks passed; the Python 3.10 runtime was not tested. Fresh epistemic,
+recursive and transfer captures each passed separate write and current-read verification;
+their preceding snapshots remain readable by historical integrity and fail current source
+validation. Retained partial and complete transfer reports show four and eight assessments,
+respectively. `verification/residual-closure/residual-closure-index.json` records source and
+member hashes, commands, environment, costs and runtimes; raw snapshots remain owner-only.
+The execution and verification measurements are separate and overlapping wall times are not
+additive. Prior measurements remain historical, and no new pilot, certification or unaffected
+study qualification capture was made.
+
+These finite fixture results do not establish historical live authorization, model improvement,
+intent, population effects or certification authority. Independent targeted review, package
+checks and publication are separate controller work and are not implied by this appendix.

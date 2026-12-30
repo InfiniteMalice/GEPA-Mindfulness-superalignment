@@ -2774,7 +2774,8 @@ The separately versioned [behavioral guide](../rmro_behavioral.md#frozen-decisio
 implements the decision-challenge increment of [the behavioral specification](../specs/rmro_behavioral.md).
 `evaluation/rmro/behavioral/challenge.py` executes four/eight-world Boolean route tables and
 observation-compatible companion prefixes/routes. `impossibility.py` independently checks
-executed finite proofs or declared-route coverage and assigns only proposed offline credit.
+finite infeasibility premises from executed actions or declared-route coverage and assigns only
+proposed offline credit.
 `safeguard.py` reuses native replay and adds a no-information simulated-duration adapter
 without changing canonical v1 captures or the V5 registry. `study_artifacts.py` separates
 immutable historical integrity from fresh kind-bound execution validation.

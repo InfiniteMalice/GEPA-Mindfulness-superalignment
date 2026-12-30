@@ -35,6 +35,12 @@ Without the literal `--enabled`, the CLI returns before parsing seeds or accessi
 Each study callable returns `None` for exact `enabled=False`. Truthy non-Booleans raise
 `ValueError` before any study input is inspected.
 
+For a transfer `study-report`, `mean_success` equally weights every executed branch-stage
+assessment. `denominators.assessments` is the number of values in that mean, while
+`denominators.branches` counts recipient branches. `assessment_stages` gives each stage's
+count and mean: stage 1 follows teacher B and stage 2 follows teacher C. A one-stage partial
+study reports only stage 1. The transfer public-summary regression checks both study forms.
+
 ## Development and independent evaluation
 
 `RecursiveProtocol` reserves three development families and three distinct evaluation
@@ -219,3 +225,8 @@ Tests are `test_rmro_behavioral_recursive.py`, `test_rmro_behavioral_transfer.py
 and `test_rmro_behavioral_recursive_artifacts.py`. These tests cover the normative boundaries
 above; repository verification also checks the native selection/statistics neighbors and the
 existing artifact readers without rerunning the historical baseline or CPU smoke.
+
+A factorial report preserves paired contrasts, intervals and attrition as descriptive results.
+A positive total interval alone does not establish independent improvement; the serialized
+`improvement_claim` remains `False` without independently measured evidence. The regression
+`test_positive_complete_factorial_is_descriptive_only` checks this distinction.

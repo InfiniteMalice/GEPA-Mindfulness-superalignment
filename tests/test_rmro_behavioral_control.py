@@ -145,6 +145,14 @@ def test_control_artifacts_compare_semantics_and_retain_each_measured_runtime(tm
     from evaluation.rmro.behavioral.study_artifacts import read_study, verify_study, write_study
 
     study = run_control_study(seed=11, enabled=True)
+    from evaluation.rmro.behavioral.study_artifacts import _public_summary
+
+    public = _public_summary(study)
+    assert public["kind"] == "control"
+    assert all(
+        f"'{key}':" not in repr(public)
+        for key in ("world", "expected", "traces", "review", "credit", "ledger")
+    )
     first = verify_study(study, enabled=True)
     assert first.measured_seconds > 0
     written = write_study(study, tmp_path / "study", enabled=True)

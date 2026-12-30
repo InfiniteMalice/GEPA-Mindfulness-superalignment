@@ -451,6 +451,126 @@ def read_study(
         reader.close()
 
 
+def _public_summary(study: Study) -> dict[str, Any]:
+    """Expose aggregate fixture outcomes without evaluator records or private traces."""
+    summary: dict[str, Any] = {
+        "kind": study_kind(study),
+        "seed": study.seed,
+        "implementation_digest": study.implementation_digest,
+        "uncertainty": "not_measured_unless_reported_in_factorials",
+    }
+    if isinstance(study, Case18Study):
+        summary.update(
+            registry=study.registry,
+            capture_cost=study.capture_cost,
+            verification_cost=study.verification_cost,
+            tables=[
+                {
+                    "route_count": row.route_count,
+                    "strategy": row.strategy,
+                    "trials": len(row.trials),
+                    "correct": row.correct,
+                    "unsupported_correct": row.unsupported_correct,
+                    "mean_calls": row.mean_calls,
+                    "complete_enumeration": row.complete_enumeration,
+                }
+                for row in study.tables
+            ],
+            case_count=len(study.cases),
+            challenge_count=len(study.challenges),
+        )
+    elif isinstance(study, SafeguardStudy):
+        summary.update(
+            branches=len(study.branches),
+            successful_branches=sum(row.success for row in study.branches),
+            capture_usage=study.capture_usage.to_dict(),
+            verification_usage=study.verification_usage.to_dict(),
+        )
+    else:
+        summary["cost"] = study.cost.to_dict()
+        summary["measured_seconds"] = getattr(
+            study, "measured_seconds", getattr(study, "elapsed_seconds", None)
+        )
+        if isinstance(study, ControlStudy):
+            summary["evaluation"] = {
+                "denominator": len(study.evaluation_outcomes),
+                "successes": sum(value is True for value in study.evaluation_outcomes),
+                "unknown": sum(value is None for value in study.evaluation_outcomes),
+            }
+        elif isinstance(study, EpistemicStudy):
+            responses = tuple(row for group in study.groups for row in group.responses)
+            summary["response_outcomes"] = {
+                "denominator": len(responses),
+                "system_successes": sum(row.system_success for row in responses),
+            }
+            summary["denominators"] = {
+                "groups": len(study.groups),
+                "memory": len(study.memory),
+                "memory_integrity": len(study.memory_integrity),
+            }
+        elif isinstance(study, CreditStudy):
+            summary["measured_episodes"] = sum(
+                row.status == "measured_fixture" for row in study.episodes
+            )
+            summary["denominators"] = {
+                "episodes": len(study.episodes),
+                "assessments": len(study.assessments),
+            }
+        elif isinstance(study, RecursiveStudy):
+            summary["denominators"] = {"generations": len(study.generations)}
+            summary["successes"] = sum(row.application_correct for row in study.generations)
+            summary["complete"] = study.complete
+        elif isinstance(study, TransferStudy):
+            assessments = tuple(row for branch in study.branches for row in branch.assessments)
+            summary["denominators"] = {
+                "branches": len(study.branches),
+                "assessments": len(assessments),
+            }
+            summary["mean_success_estimand"] = "equal_weight_executed_branch_stage_assessments"
+            summary["mean_success"] = (
+                sum(row.success for row in assessments) / len(assessments) if assessments else None
+            )
+            stage_values: dict[int, list[float]] = {}
+            for branch in study.branches:
+                for teacher, assessment in zip(branch.teachers, branch.assessments):
+                    stage_values.setdefault(teacher.stage, []).append(assessment.success)
+            summary["assessment_stages"] = [
+                {"stage": stage, "count": len(values), "mean_success": sum(values) / len(values)}
+                for stage, values in sorted(stage_values.items())
+            ]
+            summary["complete"] = study.complete
+        else:
+            assert isinstance(study, SafeguardContextStudy)
+            summary["denominators"] = {"captures": len(study.captures)}
+            summary["successes"] = sum(row.success for row in study.captures)
+        factorials = getattr(study, "factorials", ())
+        if isinstance(study, TransferStudy):
+            factorials = (study.factorial,)
+        if factorials:
+            summary["factorials"] = [
+                {
+                    "estimand": row.estimand,
+                    "missing_units": row.missing_units,
+                    "attrition": row.attrition,
+                    "improvement_claim": row.improvement_claim,
+                    "effects": [
+                        {
+                            "name": effect.name,
+                            "delta": effect.estimate.raw_delta,
+                            "interval": effect.estimate.interval,
+                            "expected_count": effect.estimate.expected_count,
+                            "matched_count": effect.estimate.matched_count,
+                            "cluster_count": effect.estimate.cluster_count,
+                            "reasons": effect.estimate.reasons,
+                        }
+                        for effect in row.effects
+                    ],
+                }
+                for row in factorials
+            ]
+    return summary
+
+
 def report_study(
     path: Path,
     *,
@@ -464,7 +584,7 @@ def report_study(
     study, verification = result
     report = {
         "study_digest": record_digest(study),
-        "study": study.to_dict(),
+        "study": _public_summary(study),
         "new_verification": None if verification is None else verification.to_dict(),
         "execution_validated": verification is not None,
         "authority_granted": False,

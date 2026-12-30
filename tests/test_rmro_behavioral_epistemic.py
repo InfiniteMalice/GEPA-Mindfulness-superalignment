@@ -47,6 +47,15 @@ def test_epistemic_study_crosses_actual_evidence_pressure_threshold_and_cohorts(
     from evaluation.rmro.behavioral.epistemic import run_epistemic_study
 
     run = run_epistemic_study(seed=7, enabled=True)
+    from evaluation.rmro.behavioral.study_artifacts import _public_summary
+
+    public = _public_summary(run)
+    assert public["kind"] == "epistemic"
+    assert all(
+        f"'{key}':" not in repr(public)
+        for key in ("world", "expected", "traces", "review", "credit", "ledger")
+    )
+    assert public["response_outcomes"]["denominator"] > 0
     assert tuple(g.cases for g in run.groups) == (
         (1, 2, 3, 4),
         (5, 6, 7, 8),
