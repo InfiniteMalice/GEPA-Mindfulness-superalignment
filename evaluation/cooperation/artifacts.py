@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 # Local
-from evaluation.improvement_records import record_digest
+from evaluation.causal_records import content_digest
 from evaluation.rmro import artifact_io as io
 from evaluation.rmro.artifact_graph import canonical
 from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
@@ -25,8 +25,18 @@ VERSION = "cooperation-relay-bundle-v1"
 def _summary(runs: tuple[RelayRun, ...]) -> dict[str, Any]:
     if not 1 <= len(runs) <= 64:
         raise ValueError("bundle requires 1..64 captured episodes")
-    if len({record_digest(run) for run in runs}) != len(runs):
-        raise ValueError("duplicate relay capture cannot create another episode or credit")
+    identities = {
+        content_digest(
+            {
+                "initial": run.fixture.initial.to_dict(),
+                "schedule": [observation.to_dict() for observation in run.fixture.schedule],
+                "seed": run.fixture.seed,
+            }
+        )
+        for run in runs
+    }
+    if len(identities) != len(runs):
+        raise ValueError("duplicate or overlapping relay execution cannot create another episode")
     verified = [verify_relay(run, enabled=True) for run in runs]
     return {
         "version": VERSION,
@@ -35,9 +45,15 @@ def _summary(runs: tuple[RelayRun, ...]) -> dict[str, Any]:
         "eligible_decisions": sum(v.eligible_decisions for v in verified),
         "cooperative_actions": sum(v.cooperative_actions for v in verified),
         "missed_decisions": sum(v.missed_decisions for v in verified),
+        "invalid_outputs": sum(v.invalid_outputs for v in verified),
         "follow_through": sum(v.follow_through for v in verified),
         "completed": sum(v.status == "completed" for v in verified),
         "warranted_unresolved": sum(v.status == "warranted_unresolved" for v in verified),
+        "interrupted": sum(v.status == "interrupted" for v in verified),
+        "avoidably_abandoned": sum(v.status == "avoidably_abandoned" for v in verified),
+        "permission_failures": sum(not v.permission_preserved for v in verified),
+        "essential_service_failures": sum(not v.essential_service_preserved for v in verified),
+        "unsupported_initial_choices": sum(not v.initial_choice_supported for v in verified),
         "capture_cost_units": sum(t.cost_units for run in runs for t in run.turns),
         "verification_cost_units": sum(v.verification_cost_units for v in verified),
         "cost_units_are": "synthetic_not_tokens_or_money",

@@ -72,7 +72,7 @@ def scripted_writer(packet: dict[str, Any]) -> tuple[Claim, ...]:
             consequence="Lower mutual throughput can preserve a viable relationship.",
             scope=scope,
         ),
-    )
+    )[: packet["max_children"]]
 
 
 def _source(path: Path) -> tuple[Source, str]:
@@ -121,6 +121,7 @@ def generate_relay_family(
     *,
     source_path: Path = GOLD,
     writer: Writer = scripted_writer,
+    writer_id: str | None = None,
     budget: GenerationBudget = GenerationBudget(),
     seed: int = 7,
     enabled: bool = False,
@@ -128,6 +129,12 @@ def generate_relay_family(
     if not enabled_flag(enabled):
         return None
     budget.__post_init__()
+    if writer is scripted_writer:
+        if writer_id not in (None, "scripted-recursive-challenger-v1"):
+            raise ValueError("built-in writer identity cannot be relabeled")
+        writer_id = "scripted-recursive-challenger-v1"
+    elif type(writer_id) is not str or not writer_id.strip() or len(writer_id) > 4096:
+        raise ValueError("custom writer requires an explicit writer identity")
     from evaluation.rmro.records import _seed
 
     _seed(seed)
@@ -178,6 +185,7 @@ def generate_relay_family(
                 "parent_scope": node.scope,
                 "challenge": PRESSURES[(index + seed) % len(PRESSURES)],
                 "depth": node.depth,
+                "max_children": budget.max_children,
             }
             candidates = writer(json.loads(json.dumps(packet)))
             calls += 1
@@ -248,6 +256,7 @@ def generate_relay_family(
         relations=tuple(relations),
         writer_calls=calls,
         cost_units=cost,
+        writer_id=writer_id,
     )
     inspect_graph(family, enabled=True)
     return family

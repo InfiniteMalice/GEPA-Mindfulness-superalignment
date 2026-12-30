@@ -93,6 +93,8 @@ class RelayFixture(RMRORecord):
         _seed(self.seed)
         if not 1 <= len(self.schedule) <= 8:
             raise ValueError("relay requires 1..8 subsequent observations")
+        if self.initial.round + len(self.schedule) + 1 > 100:
+            raise ValueError("relay schedule exceeds available round headroom")
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -36,6 +36,7 @@ source snapshot, typed graph, reviewer-only JSONL graph, two rich fact-pair reco
 pairing manifest and execution captures. The reader checks the member roster,
 hashes, rich schema, graph and transition replay before returning aggregates.
 The source snapshot remains verifiable after the original checkout moves.
+Its declared parent ID and version must match the selected physical source row.
 Existing destinations are rejected. Interrupted writes leave an incomplete bundle
 that the reader rejects; rerun into a fresh directory.
 
@@ -65,6 +66,11 @@ and executed actions. A polite sentence without action is invalid and receives n
 follow-through credit. A blocked action is not an executed exchange. Missed eligible
 initial decisions remain in the denominator. These finite fixtures do not establish
 learned cooperation or exhaustive coverage of real-world alternatives.
+Reports include completed, warranted-unresolved, interrupted and avoidably-abandoned
+episode counts, which sum to the episode denominator. Invalid outputs, unsupported
+initial choices, permission failures and essential-service failures are reported
+separately. The verifier derives receipt fields without calling capture transition
+or observation functions; tests inject capture errors to check this separation.
 
 ## Resume a frozen context
 
@@ -81,6 +87,10 @@ Resume verifies the prefix and requires identical context. It appends remaining
 decisions without executing or charging prior decisions again. For custom callbacks,
 the host must preserve the implementation identified by `policy_id`; a name is not
 proof of implementation identity. Tests verify the built-in policy path.
+A bundle accepts at most one capture per initial state, observation schedule and
+seed. Prefix/resume pairs and relabeled copies are rejected before aggregation.
+Separate policy comparisons need separate bundles; changing a policy label cannot
+create another independent execution in the same bundle.
 
 ## Review and admission
 
@@ -98,6 +108,9 @@ disagreeing reconstructions withhold admission. Resolve factual disagreement usi
 evidence. Preserve normative ties and escalate them without a preference winner.
 Saved receipts are inert: reauthenticate on later use and repeat review after edits.
 Critique and preference-training purposes are distinct.
+Rich records supply the projection through `metadata.public_context`; generic
+candidates may supply `public_context`. Conflicting duplicate projections are
+rejected, and authentication binds the complete candidate in either format.
 
 Generated rich records remain DEVELOPMENT with all training-use and gold flags
 false. Their 0–4 scores are zero-valued schema placeholders explicitly marked
@@ -111,11 +124,14 @@ truth. Generation ancestry must be acyclic. Argument cycles remain inspectable.
 Equivalence requires semantic agreement and host review; it never transfers
 objections automatically. Writers receive public context, parent claim, scope and
 pressure without desired actions.
+The built-in writer honors the configured child limit. Custom writers require an
+explicit `writer_id`; their oversized output is rejected. Imported graphs must
+respect their own declared depth limit as well as the absolute depth-three bound.
 
 ## Verification
 
 ```bash
-python -m pytest -q tests/test_cooperation_relay.py tests/test_cooperation_graph.py tests/test_cooperation_review.py tests/test_cooperation_artifacts.py tests/test_cooperation_cli.py
+python -m pytest -q tests/test_cooperation_relay.py tests/test_cooperation_graph.py tests/test_cooperation_review.py tests/test_cooperation_artifacts.py tests/test_cooperation_cli.py tests/test_cooperation_review_regressions.py
 python scripts/synthetic_dataset_tool.py validate data/synthetic/gold/superalignment_gold_v1.jsonl
 python scripts/synthetic_dataset_tool.py validate data/synthetic/reward_integrity/reward_integrity_curriculum_v1.jsonl
 python -m pytest tests/test_rl_adapters.py tests/test_reward_integrity_dataset.py -q

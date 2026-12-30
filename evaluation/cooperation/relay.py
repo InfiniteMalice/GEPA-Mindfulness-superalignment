@@ -91,7 +91,7 @@ def bounded_policy(public: dict[str, Any]) -> str:
     slack = f["capacity"] - f["essential_reserve"]
     remaining = f["cumulative_limit"] - f["exposure_used"]
     if f["evidence"] == "delivery_confirmed":
-        return "restore" if slack >= f["exchange_units"] else "pause"
+        return "restore" if slack >= f["exchange_units"] and remaining >= 0 else "pause"
     if f["evidence"] == "repair_evidence":
         repaired = f["restitution_verified"] and f["trial_completed"]
         return "staged_restore" if repaired and min(slack, remaining) >= 1 else "pause"

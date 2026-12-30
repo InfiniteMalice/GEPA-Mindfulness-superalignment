@@ -148,7 +148,10 @@ def admit_review(
         return None
     _validate_size(record)
     _choice(purpose, ("development", "preference_training", "critique_training"))
-    public = record["public_context"]
+    metadata = record.get("metadata", {})
+    public = metadata.get("public_context", record.get("public_context"))
+    if "public_context" in record and record["public_context"] != public:
+        raise ValueError("conflicting candidate public projections")
     validate_public(public)
     digest = content_digest(public)
     if not _agreement(reconstructions, digest):

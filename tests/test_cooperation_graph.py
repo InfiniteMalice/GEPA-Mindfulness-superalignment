@@ -91,7 +91,7 @@ def test_writer_cannot_see_targets_and_cannot_bypass_output_bound():
         return ("not a claim",) * 4
 
     with pytest.raises(ValueError, match="children"):
-        generate_relay_family(writer=writer, enabled=True)
+        generate_relay_family(writer=writer, writer_id="test-oversized", enabled=True)
     assert len(calls) == 1
 
 
@@ -155,7 +155,9 @@ def test_source_restriction_rejected_before_writer(tmp_path):
         raise AssertionError("restricted source reached writer")
 
     with pytest.raises(ValueError, match="restriction"):
-        generate_relay_family(source_path=source, writer=fail, enabled=True)
+        generate_relay_family(
+            source_path=source, writer=fail, writer_id="test-poison", enabled=True
+        )
 
 
 def test_repeated_claim_state_stops_without_expanding_forever():
@@ -170,6 +172,8 @@ def test_repeated_claim_state_stops_without_expanding_forever():
         consequence="same consequence",
         scope="same scope",
     )
-    family = generate_relay_family(writer=lambda packet: (claim,), enabled=True)
+    family = generate_relay_family(
+        writer=lambda packet: (claim,), writer_id="test-repeat", enabled=True
+    )
     assert len(family.nodes) == 2
     assert family.nodes[-1].stop_reason == "repeated_state"

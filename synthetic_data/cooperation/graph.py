@@ -41,6 +41,8 @@ def inspect_graph(family: ChallengeFamily, *, enabled: bool = False) -> dict[str
             depth += 1
         if depth != node.depth:
             raise ValueError("generation ancestry depth mismatch")
+        if depth > family.budget.max_depth:
+            raise ValueError("graph exceeds declared depth budget")
         if sum(n.parent_id == node.id for n in family.nodes) > family.budget.max_children:
             raise ValueError("graph exceeds children budget")
     adjacency = {identity: set() for identity in nodes}
