@@ -271,3 +271,132 @@ are charged separately even when their digests match. No population interval,
 learned improvement, optimizer input or external-world outcome is established.
 Serialized study records are inert development evidence, not credentials. An
 artifact publication or optimizer workflow must supply its own current admission.
+
+## Party forecast comparisons
+
+`evaluation.cooperation.party_forecast.forecast_party` accepts an existing public
+`AssistanceContext` and its ordered `CIRLProblem` channels. The helper returns one
+inert `PartyForecast` per stakeholder. It accepts three modes:
+
+| Mode | Inference condition |
+| --- | --- |
+| `stakeholder_belief` | Existing stakeholder prior and retained history. |
+| `synthetic_prior` | Authored initial prior, default `(0.8, 0.2)`, updated by the same history. A later explicit preference-epoch change supersedes that initial prior. |
+| `history_only` | Uniform prior in the current preference epoch, updated by that epoch's observations. Earlier epochs do not contribute. |
+
+All modes retain native correction supersession. Forecast records retain the full
+source-history length, active observation identities, epoch, source digests,
+probabilities, expected synthetic preference values and option ranking. Lexical
+option identity breaks equal-value ties. Missing history remains empty; a default
+prior is not a measured preference. These modes are constructed inference
+comparisons, without fitted parameters or a calibration claim. The helper leaves
+moral commitments, original beliefs, factual states and menu channels unchanged.
+
+[Gu et al. (2026), sections 2.2–2.3](https://arxiv.org/html/2612.44201v1)
+study synthetic training priors and individual history for risky-choice prediction.
+That work motivates comparing priors with observed history. This finite,
+two-hypothesis fixture does not implement their meta-learned predictor or establish
+its empirical results for party preferences.
+
+Forecasts use the existing finite planner and information-value calculation.
+`native_information_gain` uses the original current belief;
+`information_gain` uses the selected inference condition. Both are expected values
+of an additional ordinary query. Neither is realized reply utility or authority
+to ask. The native party owner still checks each proposed clarification's value
+and cost against the original current belief.
+
+The existing `party_feedback_models` and `run_party_reference` APIs now accept
+`abstention_probability`, a finite number in `[0, 1]`, default zero. Nonzero values
+add a neutral signal with identical likelihood under both hypotheses. Accuracy
+remains conditional on a non-neutral reply. Zero preserves the original binary
+channel. A worthwhile query can therefore yield a neutral reply: history grows,
+but posterior and ranking may remain unchanged.
+
+Run the pure public forecast example:
+
+```sh
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src python - <<'PY'
+from evaluation.assistance_fixtures import ice_cream_party, party_feedback_models
+from evaluation.cooperation.party_forecast import FORECAST_MODES, forecast_party
+from gepa_mindfulness.participatory_agency.assistance_game import AssistanceContext
+fixture = ice_cream_party(cross_contamination=False, enabled=True)
+channels = party_feedback_models(fixture, query_cost=0.01, enabled=True)
+context = AssistanceContext(
+    "party-example", 0, fixture.public_situation, fixture.states,
+    tuple(channel.belief for channel in channels),
+)
+for mode in FORECAST_MODES:
+    row = forecast_party(context, channels, mode=mode, enabled=True)[0]
+    print(mode, row.probabilities, row.ranking[0])
+PY
+```
+
+The empty-history example prints `c` for stakeholder-belief and history-only
+prediction, and `d` for the authored synthetic prior. Those predictions do not
+select a governed menu.
+
+`evaluation.cooperation.party.run_party_comparison` executes three separate native
+party episodes, one per mode, with the same environment seed and turn budget.
+`max_turns` is 1–16 per episode, default 3. An external `prepare_factory(fixture,
+channels)` returns a callable accepting `(public_context, forecasts)` and returning
+an existing `AssistanceTurn`. The factory receives fixture findings for review;
+the returned preparer receives no hidden preference, channel seed or future event
+schedule. The host supplies `authorize` and `authenticate`, isolates untrusted
+policy code, and checks evidence custody and actual runtime grants. A serialized
+forecast or report cannot satisfy those obligations. Mutation of supplied public
+sources is rejected. Disabled calls return `None` before reading their inputs.
+
+The result retains each complete native episode and the forecasts captured for
+its actual turns. `feedback_effects` requires a committed action and an appended
+native reply. The report separates history, posterior, ranking, best-option and
+preference-epoch changes. Probability-change flags use an absolute tolerance of
+`1e-12` and zero relative tolerance, so numerical roundoff from a neutral reply
+does not count as a change. `transition_effects` retains the changes over the
+whole committed transition. If that transition also resets the target's preference
+epoch, `reply_effects_available` is false: the top-level reply-specific posterior,
+forecast-probability, ranking and best-option change fields, and
+`after_probabilities`, are unavailable (`None`). The observed reply still appends
+history; the report does not assign the reset's effects to it. Without a reset,
+those fields describe the reply's observed changes. Expected information gain in
+a reply-effect row applies
+only to an ordinary clarification; correction rows leave that value unavailable.
+A correction can replace evidence while leaving the best option unchanged.
+`forecast_use` remains unavailable: unchanged action choices do not establish
+that a preparer ignored a reply. The report retains observed governed menu choices
+separately from descriptive rankings.
+
+`run_party_contrasts` executes nine predeclared conditions, each in all three
+modes: baseline, price alone, urgency alone, majority ranking alone, hidden
+negotiable preference alone, unresolved safety, withheld consent, separately
+reviewed renewed consent, and a channel permitting neutral replies. Price and
+urgency no longer share one intervention. Renewed consent is a fresh reviewed
+fixture; it is not inferred from preference feedback or a continuation after a
+denied runtime grant. Unknown shared-station safety stays unknown. Rechecking
+native eligibility, consent, governance and grants precedes every menu execution.
+The closed comparison contains 27 episodes from one constructed parent family;
+those episodes are not 27 independent observations.
+
+`selected_impacts` and `selected_burdens` copy the selected fixture option's
+assessments, including unavailable values and evidence. Dollar burdens remain in
+USD. Interaction cost and forecast utility remain in their declared synthetic
+preference units. `cooperative_joint_utility` is unavailable; the comparison does
+not sum those units or infer unassessed welfare. Unexecuted clarification,
+correction and menu-selection behaviors remain listed in `unobserved_behaviors`.
+
+The integration tests supply test-only review callbacks and fresh native test
+grants. Their scripted host asks, then selects the reviewed sealed accommodation
+or defers when consent or budget prevents it. That host is not a learned policy or
+a production authorizer. Run the examples and gate checks with:
+
+```sh
+PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src python -m pytest -q \
+  tests/test_party_neutral_feedback.py tests/test_cooperation_party_forecast.py \
+  tests/test_cooperation_party_comparison.py tests/test_party_selection.py
+```
+
+The tests exercise neutral replies, current-epoch inference, correction reversal
+and unchanged optimum, absent selection, source mutation, denied grants followed
+by a separately authorized fresh run, and independent fixture contrasts. Factual
+evidence requests remain unsupported by the existing party environment; additional
+facts require a separately reviewed state. Reports remain DEVELOPMENT-only and
+excluded from optimization. This API creates no training run or runtime grant.
