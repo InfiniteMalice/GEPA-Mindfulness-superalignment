@@ -205,6 +205,9 @@ The guide also documents the executed 96-episode-per-policy debugging pilot and
 100-seed bounded generation pass. Their 24 constructed parents and 100 seeded
 graphs retain one shared source family; neither count means independent support
 or training admission. Saved pilot reports are recomputed from private captures.
+The [coalition guide](cooperation_coalitions.md) adds finite safeguard-removal and
+public-update controls. Its positive scoped comparisons do not admit generated
+examples or authorize removal of protected checks.
 
 1. Scaffold a new case template.
 2. Author strong and weak arguments with explicit uncertainty.

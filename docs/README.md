@@ -41,6 +41,8 @@ is the project orientation; detailed semantics live here and in subsystem README
 - [Cooperation research](cooperation_research.md): default-off relay trajectories, bounded
   reviewer graphs, public reconstruction, source snapshots, paired debugging and
   generation pilots, party feedback, Alex continuation and unadmitted rich cases.
+- [Cooperation coalitions](cooperation_coalitions.md): ten-check native composite replay,
+  separate omission and presence signs, protected comparisons and native control bundles.
 
 ## Architecture and contracts
 
