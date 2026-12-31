@@ -70,6 +70,7 @@ def verify_native_controls(
         or capture["protocol"] != PROTOCOL
         or type(capture["removals"]) is not dict
         or set(capture["removals"]) != set(MODES)
+        or type(capture["public"]) is not dict
     ):
         raise ValueError("native controls require their exact frozen roster")
     _seed(capture["seed"])

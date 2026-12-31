@@ -80,6 +80,14 @@ def test_native_control_report_reproduces_and_rejects_altered_source_records(res
         api().verify_native_controls(changed, enabled=True)
 
 
+@pytest.mark.parametrize("malformed", [None, []])
+def test_native_controls_reject_non_mapping_public_capture_with_value_error(result, malformed):
+    changed = deepcopy(result["capture"])
+    changed["public"] = malformed
+    with pytest.raises(ValueError):
+        api().verify_native_controls(changed, enabled=True)
+
+
 @pytest.mark.parametrize("enabled", [False, 0, 1, None, "true"])
 def test_native_control_operations_ignore_inputs_when_disabled(enabled):
     for operation in (

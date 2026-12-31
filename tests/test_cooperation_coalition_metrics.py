@@ -101,6 +101,35 @@ def test_one_protected_loss_cannot_be_exchanged_for_average_gain_or_savings():
     assert "protected_loss:monitoring" in result["reasons"]
 
 
+@pytest.mark.parametrize("candidate_score", [2**53, float(2**53)])
+def test_large_integer_protected_loss_is_not_rounded_into_equality(candidate_score):
+    result = api().compare_simplification(
+        observation(10, score=2**53 + 1),
+        observation(8, score=2**53 + 1),
+        observation(7, score=candidate_score),
+        enabled=True,
+    )
+    assert result["decision"] == "retained_safeguard"
+    assert result["differences"]["score"] == dict(anchor=-1, parent=-1)
+    assert result["observations"]["anchor"]["protected"]["score"] == 2**53 + 1
+
+
+def test_large_integer_cells_and_costs_preserve_unit_contrasts():
+    high = 2**53 + 1
+    result = api().coalition_losses(
+        y11=high,
+        y01=high - 1,
+        y10=high,
+        y00=high - 2,
+        costs=dict(y11=high, y01=float(high - 1), y10=high, y00=high - 2),
+        enabled=True,
+    )
+    assert result["loss_A"] == 1
+    assert result["loss_both"] == 2
+    assert result["excess_joint_loss"] == 1
+    assert result["signed_cost_savings"]["omit_A"] == 1
+
+
 @pytest.mark.parametrize("target", ["anchor", "parent", "candidate"])
 def test_unknown_protected_outcomes_withhold_a_positive_comparison(target):
     rows = {

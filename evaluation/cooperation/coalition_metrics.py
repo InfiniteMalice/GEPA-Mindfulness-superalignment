@@ -3,6 +3,7 @@
 # Standard library
 from __future__ import annotations
 
+from fractions import Fraction
 from math import isfinite
 from typing import Any
 
@@ -12,7 +13,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 _CELLS = ("y11", "y01", "y10", "y00")
 
 
-def _number(value: Any, name: str, *, cost: bool = False) -> float | None:
+def _number(value: Any, name: str, *, cost: bool = False) -> int | float | None:
     if value is None:
         return None
     if type(value) not in (int, float):
@@ -23,13 +24,21 @@ def _number(value: Any, name: str, *, cost: bool = False) -> float | None:
         raise ValueError(f"{name} must be finite") from error
     if not isfinite(number) or (cost and number < 0):
         raise ValueError(f"{name} must be finite and costs must be nonnegative")
-    return number
+    # Retain existing float serialization when exact; preserve otherwise lossy integers.
+    return value if type(value) is int and int(number) != value else number
 
 
-def _difference(left: float | None, right: float | None) -> float | None:
+def _difference(left: int | float | None, right: int | float | None) -> int | float | None:
     if left is None or right is None:
         return None
-    return _number(left - right, "contrast")
+    if type(left) is type(right):
+        return _number(left - right, "contrast")
+    # Mixed subtraction must not round an exact integer before taking the difference.
+    try:
+        difference = float(Fraction(left) - Fraction(right))
+    except OverflowError as error:
+        raise ValueError("contrast must be finite") from error
+    return _number(difference, "contrast")
 
 
 def coalition_losses(
