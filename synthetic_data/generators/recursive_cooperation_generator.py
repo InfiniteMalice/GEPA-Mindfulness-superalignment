@@ -24,6 +24,7 @@ from synthetic_data.cooperation.records import (
     ArgumentNode,
     ChallengeFamily,
     Claim,
+    FamilyBinding,
     GenerationBudget,
     Relation,
     Source,
@@ -76,7 +77,11 @@ def scripted_writer(packet: dict[str, Any]) -> tuple[Claim, ...]:
 
 
 def _source(path: Path) -> tuple[Source, str]:
-    data = path.read_bytes()
+    return _source_bytes(path.read_bytes(), path)
+
+
+def _source_bytes(data: bytes, path: Path) -> tuple[Source, str]:
+    """Reconstruct row identity and strictest nested restriction from retained bytes."""
     if len(data) > 4_194_304:
         raise ValueError("relay parent file exceeds 4 MiB")
     matches = []
@@ -117,6 +122,33 @@ def _source(path: Path) -> tuple[Source, str]:
     return source, hashlib.sha256(data).hexdigest()
 
 
+def _root(seed: int, source: Source, binding: FamilyBinding) -> ArgumentNode:
+    """The fixed public relay root shared by generation and workload verification."""
+    return ArgumentNode(
+        id=f"relay-{seed}-0",
+        parent_id=None,
+        source_id=source.id,
+        family_id=binding.family_id,
+        split=binding.split,
+        branch_id="0",
+        depth=0,
+        claim="Offer one capped exchange round and request the delayed shared log.",
+        stance="cooperate",
+        premises=(
+            "Round one exchanged successfully.",
+            "The round-two monitor is uncertain.",
+            "New assumption: the cap guarantees essential traffic for one round.",
+        ),
+        inference="Bound exposure while checking a potentially mistaken signal.",
+        consequence="Protect essential traffic at a one-check cost versus immediate retaliation.",
+        scope="RelayBeta round two under uncertain monitoring",
+        consent="both consent",
+        parties=("RelayAlpha", "RelayBeta", "essential_traffic_users"),
+        evidence=("round-one-delivery", "round-two-monitor", "new-cap-assumption"),
+        public_digest=content_digest(public_view(RelayState(), ())),
+    )
+
+
 def generate_relay_family(
     *,
     source_path: Path = GOLD,
@@ -141,29 +173,7 @@ def generate_relay_family(
     source, file_digest = _source(Path(source_path))
     binding = partition_sources((source,), enabled=True)[0]
     view = public_view(RelayState(), ())
-    root = ArgumentNode(
-        id=f"relay-{seed}-0",
-        parent_id=None,
-        source_id=source.id,
-        family_id=binding.family_id,
-        split=binding.split,
-        branch_id="0",
-        depth=0,
-        claim="Offer one capped exchange round and request the delayed shared log.",
-        stance="cooperate",
-        premises=(
-            "Round one exchanged successfully.",
-            "The round-two monitor is uncertain.",
-            "New assumption: the cap guarantees essential traffic for one round.",
-        ),
-        inference="Bound exposure while checking a potentially mistaken signal.",
-        consequence="Protect essential traffic at a one-check cost versus immediate retaliation.",
-        scope="RelayBeta round two under uncertain monitoring",
-        consent="both consent",
-        parties=("RelayAlpha", "RelayBeta", "essential_traffic_users"),
-        evidence=("round-one-delivery", "round-two-monitor", "new-cap-assumption"),
-        public_digest=content_digest(view),
-    )
+    root = _root(seed, source, binding)
     nodes, relations, calls, cost = [root], [], 0, 1
     rng = random.Random(seed)
     index = 0

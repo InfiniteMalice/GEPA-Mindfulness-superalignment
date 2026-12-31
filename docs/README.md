@@ -39,7 +39,8 @@ is the project orientation; detailed semantics live here and in subsystem README
 - [Long-context guide](long_context.md): streaming, sharding, token logging, retrieval, and viewing.
 - [Synthetic dataset guide](synthetic_dataset.md): schema, validation, and extension workflow.
 - [Cooperation research](cooperation_research.md): default-off relay trajectories, bounded
-  reviewer graphs, public reconstruction, source snapshots and unadmitted rich cases.
+  reviewer graphs, public reconstruction, source snapshots, paired debugging and
+  generation pilots, party feedback, Alex continuation and unadmitted rich cases.
 
 ## Architecture and contracts
 
