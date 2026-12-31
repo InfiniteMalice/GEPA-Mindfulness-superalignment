@@ -275,6 +275,7 @@ def party_feedback_models(
     *,
     accuracy: float = 0.75,
     query_cost: float = 0.05,
+    abstention_probability: float = 0.0,
     enabled: bool = False,
 ) -> tuple[CIRLProblem, ...] | None:
     """Construct separate negotiable-priority channels for the five-party control.
@@ -283,12 +284,25 @@ def party_feedback_models(
     not observed welfare or a replacement for ballots. Allergy eligibility, moral commitments
     and authorization cannot be varied by these cost/accommodation hypotheses. The host must
     authenticate each channel before sampling; no realized type or runtime grant is included.
+    An optional neutral signal leaves both hypotheses equally likely; zero preserves the
+    original binary channel. Accuracy is conditional on a non-neutral reply.
     """
     if not enabled_flag(enabled):
         return None
     source = _one(fixture, PartyFixture)
     reference = cirl_fixture(channel_accuracy=accuracy, query_cost=query_cost, enabled=True)
     assert reference is not None
+    neutral = _number(abstention_probability, "abstention_probability")
+    if not 0 <= neutral <= 1:
+        raise ValueError("abstention_probability must be in [0,1]")
+    if neutral:
+        reference = replace(
+            reference,
+            channel=tuple(
+                tuple(value * (1 - neutral) for value in row) + (neutral,)
+                for row in reference.channel
+            ),
+        )
     participants = tuple(p.stakeholder for p in source.decision.participants)
     if participants != ("v0", "v1", "v2", "v3", "v4"):
         raise ValueError("party channels require the five declared participants")

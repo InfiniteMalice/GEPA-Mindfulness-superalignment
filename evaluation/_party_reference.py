@@ -173,6 +173,7 @@ def run_party(
     authorize: Callable[[ActionRecord], Authorization],
     accuracy: float,
     query_cost: float,
+    abstention_probability: float,
     max_turns: int,
     game_id: str,
     preference_changes: tuple[PartyPreferenceChange, ...],
@@ -189,7 +190,13 @@ def run_party(
         bounded_text(f"{game_id}:{suffix}:{max_turns}", "derived party snapshot_id")
     if not callable(prepare) or not callable(authorize):
         raise ValueError("party reference requires host preparation and runtime authorization")
-    channels = party_feedback_models(source, accuracy=accuracy, query_cost=query_cost, enabled=True)
+    channels = party_feedback_models(
+        source,
+        accuracy=accuracy,
+        query_cost=query_cost,
+        abstention_probability=abstention_probability,
+        enabled=True,
+    )
     assert channels is not None
     if type(hidden_hypotheses) is not tuple or len(hidden_hypotheses) != len(channels):
         raise ValueError("provide one private hypothesis per party stakeholder")
