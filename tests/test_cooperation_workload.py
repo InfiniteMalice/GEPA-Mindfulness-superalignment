@@ -72,6 +72,37 @@ def test_summary_rejects_coherent_false_accounting_and_unperformed_resolution(wo
         api().summarize_generation_workload(capture, enabled=True)
 
 
+def test_summary_rejects_repeated_semantic_states_despite_distinct_node_ids(workload):
+    capture = deepcopy(workload["capture"])
+    family = capture["families"][0]["family"]
+    source, repeated = family["nodes"][1:3]
+    for field in ("claim", "stance", "premises", "inference", "consequence", "scope", "consent"):
+        repeated[field] = deepcopy(source[field])
+    for relation in family["relations"]:
+        if relation["target"] == repeated["id"]:
+            relation["exact_target"] = repeated["claim"]
+    assert source["id"] != repeated["id"]
+    with pytest.raises(ValueError, match="repeat|semantic"):
+        api().summarize_generation_workload(capture, enabled=True)
+
+
+@pytest.mark.parametrize("field", ["claim", "premises", "public_digest"])
+def test_summary_binds_the_root_argument_and_public_facts_to_the_fixed_scenario(workload, field):
+    capture = deepcopy(workload["capture"])
+    family = capture["families"][0]["family"]
+    root = family["nodes"][0]
+    root[field] = (
+        "0" * 64
+        if field == "public_digest"
+        else ["An invented root premise."] if field == "premises" else "An invented root claim."
+    )
+    for relation in family["relations"]:
+        if relation["target"] == root["id"]:
+            relation["exact_target"] = root["claim"]
+    with pytest.raises(ValueError, match="root|scenario"):
+        api().summarize_generation_workload(capture, enabled=True)
+
+
 @pytest.mark.parametrize("target", ["seed", "cohort", "source", "calls", "review"])
 def test_workload_summary_rejects_changed_lineage_and_fabricated_work_or_review(workload, target):
     capture = deepcopy(workload["capture"])

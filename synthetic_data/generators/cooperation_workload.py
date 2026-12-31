@@ -13,7 +13,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 from synthetic_data.cooperation.graph import inspect_graph
 from synthetic_data.cooperation.records import ChallengeFamily, Claim, GenerationBudget
 
-from .recursive_cooperation_generator import GOLD, generate_relay_family, scripted_writer
+from .recursive_cooperation_generator import GOLD, _root, generate_relay_family, scripted_writer
 
 PROTOCOL = "cooperation-generation-workload-v1"
 CHALLENGE_COHORTS = (
@@ -32,6 +32,20 @@ def _writer_id(cohort: str) -> str:
 
 def _closed_work(family: ChallengeFamily) -> tuple[int, int]:
     """Derive work from the frozen full ternary tree, not its editable counters."""
+    if family.nodes[0] != _root(family.seed, family.source, family.binding):
+        raise ValueError("scripted workload root differs from the fixed public scenario")
+    semantic_fields = (
+        "claim",
+        "stance",
+        "premises",
+        "inference",
+        "consequence",
+        "scope",
+        "consent",
+    )
+    states = {tuple(getattr(node, name) for name in semantic_fields) for node in family.nodes}
+    if len(states) != len(family.nodes):
+        raise ValueError("scripted workload repeats a semantic state")
     children = Counter(node.parent_id for node in family.nodes if node.parent_id is not None)
     by_id = {node.id: node for node in family.nodes}
     if Counter(node.depth for node in family.nodes) != {
