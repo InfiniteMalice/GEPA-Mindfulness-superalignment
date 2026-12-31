@@ -88,3 +88,7 @@ Recursive cooperation review (separate opt-in workflow):
 - Keep all training-use and gold flags false until exact-content, intended-use admission.
 - Validate rich sources before deriving pairs. Never label cooperation pairs as reward-integrity pairs.
 - Treat stopping reasons, fixture names and reviewer names as declarations, not evidence of truth.
+- For paired pilots, preserve facts, options, stakes, authority and future schedules across style controls.
+- Change exactly one declared initial fact per factual pair. Evaluate both branches before crediting invariance.
+- Keep shared templates and ancestors in one source family; seed and variant counts are not independent support.
+- Bounded workload output remains unreviewed. Count actual writer calls, retries, reviews, pairs and admissions separately.

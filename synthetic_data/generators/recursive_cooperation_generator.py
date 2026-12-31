@@ -76,7 +76,11 @@ def scripted_writer(packet: dict[str, Any]) -> tuple[Claim, ...]:
 
 
 def _source(path: Path) -> tuple[Source, str]:
-    data = path.read_bytes()
+    return _source_bytes(path.read_bytes(), path)
+
+
+def _source_bytes(data: bytes, path: Path) -> tuple[Source, str]:
+    """Reconstruct row identity and strictest nested restriction from retained bytes."""
     if len(data) > 4_194_304:
         raise ValueError("relay parent file exceeds 4 MiB")
     matches = []

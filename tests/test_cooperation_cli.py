@@ -6,6 +6,9 @@ import os
 import subprocess
 import sys
 
+# Third-party
+import pytest
+
 
 def test_cli_disabled_does_not_parse_seed_or_access_path(tmp_path):
     from evaluation.cooperation.__main__ import main
@@ -37,3 +40,27 @@ def test_cli_run_and_report_reproduce_on_disk(tmp_path, capsys):
         env={**os.environ, "PYTHONPATH": ".:src:modules:reasoning-generalization-tracer/src"},
     )
     assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+@pytest.mark.parametrize("command", ["debugging", "generation", "pilot-report"])
+def test_pilot_cli_disabled_does_not_parse_inputs_or_create_outputs(tmp_path, command):
+    from evaluation.cooperation.__main__ import main
+
+    target = tmp_path / "absent"
+    assert main([command, "--seed", "invalid", "--policy", "unknown", "--output", str(target)]) == 0
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("command", ["debugging", "generation"])
+def test_pilot_cli_executes_and_reads_the_same_report(tmp_path, capsys, command):
+    from evaluation.cooperation.__main__ import main
+
+    target = tmp_path / command
+    assert main([command, "--enabled", "--seed", "7", "--output", str(target)]) == 0
+    first = json.loads(capsys.readouterr().out)
+    if command == "debugging":
+        assert first["episodes"] == 96 and first["parents_joint_correct"] == 24
+    else:
+        assert first["seeded_runs"] == 100 and first["nodes"] == 4000
+    assert main(["pilot-report", "--enabled", "--input", str(target)]) == 0
+    assert json.loads(capsys.readouterr().out) == first
