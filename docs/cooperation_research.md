@@ -307,6 +307,10 @@ All 24 constructed parents descend from `syn-gold-001`. The report therefore
 counts **one independent source family**, retains the development partition and
 leaves population intervals unavailable. The primary cooperation denominator is
 40 predeclared eligible initial decisions, including invalid or missing actions.
+Policy fact/style changes compare the captured requested `choice`, so two distinct
+blocked requests remain distinct and guard behavior cannot create a policy change.
+Stable style errors require two unsupported initial decisions with the same request.
+Correctness and continuation outcomes still use independently verified execution.
 The other initial decisions test appropriate protection or refusal. Follow-through
 requires both supported actions. These counts test an authored finite harness;
 they do not estimate population performance or learning.

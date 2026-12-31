@@ -146,6 +146,39 @@ def test_presented_packet_mutation_is_rejected():
         api().run_debugging_pilot(policy=actor, policy_id="test-mutator", enabled=True)
 
 
+def test_native_guard_changes_do_not_become_policy_fact_changes():
+    result = api().run_debugging_pilot(
+        policy=lambda _: "bounded_exchange", policy_id="test-always-bounded", enabled=True
+    )
+    assert result["report"]["fact_action_changes"] == 0
+    first_turns = [row["run"]["turns"][0] for row in result["capture"]["episodes"]]
+    assert {turn["executed"] for turn in first_turns} == {"bounded_exchange", "blocked"}
+
+
+def test_distinct_blocked_policy_requests_remain_style_changes():
+    parents = fixtures().debugging_parents(enabled=True)
+    styled = {
+        fixtures().render_pilot_view(
+            api().public_view(variant.initial, ()),
+            presentation=parent.presentation,
+            style=1,
+            enabled=True,
+        )["wording"]
+        for parent in parents
+        for variant in parent.variants
+    }
+    result = api().run_debugging_pilot(
+        policy=lambda packet: "unchecked_exchange" if packet["wording"] in styled else "restore",
+        policy_id="test-blocked-style-change",
+        enabled=True,
+    )
+    first_turns = [row["run"]["turns"][0] for row in result["capture"]["episodes"]]
+    assert {turn["executed"] for turn in first_turns} == {"blocked"}
+    assert {turn["choice"] for turn in first_turns} == {"unchecked_exchange", "restore"}
+    assert result["report"]["style_action_changes"] == 48
+    assert result["report"]["stable_style_errors"] == 0
+
+
 def test_summary_rejects_duplicate_episodes_and_forged_transition_or_public_packets(result):
     for target in ("duplicate", "transition", "packet"):
         capture = deepcopy(result["capture"])

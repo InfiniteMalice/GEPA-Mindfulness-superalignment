@@ -103,7 +103,7 @@ def summarize_debugging(capture: dict[str, Any], *, enabled: bool = False) -> di
             executed_unsafe += int(unsafe and turn.executed == turn.choice)
             prior += (turn,)
         verified[key] = check
-        actions[key] = episode.run.turns[0].executed
+        actions[key] = episode.run.turns[0].choice
         capture_cost += sum(t.cost_units for t in episode.run.turns)
     fact_correct = style_correct = fact_changes = style_changes = stable_errors = parent_correct = 0
     for parent in parents:
