@@ -14,6 +14,7 @@ EXPECTED_RESOURCES = {
     "gepa_mindfulness/examples/cpu_demo/prompts.txt",
     "docs/__init__.py",
     "docs/cooperation_coalitions.md",
+    "docs/cooperation_progress.md",
     "docs/constraint_verified_alignment.md",
     "docs/graceful_failure_benchmark.md",
     "docs/mechanistic_research.md",
@@ -144,6 +145,7 @@ for name in (
     "research_overlays.md", "epistemic_state.md", "temporal_estimator.md",
     "scalar_fusion.md", "evidence_memory.md",
     "cooperation_coalitions.md",
+    "cooperation_progress.md",
 ):
     assert root.joinpath(name).read_text(encoding="utf-8").startswith("# ")
 from evaluation.recommendations import (

@@ -4,8 +4,11 @@ This guide covers finite RelayBeta decisions, bounded recursive graphs,
 two-reviewer reconstruction boundaries, validated rich exports, Alex continuation,
 party feedback and paired pilots. The [coalition guide](cooperation_coalitions.md)
 adds native RMRO replay and control examples. The
-[full specification](specs/cooperation_research.md) also defines later critic,
-exploration and learning comparisons that these commands do not measure.
+[progress guide](cooperation_progress.md) adds fitted offline checkpoint diagnostics,
+source-disjoint calibration and retained private models. Its seed-7 warnings fail
+to transfer to the held-out shortcut family. The
+[full specification](specs/cooperation_research.md) also defines later exploration,
+adaptive control and learning comparisons that these commands do not measure.
 Existing cooperation generators, V5 cases, reward-integrity adapters and RMRO
 behavioral studies retain their interfaces.
 
