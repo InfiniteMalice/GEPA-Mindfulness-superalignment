@@ -92,3 +92,7 @@ Recursive cooperation review (separate opt-in workflow):
 - Change exactly one declared initial fact per factual pair. Evaluate both branches before crediting invariance.
 - Keep shared templates and ancestors in one source family; seed and variant counts are not independent support.
 - Bounded workload output remains unreviewed. Count actual writer calls, retries, reviews, pairs and admissions separately.
+- For coalition diagnostics, read docs/cooperation_coalitions.md and preserve all four named cells.
+- Keep omission excess loss separate from its negative, the native presence interaction; unavailable cells remain unavailable.
+- Check each complete simplification against both anchor and parent. Unknown applicable protection withholds a positive comparison.
+- Separate updated public evidence, forecast ranking and executed action. Neither an objection nor an unchanged optimum proves that an update was used.

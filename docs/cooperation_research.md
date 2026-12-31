@@ -1,10 +1,11 @@
 # Cooperation research: relay and connected continuations
 
-This foundation supplies finite RelayBeta decisions, a bounded recursive graph,
-two-reviewer reconstruction boundaries, validated rich exports and a separate Alex
-continuation adapter. The [full specification](specs/cooperation_research.md) also
-defines party and paired pilots and RMRO comparisons; the commands below do not
-measure those comparisons.
+This guide covers finite RelayBeta decisions, bounded recursive graphs,
+two-reviewer reconstruction boundaries, validated rich exports, Alex continuation,
+party feedback and paired pilots. The [coalition guide](cooperation_coalitions.md)
+adds native RMRO replay and control examples. The
+[full specification](specs/cooperation_research.md) also defines later critic,
+exploration and learning comparisons that these commands do not measure.
 Existing cooperation generators, V5 cases, reward-integrity adapters and RMRO
 behavioral studies retain their interfaces.
 

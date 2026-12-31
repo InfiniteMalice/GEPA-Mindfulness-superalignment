@@ -1,5 +1,9 @@
 # RMRO artifacts, CPU trials and continuation
 
+The separate [cooperation coalition guide](cooperation_coalitions.md) documents the
+default-off ten-check composed replay, native removal controls and public party/relay
+examples. Those finite diagnostics preserve the reward and trajectory A–E owners.
+
 RMRO is opt-in research infrastructure. Its finite paths exercise authored fixed policies and
 counterfactual simulations. The separate CPU path trains through the canonical portable engine
 under a current operator-owned host. Neither path establishes scientific improvement.
