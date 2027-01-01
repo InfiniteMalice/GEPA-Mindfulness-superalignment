@@ -60,7 +60,7 @@ def execute(path: Path, *, capture: bool, seed: int = 7, enabled: bool = False) 
             new_captures=int(capture and (error_message is None or phase != "capture")),
             new_report_verifications=completed - int(capture and completed > 0),
             audited_study_passes=completed,
-            attempted_study_passes=len(phases),
+            attempted_study_passes=work["study_starts"],
             study_pass_cap=3 if capture else 1,
             failed_transfer_bytes_are_lower_bounds=True,
             phases=phases,

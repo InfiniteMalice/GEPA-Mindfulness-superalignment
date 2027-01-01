@@ -175,7 +175,11 @@ and completed rows; they do not measure CPU instructions, elapsed time or model 
 
 Execution uses three study passes: initial capture, writer reconstruction and reader
 reconstruction. Report-only uses one. `study_pass_cap` records this bound; per-phase
-and whole-invocation counters expose the actual work. Money, peak memory and elapsed
+and whole-invocation counters expose the actual work. `study_starts` increments when
+native reconstruction begins; `attempted_study_passes` uses this count. Output
+preflight, bundle-digest and shape rejection before reconstruction retain their
+failed phase and completed I/O counters without counting a study start.
+Money, peak memory and elapsed
 seconds are unmeasured (`None`). Failed native owners without partial receipts retain
 completed prior work and explicit unavailable-partial-call counts. Such failed work
 cannot establish an efficiency gain.

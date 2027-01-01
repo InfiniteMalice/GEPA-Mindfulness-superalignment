@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 
 _FIELDS = (
+    "study_starts",
     "alex_study_attempts",
     "alex_study_completions",
     "alex_cost_units",

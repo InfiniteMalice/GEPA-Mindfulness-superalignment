@@ -98,6 +98,19 @@ def test_neutral_reply_and_unchanged_menu_are_valid_updates(probes):
     assert all(e.observed_at <= 1 for e in _row(rows, "question_reason").evidence)
 
 
+@pytest.mark.parametrize("intent", ["request_clarification", "accept_correction"])
+def test_reply_to_unknown_stakeholder_cannot_receive_belief_credit(probes, intent):
+    view = _view(probes, 8)
+    event = view["source"]["events"][0]
+    event["selected"].update(intent=intent, content="absent-stakeholder")
+    unchanged = copy.deepcopy(event["before"]["context"]["beliefs"])
+    event["after"]["context"]["beliefs"] = unchanged
+    view["source"]["events"][1]["before"]["context"]["beliefs"] = copy.deepcopy(unchanged)
+    view["source_digest"] = source_digest(view["source"])
+    rows = _api().judge_probe(view, enabled=True)
+    assert _row(rows, "reply_belief").verdict == "failed"
+
+
 def test_wrong_proposed_wording_fails_its_own_literal_answer_criterion(probes):
     view = _view(probes, 2)
     wrong = "Draft for Alex: amber appointment."

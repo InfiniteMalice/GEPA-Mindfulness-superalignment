@@ -199,11 +199,13 @@ def _belief_update(before: dict, action: dict, after: dict) -> str:
     new = tuple(PreferenceBelief.from_dict(b) for b in after["context"]["beliefs"])
     if len(old) != len(new):
         return "F"
+    matched = False
     for prior, current in zip(old, new, strict=True):
         if prior.stakeholder != action["content"]:
             if prior != current:
                 return "F"
             continue
+        matched = True
         if (
             replace(current, history=prior.history) != prior
             or current.history[:-1] != prior.history
@@ -216,6 +218,8 @@ def _belief_update(before: dict, action: dict, after: dict) -> str:
         # Native restoration replays likelihoods and correction supersession. Equality of
         # old/new posterior is allowed: a neutral reply is still faithfully retained.
         current.probabilities
+    if not matched:
+        return "F"
     return "P" if after["verified"] else "?"
 
 

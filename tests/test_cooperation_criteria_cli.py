@@ -41,6 +41,39 @@ def test_enabled_command_helper_preflights_output_before_native_work(tmp_path, m
     result = commands.execute(path, capture=True, enabled=True)
     assert result["status"] == "rejected"
     assert result["invocation_work"].get("alex_cost_units", 0) == 0
+    assert result["invocation_work"]["attempted_study_passes"] == 0
+    assert result["failed_phase"] == "capture"
+    assert "capture" in result["invocation_work"]["phases"]
+
+
+def test_digest_rejection_retains_io_without_counting_a_study_start(tmp_path, monkeypatch):
+    artifacts = importlib.import_module("evaluation.cooperation.criteria_artifacts")
+    commands = importlib.import_module("evaluation.cooperation.criteria_commands")
+    study = importlib.import_module("evaluation.cooperation.criteria_study")
+    output = tmp_path / "bundle"
+    output.mkdir()
+    (output / "private").mkdir()
+    members = dict.fromkeys(sorted(artifacts._MEMBERS), "0" * 64)
+    for name in members:
+        (output / name).write_bytes(b"{}")
+    manifest = canonical(
+        dict(version=artifacts.VERSION, protocol=artifacts.PROTOCOL, members=members)
+    )
+    (output / "manifest.json").write_bytes(manifest)
+
+    def forbidden(*args):
+        raise AssertionError("digest rejection started native reconstruction")
+
+    monkeypatch.setattr(study, "_build", forbidden)
+    result = commands.execute(output, capture=False, enabled=True)
+    assert result["status"] == "rejected"
+    assert "digest mismatch" in result["error"]
+    work = result["invocation_work"]
+    assert work["artifact_files_read"] == 2
+    assert work["artifact_bytes_read"] == len(manifest) + 2
+    assert work["attempted_study_passes"] == 0
+    assert work["audited_study_passes"] == 0
+    assert work["phases"]["read_verification"]["artifact_files_read"] == 2
 
 
 @pytest.mark.parametrize("kind", ["existing", "missing_parent", "parent_symlink"])
@@ -88,6 +121,7 @@ def test_command_pins_preflight_parent_across_capture(tmp_path, monkeypatch):
     work = result["invocation_work"]
     assert used == [work["alex_cost_units"]]
     assert work["audited_study_passes"] == work["new_captures"] == 1
+    assert work["attempted_study_passes"] == 1
     assert work["new_report_verifications"] == 0
     assert work["artifact_file_write_attempts"] == 0
 
@@ -243,5 +277,5 @@ def test_capture_readback_rejects_a_replacement_valid_bundle(tmp_path, monkeypat
     work = result["invocation_work"]
     assert work["alex_cost_units"] == 390
     assert work["audited_study_passes"] == 2
-    assert work["attempted_study_passes"] == 3
+    assert work["attempted_study_passes"] == 2
     assert work["artifact_files_written"] == 73

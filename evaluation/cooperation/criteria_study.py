@@ -94,6 +94,7 @@ def _shape(capture: dict) -> None:
 
 
 def _build(work: dict) -> dict:
+    work["study_starts"] += 1
     sources = _capture_sources()
     _add_work(work, sources["work"])
     probes = list(_probes(sources["sources"], work=work))

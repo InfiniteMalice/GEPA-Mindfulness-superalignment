@@ -56,6 +56,7 @@ def test_frozen_denominators_credit_and_style_comparisons(result):
         report["optimizer_score"] == report["training_admissions"] == report["weight_updates"] == 0
     )
     assert report["runtime_authority"] is False
+    assert report["work"]["study_starts"] == 1
     assert report["work"]["alex_study_completions"] == 3
     assert report["work"]["party_verified_transitions"] == 9
     assert report["work"]["criterion_rows_completed"] == 430
@@ -107,6 +108,7 @@ def test_malformed_judgment_shape_rejects_before_native_replay(result, monkeypat
     with pytest.raises(ValueError) as rejected:
         api.verify_criteria_study(capture, enabled=True)
     assert rejected.value.work["alex_study_attempts"] == 0
+    assert rejected.value.work["study_starts"] == 0
 
 
 def test_fresh_native_reconstruction_returns_the_same_report(result):
@@ -157,6 +159,7 @@ def test_later_judge_failure_retains_native_work_and_completed_judgments(monkeyp
     with pytest.raises(ValueError) as rejected:
         api.run_criteria_study(enabled=True)
     work = rejected.value.work
+    assert work["study_starts"] == 1
     assert work["alex_study_completions"] == 3
     assert work["party_verified_transitions"] == 9
     assert work["judge_attempts"] == 3
