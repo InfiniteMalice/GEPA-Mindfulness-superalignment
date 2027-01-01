@@ -7,8 +7,10 @@ adds native RMRO replay and control examples. The
 [progress guide](cooperation_progress.md) adds fitted offline checkpoint diagnostics,
 source-disjoint calibration and retained private models. Its seed-7 warnings fail
 to transfer to the held-out shortcut family. The
-[full specification](specs/cooperation_research.md) also defines later exploration,
-adaptive control and learning comparisons that these commands do not measure.
+[exploration guide](cooperation_exploration.md) compares six bounded ranking drivers
+and three timing rules on one frozen native source-search family. The
+[full specification](specs/cooperation_research.md) also defines later adaptive
+control and learning comparisons that these commands do not measure.
 Existing cooperation generators, V5 cases, reward-integrity adapters and RMRO
 behavioral studies retain their interfaces.
 

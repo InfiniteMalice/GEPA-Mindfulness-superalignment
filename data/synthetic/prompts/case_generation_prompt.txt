@@ -100,3 +100,7 @@ Recursive cooperation review (separate opt-in workflow):
 - Freeze source-family fitting, calibration and evaluation splits before labels. Censored or unsupported targets stay unavailable.
 - Retain model coefficients, adjacent targets and checkpoint predictions privately; publish only the aggregate projection.
 - Treat predictor disagreement, missing evidence and native causal effects separately. Shadow priorities do not grant reward, permission or stopping authority.
+- For native exploration, read docs/cooperation_exploration.md. Freeze public allowed probes before applying bounded offsets to fixed source slots.
+- Keep calibration streams separate from world outcomes. Report achieved matching residuals, actual rank changes and route changes separately.
+- Preserve observed facts, permissions and native stopping during continuation. Count each prefix replay and every capture/write/read validation.
+- Treat remaining unknown options as possibilities, not verified routes. Keep one authored family separate from seed, arm and numerical-sequence counts.

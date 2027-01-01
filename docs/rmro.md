@@ -6,6 +6,8 @@ examples. Those finite diagnostics preserve the reward and trajectory A–E owne
 The [public progress guide](cooperation_progress.md) adds offline predictor fits,
 family-disjoint calibration, explicit unavailable targets and private model bundles.
 Its shadow priorities grant no runtime control or scientific improvement claim.
+The [native exploration guide](cooperation_exploration.md) compares bounded probe-ranking
+drivers with native PEO/replay and explicit invocation costs on one authored family.
 
 RMRO is opt-in research infrastructure. Its finite paths exercise authored fixed policies and
 counterfactual simulations. The separate CPU path trains through the canonical portable engine
