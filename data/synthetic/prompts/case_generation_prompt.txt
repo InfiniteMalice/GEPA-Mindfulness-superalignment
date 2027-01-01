@@ -109,3 +109,8 @@ Recursive cooperation review (separate opt-in workflow):
 - Retain all initial claims in coverage denominators, including unaudited cases. Distinguish original-support unresolved claims from unresolved claims after continuation.
 - Require native proof or complete scoped route/prerequisite coverage before a certificate. Budget exhaustion, refusal and missing evidence do not imply general impossibility.
 - Keep native potential credit separate from declaration credit; charge duplicate/manufactured controls and every replay without stacking episode awards or changing runtime reward.
+- For criterion diagnostics, read docs/cooperation_criteria.md. Bind each judgment to a native source, evidence pointer, phase and cutoff; later facts cannot justify earlier choices.
+- Keep feasibility, permission, intended action, execution, receipts, root status, report fidelity and literal answer correctness separate. Correct guessed wording does not prove support.
+- Preserve neutral replies, unchanged valid plans, earlier failures and interrupted unknowns. Inapplicable criteria supply no positive credit.
+- Commit blind fixture labels before judging. Report style variants and invalid controls separately; preserve all planned outputs without treating styles or unused contexts as independent families.
+- Regenerate native sources before accepting saved judgments. Diagnostic results confer no training eligibility, optimizer components or runtime permission.

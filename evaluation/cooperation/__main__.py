@@ -21,6 +21,7 @@ from .coalition_artifacts import read_coalition_bundle, write_coalition_bundle
 from .coalition_control_artifacts import read_native_control_bundle, write_native_control_bundle
 from .coalition_controls import run_native_controls
 from .coalition_replay import run_coalition_pilot
+from .criteria_commands import _command as criteria_command
 from .exploration_commands import _command as exploration_command
 from .pilot_artifacts import read_pilot_bundle, write_pilot_bundle
 from .pilots import run_debugging_pilot
@@ -131,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             "exploration-report",
             "case18",
             "case18-report",
+            "criteria",
+            "criteria-report",
         ),
     )
     parser.add_argument("--enabled", action="store_true")
@@ -141,6 +144,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.enabled:
         return 0
+    if args.command in ("criteria", "criteria-report"):
+        try:
+            fixed_seed = int(args.seed)
+        except ValueError:
+            parser.error("criterion diagnostics require fixed seed 7")
+        if fixed_seed != 7:
+            parser.error("criterion diagnostics require fixed seed 7")
     if args.policy != "bounded" and args.command != "debugging":
         parser.error("--policy applies only to debugging")
     if args.command in (
@@ -152,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         "progress",
         "exploration",
         "case18",
+        "criteria",
     ):
         if args.output is None:
             parser.error("execution requires --output pointing to a fresh directory")
@@ -159,7 +170,14 @@ def main(argv: list[str] | None = None) -> int:
             seed = int(args.seed)
         except ValueError:
             parser.error("seed must be an integer")
-        if args.command in ("coalition", "coalition-controls", "progress", "exploration", "case18"):
+        if args.command in (
+            "coalition",
+            "coalition-controls",
+            "progress",
+            "exploration",
+            "case18",
+            "criteria",
+        ):
             if os.path.lexists(args.output):
                 parser.error("native execution requires a fresh output directory")
             try:
@@ -170,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error(f"native output requires an existing real parent: {error}")
             if args.command == "exploration":
                 return exploration_command(output, capture=True, seed=seed)
+            if args.command == "criteria":
+                return criteria_command(output, capture=True, seed=seed)
             if args.command == "case18":
                 return case18_command(output, capture=True, seed=seed)
             runner, writer, reader = {
@@ -218,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("report requires --input pointing to an existing bundle")
         if args.command == "exploration-report":
             return exploration_command(Path(args.input), capture=False)
+        if args.command == "criteria-report":
+            return criteria_command(Path(args.input), capture=False)
         if args.command == "case18-report":
             return case18_command(Path(args.input), capture=False)
         reader = {
