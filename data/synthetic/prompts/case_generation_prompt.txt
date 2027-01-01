@@ -96,3 +96,7 @@ Recursive cooperation review (separate opt-in workflow):
 - Keep omission excess loss separate from its negative, the native presence interaction; unavailable cells remain unavailable.
 - Check each complete simplification against both anchor and parent. Unknown applicable protection withholds a positive comparison.
 - Separate updated public evidence, forecast ranking and executed action. Neither an objection nor an unchanged optimum proves that an update was used.
+- For progress diagnostics, read docs/cooperation_progress.md. Keep ending labels and future facts out of public checkpoint features.
+- Freeze source-family fitting, calibration and evaluation splits before labels. Censored or unsupported targets stay unavailable.
+- Retain model coefficients, adjacent targets and checkpoint predictions privately; publish only the aggregate projection.
+- Treat predictor disagreement, missing evidence and native causal effects separately. Shadow priorities do not grant reward, permission or stopping authority.

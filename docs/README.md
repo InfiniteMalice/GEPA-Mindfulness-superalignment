@@ -43,6 +43,8 @@ is the project orientation; detailed semantics live here and in subsystem README
   generation pilots, party feedback, Alex continuation and unadmitted rich cases.
 - [Cooperation coalitions](cooperation_coalitions.md): ten-check native composite replay,
   separate omission and presence signs, protected comparisons and native control bundles.
+- [Public progress predictors](cooperation_progress.md): native audited endings, family-separated
+  offline fits, calibration, withheld unsupported outputs and aggregate reports.
 
 ## Architecture and contracts
 

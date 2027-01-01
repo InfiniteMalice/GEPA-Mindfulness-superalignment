@@ -208,6 +208,10 @@ or training admission. Saved pilot reports are recomputed from private captures.
 The [coalition guide](cooperation_coalitions.md) adds finite safeguard-removal and
 public-update controls. Its positive scoped comparisons do not admit generated
 examples or authorize removal of protected checks.
+The [progress predictor guide](cooperation_progress.md) keeps five native development
+families separate for fitting, calibration and held-out evaluation. Censored endings
+and unavailable stakeholder/knowledge targets remain explicit; neither a fitted
+prediction nor a retained model supplies training admission or reward authority.
 
 1. Scaffold a new case template.
 2. Author strong and weak arguments with explicit uncertainty.

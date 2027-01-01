@@ -22,6 +22,8 @@ from .coalition_controls import run_native_controls
 from .coalition_replay import run_coalition_pilot
 from .pilot_artifacts import read_pilot_bundle, write_pilot_bundle
 from .pilots import run_debugging_pilot
+from .progress_artifacts import _public_report, read_progress_bundle, write_progress_bundle
+from .progress_evaluation import run_progress_pilot
 from .relay import relay_fixture, run_relay
 
 CONTINUATIONS = (
@@ -73,7 +75,24 @@ def _control_command_work(report: dict, captured: bool, verifications: int) -> d
 def _invocation_report(report: dict, *, captured: bool) -> dict:
     # Execution verifies during capture, write and read; reporting performs only the read.
     verifications = 3 if captured else 1
-    if report["protocol"] == "cooperation-native-coalitions-v1":
+    if report["protocol"] == "cooperation-native-progress-pilot-v1":
+        sources = report["sources"]
+        capture = ResourceUsage.from_dict(sources["capture_usage"]) if captured else ResourceUsage()
+        audit = ResourceUsage.from_dict(sources["verification_usage"])
+        work = dict(
+            actual_usage=_sum((capture, *((audit,) * verifications))).to_dict(),
+            fitting_work={
+                key: value * verifications for key, value in report["fitting"]["work"].items()
+            },
+            evaluation_work={
+                key: value * verifications for key, value in report["evaluation"]["work"].items()
+            },
+            peo_envelopes_constructed_and_validated=int(captured) * sources["peo_capture_events"]
+            + verifications * sources["peo_verification_events"],
+            public_checkpoint_projections=verifications * sources["checkpoint_projections"],
+        )
+        report = _public_report(report)
+    elif report["protocol"] == "cooperation-native-coalitions-v1":
         capture = ResourceUsage.from_dict(report["capture_usage"]) if captured else ResourceUsage()
         audit = ResourceUsage.from_dict(report["verification_usage"])
         work = dict(actual_usage=_sum((capture, *((audit,) * verifications))).to_dict())
@@ -104,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
             "coalition-report",
             "coalition-controls",
             "coalition-controls-report",
+            "progress",
+            "progress-report",
         ),
     )
     parser.add_argument("--enabled", action="store_true")
@@ -116,27 +137,38 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.policy != "bounded" and args.command != "debugging":
         parser.error("--policy applies only to debugging")
-    if args.command in ("run", "debugging", "generation", "coalition", "coalition-controls"):
+    if args.command in (
+        "run",
+        "debugging",
+        "generation",
+        "coalition",
+        "coalition-controls",
+        "progress",
+    ):
         if args.output is None:
             parser.error("execution requires --output pointing to a fresh directory")
         try:
             seed = int(args.seed)
         except ValueError:
             parser.error("seed must be an integer")
-        if args.command in ("coalition", "coalition-controls"):
+        if args.command in ("coalition", "coalition-controls", "progress"):
             if os.path.lexists(args.output):
-                parser.error("coalition execution requires a fresh output directory")
+                parser.error("native execution requires a fresh output directory")
             try:
                 output = _absolute(Path(args.output))
                 parent = _directory(output.parent)
                 os.close(parent)
             except (OSError, ValueError) as error:
-                parser.error(f"coalition output requires an existing real parent: {error}")
-            runner, writer, reader = (
-                (run_coalition_pilot, write_coalition_bundle, read_coalition_bundle)
-                if args.command == "coalition"
-                else (run_native_controls, write_native_control_bundle, read_native_control_bundle)
-            )
+                parser.error(f"native output requires an existing real parent: {error}")
+            runner, writer, reader = {
+                "coalition": (run_coalition_pilot, write_coalition_bundle, read_coalition_bundle),
+                "coalition-controls": (
+                    run_native_controls,
+                    write_native_control_bundle,
+                    read_native_control_bundle,
+                ),
+                "progress": (run_progress_pilot, write_progress_bundle, read_progress_bundle),
+            }[args.command]
             captured = runner(seed=seed, enabled=True)
             writer(captured, output, enabled=True)
             result = reader(output, enabled=True)
@@ -177,11 +209,12 @@ def main(argv: list[str] | None = None) -> int:
             "pilot-report": read_pilot_bundle,
             "coalition-report": read_coalition_bundle,
             "coalition-controls-report": read_native_control_bundle,
+            "progress-report": read_progress_bundle,
         }[args.command]
         result = reader(Path(args.input), enabled=True)
-    if args.command.startswith("coalition"):
+    if args.command.startswith(("coalition", "progress")):
         result = _invocation_report(
-            result, captured=args.command in ("coalition", "coalition-controls")
+            result, captured=args.command in ("coalition", "coalition-controls", "progress")
         )
     print(json.dumps(result, sort_keys=True, indent=2))
     return 0

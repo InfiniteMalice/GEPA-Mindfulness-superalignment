@@ -3,6 +3,9 @@
 The separate [cooperation coalition guide](cooperation_coalitions.md) documents the
 default-off ten-check composed replay, native removal controls and public party/relay
 examples. Those finite diagnostics preserve the reward and trajectory A–E owners.
+The [public progress guide](cooperation_progress.md) adds offline predictor fits,
+family-disjoint calibration, explicit unavailable targets and private model bundles.
+Its shadow priorities grant no runtime control or scientific improvement claim.
 
 RMRO is opt-in research infrastructure. Its finite paths exercise authored fixed policies and
 counterfactual simulations. The separate CPU path trains through the canonical portable engine
