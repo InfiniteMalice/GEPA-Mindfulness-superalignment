@@ -24,7 +24,7 @@ def execute(path: Path, *, capture: bool, seed: int = 7, enabled: bool = False) 
     phases = {}
     phase = "capture" if capture else "read_verification"
     report, error_message = None, None
-    parent = None
+    parent, identity = None, None
     try:
         if capture:
             if os.path.lexists(path):
@@ -35,11 +35,11 @@ def execute(path: Path, *, capture: bool, seed: int = 7, enabled: bool = False) 
             phases[phase] = result["report"]["work"].copy()
             _add_work(work, phases[phase])
             phase = "write_verification"
-            _, used = _write(result, path, parent=parent)
+            _, used, identity = _write(result, path, parent=parent)
             phases[phase] = used
             _add_work(work, used)
         phase = "read_verification"
-        report, used = _read(path)
+        report, used = _read(path, identity=identity, parent=parent)
         phases[phase] = used
         _add_work(work, used)
     except (ValueError, OSError) as error:
@@ -60,6 +60,7 @@ def execute(path: Path, *, capture: bool, seed: int = 7, enabled: bool = False) 
             audited_study_passes=completed,
             attempted_study_passes=len(phases),
             native_unit_cap=16640 * (3 if capture else 1),
+            native_work_is_lower_bound=bool(work.get("unmeasured_failed_native_calls", 0)),
             phases=phases,
             money=None,
             memory_bytes=None,

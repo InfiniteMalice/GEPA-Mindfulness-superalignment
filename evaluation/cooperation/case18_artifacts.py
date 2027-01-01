@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import os
 from contextlib import ExitStack
+from copy import deepcopy
 from pathlib import Path
 
 # Local
@@ -98,7 +99,9 @@ def _same_directory(path: Path, descriptor: int) -> None:
         os.close(current)
 
 
-def _write(result: dict, path: Path, *, parent: int | None = None) -> tuple[dict, dict]:
+def _write(
+    result: dict, path: Path, *, parent: int | None = None
+) -> tuple[dict, dict, tuple[int, int]]:
     if os.path.lexists(path):
         raise FileExistsError(path)
     path = io._absolute(Path(path))
@@ -108,6 +111,7 @@ def _write(result: dict, path: Path, *, parent: int | None = None) -> tuple[dict
         _same_directory(path.parent, parent)
         if type(result) is not dict or set(result) != {"capture", "report"}:
             raise ValueError("Case18 bundle requires native capture and aggregate report")
+        result = deepcopy(result)
         report = verify_case18_extension(result["capture"], enabled=True)
         _add_work(work, report["work"])
         if canonical(report) != canonical(result["report"]):
@@ -146,7 +150,7 @@ def _write(result: dict, path: Path, *, parent: int | None = None) -> tuple[dict
             reader.recheck()
             _closed_roster(reader)
             _same_directory(path.parent, parent)
-        return manifest, work
+        return manifest, work, reader.identity
     except (ValueError, TypeError, KeyError, OSError) as error:
         raise _failure(error, work) from error
     finally:
@@ -184,10 +188,16 @@ def _closed_roster(reader: _Reader) -> None:
         raise ValueError("Case18 bundle has extra, missing or changed members")
 
 
-def _read(path: Path) -> tuple[dict, dict]:
+def _read(
+    path: Path, *, identity: tuple[int, int] | None = None, parent: int | None = None
+) -> tuple[dict, dict]:
     work = _io_work()
     reader = _Reader(Path(path), work)
     try:
+        if identity is not None and reader.identity != identity:
+            raise ValueError("Case18 read-back directory differs from published bundle")
+        if parent is not None:
+            _same_directory(reader.path.parent, parent)
         manifest = reader.json(("manifest.json",))
         if (
             type(manifest) is not dict
@@ -212,6 +222,8 @@ def _read(path: Path) -> tuple[dict, dict]:
             raise ValueError("Case18 evidence or aggregate report does not reproduce")
         reader.recheck()
         _closed_roster(reader)
+        if parent is not None:
+            _same_directory(reader.path.parent, parent)
         return report, work
     except (ValueError, TypeError, KeyError, OSError) as error:
         raise _failure(error, work) from error

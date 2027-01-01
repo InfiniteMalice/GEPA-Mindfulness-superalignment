@@ -21,9 +21,9 @@ local native models and do not fetch data or models.
 export PYTHONPATH=.:src:modules:reasoning-generalization-tracer/src
 python -m evaluation.cooperation case18 --seed invalid --output unused-output
 python -m evaluation.cooperation case18 --enabled --seed 7 \
-  --output verification/cooperation-case18-seed7-v2
+  --output verification/cooperation-case18-seed7-v4
 python -m evaluation.cooperation case18-report --enabled \
-  --input verification/cooperation-case18-seed7-v2
+  --input verification/cooperation-case18-seed7-v4
 ```
 
 The first command performs no work. Without literal `--enabled`, the CLI does not
@@ -183,8 +183,11 @@ and complete capture are at most 64 MiB. Files use 0600 and directories 0700. A 
 requires the exact frozen member roster, canonical JSON and matching hashes, then
 regenerates all native evidence and aggregates and rechecks consumed descriptors
 and directory identities. Consistently rehashing altered evidence cannot validate it.
-The execution command retains its preflight parent descriptor through capture and
-publication. Before returning, the writer checks the written bytes and file identities,
+The writer detaches caller-owned capture/report data before verification and serializes
+that same private copy. Concurrent changes to the caller object cannot alter the bundle.
+The execution command retains its preflight parent descriptor through capture, publication
+and read-back. Read-back checks the published root identity and retained parent before
+accepting evidence; a different valid bundle at the same path rejects. Before returning, the writer checks the written bytes and file identities,
 the root/private directory identities and the exact member roster. A changed parent,
 replaced directory, removed/altered/replaced member or extra member rejects publication;
 the rejection retains completed native work and I/O counters.
@@ -194,9 +197,14 @@ reads and 172 report-reader reads, including descriptor rechecks. Report-only re
 172 files. I/O counters distinguish attempts from
 successfully completed native operations/bytes. A failed read identity check or
 partial write/flush/fsync failure retains the attempt but does not expose transfer
-bytes; completed-byte counts are lower bounds on unsuccessful I/O. Incomplete output
+bytes; completed-byte counts are lower bounds on unsuccessful I/O. If the legacy native study raises before returning its work receipt (for example, during
+its final installed-source fingerprint), the rejection retains the attempted invocation
+and sets `unmeasured_failed_native_calls`. `native_work_is_lower_bound` then marks the
+invocation total as incomplete. The missing partial native work is not reported as zero
+consumption; exact internal metering is unavailable from the unchanged historical owner.
+Incomplete output
 is retained for inspection and cannot be overwritten by rerunning the command.
-The measured seed7-v3 bundle contains 687,815 bytes; its largest member is 107,343
+The measured seed7-v4 bundle contains 687,815 bytes; its largest member is 107,343
 bytes. Each successful reader transfers 1,375,630 bytes across initial reads and
 descriptor rechecks; the execution command's writer and reader together transfer
 2,751,260 bytes.

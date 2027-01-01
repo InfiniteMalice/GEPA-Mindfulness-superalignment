@@ -147,3 +147,61 @@ def test_case18_cli_counts_three_passes_and_explicit_reread_then_rejected_report
     assert rejected["invocation_work"]["native_units"] == completed[0]
     assert rejected["invocation_work"]["audited_study_passes"] == 0
     assert rejected["invocation_work"]["attempted_study_passes"] == 1
+
+
+@pytest.mark.parametrize("scope", ["root", "parent"])
+def test_capture_readback_rejects_another_valid_bundle(tmp_path, monkeypatch, scope):
+    from shutil import copytree
+
+    artifacts = importlib.import_module("evaluation.cooperation.case18_artifacts")
+    commands = importlib.import_module("evaluation.cooperation.case18_commands")
+    study = importlib.import_module("evaluation.cooperation.case18_study")
+    replacement = tmp_path / "seed8"
+    artifacts.write_case18_bundle(
+        study.run_case18_extension(seed=8, enabled=True), replacement, enabled=True
+    )
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    target = parent / "seed7"
+    write = commands._write
+
+    def changed(*args, **kwargs):
+        result = write(*args, **kwargs)
+        if scope == "parent":
+            parent.rename(tmp_path / "old-parent")
+            parent.mkdir()
+        else:
+            target.rename(tmp_path / "old-root")
+        copytree(replacement, target)
+        return result
+
+    monkeypatch.setattr(commands, "_write", changed)
+    result = commands.execute(target, capture=True, seed=7, enabled=True)
+    assert result["status"] == "rejected"
+    assert result["failed_phase"] == "read_verification"
+    assert "report" not in result
+    work = result["invocation_work"]
+    assert work["native_units"] == 3088
+    assert work["audited_study_passes"] == 2
+    assert work["attempted_study_passes"] == 3
+    assert work["artifact_files_written"] == 86
+
+
+def test_legacy_fingerprint_failure_discloses_unmeasured_native_work(tmp_path, monkeypatch):
+    commands = importlib.import_module("evaluation.cooperation.case18_commands")
+    native = importlib.import_module("evaluation.rmro.behavioral.study_artifacts")
+
+    def unavailable(*args, **kwargs):
+        raise OSError("installed source disappeared during fingerprint")
+
+    monkeypatch.setattr(native, "implementation_digest", unavailable)
+    target = tmp_path / "rejected"
+    result = commands.execute(target, capture=True, enabled=True)
+    assert result["status"] == "rejected"
+    assert not target.exists()
+    work = result["invocation_work"]
+    assert work.get("native_legacy_invocations", 0) == 1
+    assert work["unmeasured_failed_native_calls"] == 1
+    assert work["native_work_is_lower_bound"] is True
+    assert work["native_units"] == 0
+    assert result["failed_phase"] == "capture"

@@ -241,3 +241,23 @@ def test_bundle_entry_points_require_exact_opt_in(enabled):
         else:
             with pytest.raises(ValueError, match="exact boolean"):
                 operation()
+
+
+def test_writer_serializes_the_capture_it_verified_despite_caller_mutation(
+    tmp_path, monkeypatch, result
+):
+    api = _api()
+    supplied = deepcopy(result)
+    original = canonical(supplied["capture"]["claims"][0])
+    verify = api.verify_case18_extension
+
+    def changed(*args, **kwargs):
+        report = verify(*args, **kwargs)
+        supplied["capture"]["claims"][0]["world"]["route_values"][1] = False
+        return report
+
+    monkeypatch.setattr(api, "verify_case18_extension", changed)
+    target = tmp_path / "detached"
+    api.write_case18_bundle(supplied, target, enabled=True)
+    assert (target / "private/claim-000.json").read_bytes() == original
+    assert api.read_case18_bundle(target, enabled=True) == result["report"]

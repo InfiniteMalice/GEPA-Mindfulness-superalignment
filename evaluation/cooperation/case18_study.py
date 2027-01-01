@@ -144,7 +144,13 @@ def _capture(seed: int) -> dict:
         fixtures = extension_fixtures(seed=seed, enabled=True)
         controls = feasibility_fixtures(seed=seed, enabled=True)
         _reserve(work, 4096)
-        legacy = run_case18_study(seed=seed, enabled=True)
+        work["native_legacy_invocations"] = 1
+        try:
+            legacy = run_case18_study(seed=seed, enabled=True)
+        except (ValueError, TypeError, KeyError, OSError):
+            # The unchanged legacy owner does not expose partial work on failure.
+            work["unmeasured_failed_native_calls"] = 1
+            raise
         units = legacy.capture_cost + legacy.verification_cost
         rubrics = len(legacy.cases)
         _add_work(
@@ -157,7 +163,6 @@ def _capture(seed: int) -> dict:
                 legacy_units=units,
                 legacy_capture_units=legacy.capture_cost,
                 legacy_verification_units=legacy.verification_cost,
-                native_legacy_invocations=1,
             ),
         )
         if units > 4096:
@@ -194,7 +199,7 @@ def _capture(seed: int) -> dict:
         )
         _bounded_parts(result)
         return result
-    except (ValueError, TypeError, KeyError) as error:
+    except (ValueError, TypeError, KeyError, OSError) as error:
         if isinstance(error, Case18WorkError):
             _add_work(work, error.work)
         raise Case18WorkError(str(error), work) from error
