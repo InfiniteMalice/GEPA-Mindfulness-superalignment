@@ -47,6 +47,8 @@ is the project orientation; detailed semantics live here and in subsystem README
   offline fits, calibration, withheld unsupported outputs and aggregate reports.
 - [Native structured exploration](cooperation_exploration.md): six ranking drivers, fixed timing
   controls, native replay, bounded continuation and complete invocation costs on one authored family.
+- [Frozen-history Case 18](cooperation_case18.md): original/current/earlier/companion/changed
+  witness scopes, complete audit denominators, retained-prefix continuation and bounded offline credit.
 
 ## Architecture and contracts
 

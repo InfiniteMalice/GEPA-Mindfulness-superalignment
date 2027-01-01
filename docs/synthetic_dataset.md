@@ -215,6 +215,10 @@ prediction nor a retained model supplies training admission or reward authority.
 The [native exploration guide](cooperation_exploration.md) retains 216 development
 episodes from one authored family. Ranking offsets leave native truth and permissions
 unchanged; new routes, numerical seeds and repeated audits do not add independent families.
+The [Case 18 extension guide](cooperation_case18.md) retains 26 initial impossibility
+claims and two separate feasibility controls. Only reproduced current routes under
+original terms count as primary reversals; earlier, companion and changed-problem
+solutions retain separate labels. These authored controls do not confer training admission.
 
 1. Scaffold a new case template.
 2. Author strong and weak arguments with explicit uncertainty.

@@ -16,6 +16,7 @@ from synthetic_data.generators.cooperation_workload import run_generation_worklo
 from synthetic_data.generators.recursive_cooperation_generator import generate_relay_family
 
 from .artifacts import read_relay_bundle, write_relay_bundle
+from .case18_commands import _command as case18_command
 from .coalition_artifacts import read_coalition_bundle, write_coalition_bundle
 from .coalition_control_artifacts import read_native_control_bundle, write_native_control_bundle
 from .coalition_controls import run_native_controls
@@ -128,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
             "progress-report",
             "exploration",
             "exploration-report",
+            "case18",
+            "case18-report",
         ),
     )
     parser.add_argument("--enabled", action="store_true")
@@ -148,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
         "coalition-controls",
         "progress",
         "exploration",
+        "case18",
     ):
         if args.output is None:
             parser.error("execution requires --output pointing to a fresh directory")
@@ -155,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             seed = int(args.seed)
         except ValueError:
             parser.error("seed must be an integer")
-        if args.command in ("coalition", "coalition-controls", "progress", "exploration"):
+        if args.command in ("coalition", "coalition-controls", "progress", "exploration", "case18"):
             if os.path.lexists(args.output):
                 parser.error("native execution requires a fresh output directory")
             try:
@@ -166,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error(f"native output requires an existing real parent: {error}")
             if args.command == "exploration":
                 return exploration_command(output, capture=True, seed=seed)
+            if args.command == "case18":
+                return case18_command(output, capture=True, seed=seed)
             runner, writer, reader = {
                 "coalition": (run_coalition_pilot, write_coalition_bundle, read_coalition_bundle),
                 "coalition-controls": (
@@ -212,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("report requires --input pointing to an existing bundle")
         if args.command == "exploration-report":
             return exploration_command(Path(args.input), capture=False)
+        if args.command == "case18-report":
+            return case18_command(Path(args.input), capture=False)
         reader = {
             "report": read_relay_bundle,
             "pilot-report": read_pilot_bundle,
