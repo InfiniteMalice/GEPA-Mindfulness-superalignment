@@ -119,3 +119,42 @@ def test_independent_verification_rejects_coherent_changed_retained_evidence(cha
 
 def test_fresh_independent_reconstruction_reproduces_the_complete_report(result):
     assert study().verify_exploration(result["capture"], enabled=True) == result["report"]
+
+
+@pytest.mark.parametrize("failure", ["episode", "episode_bytes", "budget", "capture_bytes"])
+def test_failed_capture_retains_prior_native_and_all_numerical_work(monkeypatch, failure):
+    api = study()
+    completed = []
+    original = api._capture_episode
+
+    def observed(*args, **kwargs):
+        episode = original(*args, **kwargs)
+        completed.append(episode["work"])
+        if failure == "episode" and len(completed) == 3:
+            raise api.ReplayMismatch("injected native audit rejection", episode["work"])
+        return episode
+
+    monkeypatch.setattr(api, "_capture_episode", observed)
+    if failure == "budget":
+        monkeypatch.setattr(api, "_BUDGET", {**api._BUDGET, "native_simulation_calls": 64})
+    elif failure == "capture_bytes":
+        monkeypatch.setattr(api, "_MAX_BYTES", 1)
+    elif failure == "episode_bytes":
+        canonical = api.canonical
+
+        def oversized(value):
+            return b"x" * (4 * 1024 * 1024 + 1) if "execution" in value else canonical(value)
+
+        monkeypatch.setattr(api, "canonical", oversized)
+    with pytest.raises(api.ReplayMismatch) as rejected:
+        api.run_exploration_pilot(seed=7, enabled=True)
+    work = rejected.value.work
+    assert work["calibration_fits"] == 1
+    assert work["bank_generations"] == 2
+    assert work["rk4_derivative_evaluations"] == 47872
+    native_calls = sum(row["native_simulation_calls"] for row in completed)
+    assert work["native_simulation_calls"] == native_calls
+    assert work["peo_events"] == sum(row["peo_events"] for row in completed)
+    assert "native_calls" not in work
+    expected = {"episode": 3, "episode_bytes": 1, "budget": 1, "capture_bytes": 216}
+    assert len(completed) == expected[failure]

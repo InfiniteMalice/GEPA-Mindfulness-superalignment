@@ -149,8 +149,12 @@ Native calls, PEO events, ranking additions/comparisons, random variates, RK4
 derivative evaluations, clipping and calibration grid evaluations remain separate
 coordinates. File read/write attempts, completed operations and completed bytes are
 also separate. Successful reading includes two physical reads of all 222 files:
-initial consumption and the native descriptor/digest recheck. Partial failed I/O
-bytes are unavailable; completed-byte counters are lower bounds on those failures.
+initial consumption and the native descriptor/digest recheck. A completed operation
+means the native I/O call returned successfully, including its identity checks or
+write flush/fsync. If it raises, the attempt remains counted but transferred bytes
+from that operation are unavailable. This includes a full read rejected by a later
+identity check and a partial write rejected by the filesystem. Completed-byte
+counters are lower bounds on all unsuccessful I/O operations, not transfer telemetry.
 Tokens and policy-training updates are zero; money, memory and measured wall time
 are unavailable. Shared numerical work is not converted into a fabricated scalar cost.
 

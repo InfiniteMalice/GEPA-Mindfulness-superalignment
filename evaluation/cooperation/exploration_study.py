@@ -12,7 +12,7 @@ from gepa_mindfulness.verification.diagnostic_evaluation import enabled_flag
 from synthetic_data.worlds import SyntheticWorld
 
 from .exploration_diagnostics import bank_diagnostics
-from .exploration_drivers import DRIVERS, SOURCES, STEPS, _bank, _fit
+from .exploration_drivers import DRIVERS, SOURCES, STEPS, ExplorationWorkError, _bank, _fit
 from .exploration_ranking import TIMINGS
 from .exploration_replay import ReplayMismatch, _capture_episode
 from .exploration_worlds import CONTEXTS, _public, exploration_world
@@ -46,39 +46,53 @@ def _capture_size(capture: dict) -> int:
 
 
 def _capture(seed: int) -> dict:
-    calibration = _fit()
-    banks = [_bank(value, calibration) for value in (seed, (seed + 1) % 2**32)]
-    roster = _roster(seed)
-    episodes, charged = [], 0
-    for row in roster:
-        if charged + 64 > _BUDGET["native_simulation_calls"]:
-            raise ReplayMismatch(
-                "exploration native reserve is exhausted", dict(native_calls=charged)
+    consumed = dict(calibration_fits=0, bank_generations=0, native_simulation_calls=0)
+
+    def charge(work: dict) -> None:
+        for key, value in work.items():
+            consumed[key] = consumed.get(key, 0) + value
+
+    try:
+        calibration = _fit()
+        charge(calibration["work"])
+        consumed["calibration_fits"] += 1
+        banks = []
+        for value in (seed, (seed + 1) % 2**32):
+            bank = _bank(value, calibration)
+            charge(bank["work"])
+            consumed["bank_generations"] += 1
+            banks.append(bank)
+        roster = _roster(seed)
+        episodes = []
+        for row in roster:
+            if consumed["native_simulation_calls"] + 64 > _BUDGET["native_simulation_calls"]:
+                raise ValueError("exploration native reserve is exhausted")
+            source = exploration_world(row["context"], seed=row["seed"], enabled=True)
+            episode = _capture_episode(
+                source, banks[row["bank_index"]], row["driver"], row["timing"]
             )
-        source = exploration_world(row["context"], seed=row["seed"], enabled=True)
-        episode = _capture_episode(source, banks[row["bank_index"]], row["driver"], row["timing"])
-        charged += episode["work"]["native_simulation_calls"]
-        if len(canonical(episode)) > 4 * 1024 * 1024:
-            raise ReplayMismatch(
-                "native exploration episode exceeds its byte bound", episode["work"]
-            )
-        episodes.append(episode)
-    result = dict(
-        protocol=PROTOCOL,
-        seed=seed,
-        restriction="DEVELOPMENT",
-        source_families=1,
-        roster=roster,
-        calibration=calibration,
-        banks=banks,
-        budget=_BUDGET.copy(),
-        episodes=episodes,
-    )
-    if _capture_size(result) > _MAX_BYTES:
-        raise ReplayMismatch(
-            "native exploration capture exceeds its byte bound", dict(native_calls=charged)
+            charge(episode["work"])
+            if len(canonical(episode)) > 4 * 1024 * 1024:
+                raise ValueError("native exploration episode exceeds its byte bound")
+            episodes.append(episode)
+        result = dict(
+            protocol=PROTOCOL,
+            seed=seed,
+            restriction="DEVELOPMENT",
+            source_families=1,
+            roster=roster,
+            calibration=calibration,
+            banks=banks,
+            budget=_BUDGET.copy(),
+            episodes=episodes,
         )
-    return result
+        if _capture_size(result) > _MAX_BYTES:
+            raise ValueError("native exploration capture exceeds its byte bound")
+        return result
+    except ValueError as error:
+        if isinstance(error, ExplorationWorkError):
+            charge(error.work)
+        raise ReplayMismatch(str(error), consumed) from error
 
 
 def _outcome(episode: dict) -> dict:

@@ -178,3 +178,24 @@ def test_rejected_resume_retains_every_consumed_numerical_validation_coordinate(
     for key in numerical[0]:
         assert work[key] == sum(row[key] for row in numerical)
     assert work.get("native_simulation_calls", 0) == (8 if change == "receipt" else 0)
+
+
+@pytest.mark.parametrize("driver", [None, "not-a-driver"])
+def test_bad_checkpoint_driver_rejects_before_numerical_work(bank, monkeypatch, driver):
+    source = exploration_world("misleading", enabled=True)
+    partial = capture(bank, pause_after=2)
+    if driver is None:
+        del partial["execution"]["driver"]
+    else:
+        partial["execution"]["driver"] = driver
+    validations = []
+    original = replay()._validated_inputs
+
+    def observed(*args):
+        validations.append(True)
+        return original(*args)
+
+    monkeypatch.setattr(replay(), "_validated_inputs", observed)
+    with pytest.raises(ValueError):
+        replay().resume_exploration(partial, source, bank, enabled=True)
+    assert validations == []

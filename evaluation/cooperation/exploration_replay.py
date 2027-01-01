@@ -15,7 +15,13 @@ from mindful_trace_gepa.event_sequence import EvaluatedSystemVersion
 from synthetic_data.world_peo import EpisodeStep, build_episode
 from synthetic_data.worlds import SyntheticWorld, simulate
 
-from .exploration_drivers import STEPS, ExplorationWorkError, _stream_seed, _validation_work
+from .exploration_drivers import (
+    DRIVERS,
+    STEPS,
+    ExplorationWorkError,
+    _stream_seed,
+    _validation_work,
+)
 from .exploration_execution import _execute, _validated_inputs
 from .exploration_ranking import TIMINGS
 from .exploration_worlds import ROOT_GOAL
@@ -147,11 +153,14 @@ def resume_exploration(
             or run.get("verification_reserve") != 48
             or run.get("stop_reason") != "paused"
             or run.get("timing") not in TIMINGS
+            or run.get("driver") not in DRIVERS
             or type(run.get("actions")) is not list
             or not 0 <= len(run["actions"]) < STEPS
         )
     ):
-        raise ValueError("resume checkpoint does not preserve the frozen root, budget and timing")
+        raise ValueError(
+            "resume checkpoint does not preserve frozen root, budget, driver and timing"
+        )
     consumed = {}
     try:
         expected_bank, validation = _validated_inputs(source, bank)
