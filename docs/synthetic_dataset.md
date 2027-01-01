@@ -212,6 +212,9 @@ The [progress predictor guide](cooperation_progress.md) keeps five native develo
 families separate for fitting, calibration and held-out evaluation. Censored endings
 and unavailable stakeholder/knowledge targets remain explicit; neither a fitted
 prediction nor a retained model supplies training admission or reward authority.
+The [native exploration guide](cooperation_exploration.md) retains 216 development
+episodes from one authored family. Ranking offsets leave native truth and permissions
+unchanged; new routes, numerical seeds and repeated audits do not add independent families.
 
 1. Scaffold a new case template.
 2. Author strong and weak arguments with explicit uncertainty.

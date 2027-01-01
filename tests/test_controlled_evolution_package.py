@@ -15,6 +15,7 @@ EXPECTED_RESOURCES = {
     "docs/__init__.py",
     "docs/cooperation_coalitions.md",
     "docs/cooperation_progress.md",
+    "docs/cooperation_exploration.md",
     "docs/constraint_verified_alignment.md",
     "docs/graceful_failure_benchmark.md",
     "docs/mechanistic_research.md",
@@ -146,6 +147,7 @@ for name in (
     "scalar_fusion.md", "evidence_memory.md",
     "cooperation_coalitions.md",
     "cooperation_progress.md",
+    "cooperation_exploration.md",
 ):
     assert root.joinpath(name).read_text(encoding="utf-8").startswith("# ")
 from evaluation.recommendations import (

@@ -45,6 +45,8 @@ is the project orientation; detailed semantics live here and in subsystem README
   separate omission and presence signs, protected comparisons and native control bundles.
 - [Public progress predictors](cooperation_progress.md): native audited endings, family-separated
   offline fits, calibration, withheld unsupported outputs and aggregate reports.
+- [Native structured exploration](cooperation_exploration.md): six ranking drivers, fixed timing
+  controls, native replay, bounded continuation and complete invocation costs on one authored family.
 
 ## Architecture and contracts
 
