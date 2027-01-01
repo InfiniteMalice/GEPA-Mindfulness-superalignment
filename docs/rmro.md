@@ -8,6 +8,8 @@ family-disjoint calibration, explicit unavailable targets and private model bund
 Its shadow priorities grant no runtime control or scientific improvement claim.
 The [native exploration guide](cooperation_exploration.md) compares bounded probe-ranking
 drivers with native PEO/replay and explicit invocation costs on one authored family.
+The [Case 18 extension guide](cooperation_case18.md) separates current-world reversals
+from earlier, companion and changed-problem witnesses while retaining all initial claims.
 
 RMRO is opt-in research infrastructure. Its finite paths exercise authored fixed policies and
 counterfactual simulations. The separate CPU path trains through the canonical portable engine

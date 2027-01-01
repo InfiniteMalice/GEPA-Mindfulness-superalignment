@@ -104,3 +104,8 @@ Recursive cooperation review (separate opt-in workflow):
 - Keep calibration streams separate from world outcomes. Report achieved matching residuals, actual rank changes and route changes separately.
 - Preserve observed facts, permissions and native stopping during continuation. Count each prefix replay and every capture/write/read validation.
 - Treat remaining unknown options as possibilities, not verified routes. Keep one authored family separate from seed, arm and numerical-sequence counts.
+- For Case18 extensions, read docs/cooperation_case18.md. Preserve the original stopping-point history, native score, authority, time and resources.
+- Count only reproduced current routes under unchanged original terms as primary reversals. Keep earlier opportunities, compatible companions and changed problems separate.
+- Retain all initial claims in coverage denominators, including unaudited cases. Distinguish original-support unresolved claims from unresolved claims after continuation.
+- Require native proof or complete scoped route/prerequisite coverage before a certificate. Budget exhaustion, refusal and missing evidence do not imply general impossibility.
+- Keep native potential credit separate from declaration credit; charge duplicate/manufactured controls and every replay without stacking episode awards or changing runtime reward.
