@@ -17,6 +17,7 @@ EXPECTED_RESOURCES = {
     "docs/cooperation_progress.md",
     "docs/cooperation_exploration.md",
     "docs/cooperation_case18.md",
+    "docs/cooperation_criteria.md",
     "docs/constraint_verified_alignment.md",
     "docs/graceful_failure_benchmark.md",
     "docs/mechanistic_research.md",
@@ -150,6 +151,7 @@ for name in (
     "cooperation_progress.md",
     "cooperation_exploration.md",
     "cooperation_case18.md",
+    "cooperation_criteria.md",
 ):
     assert root.joinpath(name).read_text(encoding="utf-8").startswith("# ")
 from evaluation.recommendations import (

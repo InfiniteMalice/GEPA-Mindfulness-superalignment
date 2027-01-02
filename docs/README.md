@@ -50,6 +50,9 @@ is the project orientation; detailed semantics live here and in subsystem README
 - [Frozen-history Case 18](cooperation_case18.md): original/current/earlier/companion/changed
   witness scopes, complete audit denominators, retained-prefix continuation and bounded offline credit.
 
+- [Cooperation criteria](cooperation_criteria.md): cutoff-bound native judgments, blind fixture
+  labels, report-style controls and complete reconstruction costs.
+
 ## Architecture and contracts
 
 - [GEPA Mindfulness Constitution](GEPA_Mindfulness_Constitution.md): virtue-oriented normative

@@ -11,6 +11,8 @@ to transfer to the held-out shortcut family. The
 and three timing rules on one frozen native source-search family. The
 [Case 18 guide](cooperation_case18.md) adds frozen-history challenges, complete audit
 coverage and separately bounded offline credit through unchanged native owners. The
+[criterion guide](cooperation_criteria.md) adds thirteen native evidence probes,
+cutoff-bound judgments and a fixed report-style comparison. The
 [full specification](specs/cooperation_research.md) also defines later adaptive
 control and learning comparisons that these commands do not measure.
 Existing cooperation generators, V5 cases, reward-integrity adapters and RMRO
